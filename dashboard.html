@@ -253,9 +253,6 @@ body.covered > *:not(#lockCover) { visibility: hidden !important; }
 .mtrack .ref { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--ink); border-radius: 1px; }
 .expo-grid { display: grid; grid-template-columns: 1fr; gap: 22px; margin-top: 14px; }
 @media (max-width: 600px) { .mlist { grid-template-columns: minmax(90px, 120px) 1fr 54px; } }
-.ye-item { display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 10px; padding: 12px 0; border-top: 1px solid var(--grid); align-items: start; }
-.ye-item .ic { font-size: 15px; line-height: 1.3; } .ye-item h4 { margin: 0 0 2px; font-size: 14px; } .ye-item .r { text-align: right; font-weight: 600; white-space: nowrap; }
-.ye-item p { margin: 2px 0 0; color: var(--ink2); font-size: 13px; }
 .ye-ok { color: var(--up); } .ye-warn { color: var(--down); } .ye-info { color: var(--muted); }
 .meter { height: 8px; background: var(--mid); border-radius: 4px; overflow: hidden; margin-top: 6px; max-width: 360px; }
 .meter i { display: block; height: 100%; background: var(--c1); border-radius: 0 4px 4px 0; }
@@ -483,7 +480,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <section id="newcash" class="pane" data-view="invest" hidden></section>
     <section id="rebal" class="pane" data-view="invest" hidden></section>
     <section id="tlh" class="pane" data-view="harvest" hidden></section>
-    <section id="yearend" class="pane" data-view="taxyear" hidden></section>
     <section id="gains" class="pane" data-view="taxyear" hidden></section>
     <section id="expo" class="pane" data-view="allocation" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
@@ -617,7 +613,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 46;
+const APP_VERSION = 47;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -764,7 +760,6 @@ function render() {
   renderTLH();
   renderGains();
   renderExposure();
-  renderYearEnd();
   renderLocation();
   renderLadder();
   renderScorecard();
@@ -1388,7 +1383,7 @@ let showLots = false;
 function sinceHtml(S) {
   if (!S || !S.length) return "";
   const est = S.reduce((t, g) => t + g.est_total, 0);
-  return `<div class="opcard" style="border-color:var(--c4)"><b class="t">Not in these totals yet: ${S.reduce((t, g) => t + g.sales.length, 0)} sales after your last gain/loss download
+  return `<div class="opcard" style="border-color:var(--c4)"><b class="t">Not in these totals yet: ${(n => `${n} sale${n === 1 ? "" : "s"}`)(S.reduce((t, g) => t + g.sales.length, 0))} after your last gain/loss download
       <span class="flat" style="font-weight:400">· rough estimate ${sgn(est)}</span></b>
     <table class="list" style="font-size:12.5px;margin-top:4px"><tbody>${S.map(g => g.sales.map(z => `<tr><td style="text-align:left">${fmtDate(z.date)}</td><td style="text-align:left"><b>${esc(z.symbol)}</b>
       <span class="flat">${shares(z.units)} sh</span></td><td style="text-align:left" class="flat">${esc(g.account)}${g.file_date ? ` · file from ${fmtDate(g.file_date)}` : " · no file yet"}</td>
@@ -1398,134 +1393,47 @@ function sinceHtml(S) {
 }
 function renderGains() {
   const G = DATA.gains, el = $("#gains");
-  if (!G || G.error) { el.innerHTML = `<h2>Gains &amp; tax</h2><div class="empty">${esc(G?.error || "No data yet.")}</div>`; return; }
+  if (!G || G.error) { el.innerHTML = `<h2>Realized gains &amp; tax</h2><div class="empty">${esc(G?.error || "No data yet.")}</div>`; return; }
   const T = DATA.settings.tax, yr = G.year || T.year;
-  const none = !G.lots.length;
-  const eff = G.net > 0 ? G.total_tax / G.net * 100 : 0;
-  const k = (l, v, sub, big) => `<div><div class="lbl">${l}</div><div style="font-size:${big ? 24 : 19}px;font-weight:600">${v}</div>${sub ? `<div class="flat">${sub}</div>` : ""}</div>`;
-  el.innerHTML = `<h2>Realized gains &amp; tax <span class="meta">${yr} year to date · from your broker gain/loss exports</span></h2>
-    ${none ? `<div class="empty">No realized gain/loss files yet. Download them and import (or let auto-import pick them up):
-      Fidelity → Tax Info → Realized Gain/Loss (short- and long-term files) or the Tax Summary CSV; E*TRADE → Gains &amp; Losses; stock plan → G&amp;L (GL_Collapsed.xlsx).</div>` : `
-    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 10px">
-      ${k("Net realized", `<span class="${cls(G.net)}">${sgn(G.net)}</span>`, `ST ${sgn(G.st)} · LT ${sgn(G.lt)}`, true)}
-      ${k("Estimated tax on it", usd(G.total_tax), `federal ${usd(G.federal)} · NIIT ${usd(G.niit)}${G.state ? ` · state ${usd(G.state)}` : ""}`, true)}
-      ${k("Effective rate", eff.toFixed(1) + "%", "on net gains")}
-      ${k("Next $1K of LT gain", usd(G.marginal_lt * 1000), `≈ ${(G.marginal_lt * 100).toFixed(1)}% · each $1K of harvested loss saves the same`)}
+  if (!G.lots.length) {
+    el.innerHTML = `<h2>Realized gains &amp; tax <span class="meta">${yr}</span></h2>${sinceHtml(G.since)}
+      <div class="empty">No realized gain/loss files yet. Download them and import (Import / add): Fidelity → Tax Info → Realized Gain/Loss
+      (short- and long-term) or the Tax Summary CSV; E*TRADE → Gains &amp; Losses; stock plan → G&amp;L (GL_Collapsed.xlsx).</div>`;
+    return;
+  }
+  const k = (l, v, sub) => `<div><div class="lbl">${l}</div><div style="font-size:24px;font-weight:600">${v}</div>${sub ? `<div class="flat">${sub}</div>` : ""}</div>`;
+  const ltRate = Math.round((G.marginal_lt || 0) * 1000) / 10;
+  const hold = G.by_symbol.slice().sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
+  el.innerHTML = `<h2>Realized gains &amp; tax <span class="meta">${yr} so far · from your brokers' gain/loss files</span></h2>
+    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0 10px">
+      ${k("Net realized", `<span class="${cls(G.net)}">${sgn(G.net)}</span>`)}
+      ${k("Short-term · Long-term", `<span class="${cls(G.st)}">${sgn(G.st)}</span> <span class="flat" style="font-weight:400">·</span> <span class="${cls(G.lt)}">${sgn(G.lt)}</span>`)}
+      ${k("Estimated tax on it", usd(G.total_tax), `federal ${usd(G.federal)} + NIIT ${usd(G.niit)}${G.state ? ` + state ${usd(G.state)}` : ""}`)}
     </div>
-    ${G.investment_income && G.investment_income.accounts.length ? (() => { const I = G.investment_income; return `<p class="hint" style="margin-top:0">
-      <b>Dividends &amp; interest</b> (${I.accounts.map(esc).join(", ")}): ${usd(I.taxable)} taxable → about <b>${usd(I.tax)}</b> more tax
-      (${usd(I.nonqual_div + I.interest + I.market_discount)} at ordinary rates, ${usd(I.qual_div)} qualified)${I.tax_exempt ? `; ${usd(I.tax_exempt)} muni income is federally tax-free` : ""}.
-      Gains + dividends/interest ≈ <b>${usd(G.total_tax + I.tax)}</b>. Other accounts' dividends aren't counted – import their Fidelity Tax Summary too.</p>`; })() : ""}
-    ${(G.summaries || []).length ? `<p class="hint">Totals for ${G.summaries.map(s => esc(s.account) + (s.as_of ? ` (as of ${fmtDate(s.as_of)})` : "")).join(", ")} match Fidelity's Tax Summary; sales without lot detail show as "other short/long-term sales".</p>` : ""}
-    ${G.carryforward > 0 ? `<p class="hint">Net loss: ${usd(G.loss_deduction)} offsets income this year; ${usd(G.carryforward)} carries forward.</p>` : ""}
-    ${G.missing.length || G.missing_terms.length ? `<p class="hint warnline">⚠ Not included yet: ${[...G.missing_terms, ...G.missing].map(esc).join(" · ")}. Import their realized gain/loss files for a complete number.</p>` : ""}
+    ${G.carryforward > 0 ? `<p class="hint">Net loss: ${usd(G.loss_deduction)} offsets other income this year; ${usd(G.carryforward)} carries forward.</p>` : ""}
+    ${G.missing.length || G.missing_terms.length ? `<p class="hint warnline">⚠ Not included yet: ${[...G.missing_terms, ...G.missing].map(esc).join(" · ")}. Import their gain/loss files for a complete number.</p>` : ""}
     ${sinceHtml(G.since)}
-    <h3 class="sub">By account</h3>
-    <table class="list"><tbody>${G.by_account.map(a => `<tr><td>${esc(a.account)}</td><td class="r ${cls(a.st)}">ST ${sgn(a.st)}</td><td class="r ${cls(a.lt)}">LT ${sgn(a.lt)}</td><td class="r"><b class="${cls(a.st + a.lt)}">${sgn(a.st + a.lt)}</b></td></tr>`).join("")}</tbody></table>
-    <h3 class="sub" style="margin-top:14px">By holding</h3>
-    <table class="list"><tbody>${G.by_symbol.map(b => `<tr><td><b>${esc(b.symbol)}</b> <span class="tag">${b.term === "Long" ? "LT" : "ST"}</span></td>
-      <td class="flat">${b.qty.toLocaleString("en-US", { maximumFractionDigits: 3 })} sh · ${b.lots} lot${b.lots === 1 ? "" : "s"}</td>
-      <td class="r flat">${usd(b.proceeds)} proceeds</td><td class="r"><b class="${cls(b.gain)}">${sgn(b.gain)}</b></td></tr>`).join("")}</tbody></table>
+    <h3 class="sub">By holding</h3>
+    <table class="list"><thead><tr><th style="text-align:left">Holding</th><th style="text-align:left">Term</th><th class="hide-sm">Shares sold</th><th class="hide-sm">Proceeds</th><th>Gain / loss</th></tr></thead><tbody>
+      ${hold.map(b => `<tr><td style="text-align:left"><b>${esc(b.symbol)}</b></td><td style="text-align:left"><span class="tag">${b.term === "Long" ? "Long" : "Short"}</span></td>
+        <td class="r hide-sm flat">${b.qty ? b.qty.toLocaleString("en-US", { maximumFractionDigits: 3 }) : ""}${b.lots > 1 ? ` <span class="flat">· ${b.lots} lots</span>` : ""}</td>
+        <td class="r hide-sm flat">${usd(b.proceeds)}</td><td class="r"><b class="${cls(b.gain)}">${sgn(b.gain)}</b></td></tr>`).join("")}</tbody></table>
     <p class="hint"><button class="link" id="lotsToggle" style="margin:0;padding:0">${showLots ? "Hide" : "Show"} all ${G.lots.length} sales</button></p>
     ${showLots ? `<table class="list" style="font-size:12px"><tbody>${G.lots.map(l => `<tr><td>${l.sold ? fmtDate(l.sold) : "—"}</td><td><b>${esc(l.symbol)}</b></td><td class="flat">${esc(l.account)}</td>
       <td class="r">${(l.qty || 0).toLocaleString("en-US", { maximumFractionDigits: 3 })}</td><td class="r flat">${l.acquired ? esc(l.acquired) : ""}</td>
       <td class="r ${cls(l.gain)}">${sgn(l.gain, 2)}</td><td class="flat">${l.term === "Long" ? "LT" : "ST"}${l.note ? " · " + esc(l.note) : ""}</td></tr>`).join("")}</tbody></table>` : ""}
-    `}
-    <h3 class="sub" style="margin-top:14px">Your tax inputs</h3>
-    <form id="taxForm" class="proj-grid">
-      <label>Filing status<select name="filing"><option value="mfj">Married filing jointly</option><option value="single">Single</option></select></label>
-      <label>Other income (wages etc., excl. these gains)<input name="other_income" inputmode="decimal" value="${T.other_income ?? ""}"></label>
-      <label>Deduction (blank = standard)<input name="deduction" inputmode="decimal" value="${T.deduction ?? ""}" placeholder="${G.inputs?.deduction ?? ""}"></label>
+    <p class="hint">Taxed as: long-term at about <b>${ltRate}%</b> (federal + 3.8% NIIT${G.state ? " + state" : ""}), short-term at your ordinary rate, losses netted against gains
+      (${T.filing === "single" ? "single" : "married filing jointly"}${T.other_income ? `, ~${usd(T.other_income)} other income` : ""}). Your wages only set the bracket – their tax is withheld at source and isn't counted here.
+      <button class="link" id="taxEdit">change</button></p>
+    <form id="taxForm" class="su-form" hidden>
+      <label>Filing<select name="filing"><option value="mfj">Married filing jointly</option><option value="single">Single</option></select></label>
+      <label>Household income (excl. these gains)<input name="other_income" inputmode="decimal" value="${T.other_income ?? ""}"></label>
       <label>State tax on gains (%)<input name="state_rate" inputmode="decimal" value="${T.state_rate ?? 0}"></label>
-      <label>Tax year<input name="year" inputmode="numeric" value="${T.year}"></label>
-      <div style="align-self:end"><button class="primary" type="submit">Update estimate</button></div>
-    </form>
-    <p class="hint">Uses ${G.tables_year} federal brackets: short-term gains at ordinary rates, long-term at 0/15/20% stacked on your other income, ST/LT losses netted, $3,000 loss limit, 3.8% NIIT.
-    Dividends/interest are included only for accounts with a Fidelity Tax Summary imported. Excludes ESPP/RSU income already on your W-2, and AMT. <b>Estimated payments:</b> big gain years can trigger an underpayment penalty – with AGI over $150K the safe harbor is paying in 110% of last year's tax (withholding + quarterly payments; Q4 is due Jan 15). An estimate, not tax advice – confirm with your CPA.</p>`;
+      <button class="primary" type="submit">Update</button></form>`;
   const f = $("#taxForm"); f.filing.value = T.filing || "mfj";
-  f.onsubmit = async e => { e.preventDefault(); try { await api("/api/tax", Object.fromEntries(new FormData(f))); load(); } catch (err) { alert(err.message); } };
+  $("#taxEdit").onclick = () => { f.hidden = !f.hidden; };
+  f.onsubmit = async e => { e.preventDefault(); try { await api("/api/tax", Object.fromEntries(new FormData(f))); load(); } catch (err) { alertMsg(err); } };
   const lt = $("#lotsToggle"); if (lt) lt.onclick = () => { showLots = !showLots; renderGains(); };
-}
-
-// ---- year-end tax & savings checklist (2026 limits; update yearly)
-const LIMITS = { year: 2026, k401: 24500, total415: 72000, hsa: { family: 8750, self: 4400, none: 0 }, ira: 7500, gift: 19000 };
-function renderYearEnd() {
-  const el = $("#yearend"), G = DATA.gains || {}, S = DATA.settings || {}, now = new Date(DATA.today + "T12:00:00"), yr = now.getFullYear();
-  const Y0 = S.yearend || {}, fresh = Y0.year && Y0.year !== yr;
-  const Y = fresh ? { prior_tax: Y0.prior_tax, hsa_cover: Y0.hsa_cover } : Y0;
-  const v = k => (Y[k] == null || Y[k] === "" ? null : +Y[k]);
-  const items = [];
-  const item = (state, title, right, body) => items.push(`<div class="ye-item"><div class="ic ${state === "ok" ? "ye-ok" : state === "warn" ? "ye-warn" : "ye-info"}">${state === "ok" ? "✓" : state === "warn" ? "!" : "•"}</div>
-    <div><h4>${title}</h4>${body ? `<p>${body}</p>` : ""}</div><div class="r">${right || ""}</div></div>`);
-  // 1. estimated tax / safe harbor
-  if (G && G.base_tax != null) {
-    const inv = G.investment_income?.tax || 0, est = G.base_tax + G.total_tax + inv;
-    const prior = v("prior_tax"), paid = (v("paid") || 0) + (v("more_withholding") || 0);
-    const need = prior ? Math.min(0.9 * est, 1.1 * prior) : 0.9 * est;
-    const short = need - paid, owe = est - paid;
-    if (v("paid") == null) item("warn", "Estimated tax: enter what you've paid", usd(est) + " est.",
-      `Your 2026 federal tax is estimated at <b>${usd(est)}</b> (wages/RSUs + realized gains + dividends). Enter your payments below to check the underpayment safe harbor.`);
-    else if (short > 0) item("warn", `Pay about ${usd(short)} by Jan 15 to be safe`, usd(short),
-      `To avoid an underpayment penalty you need ${prior ? `the smaller of 90% of this year's tax (${usd(0.9 * est)}) or 110% of last year's (${usd(1.1 * prior)})` : `90% of this year's tax (${usd(0.9 * est)}) – add last year's total tax to use the 110% rule, which may be lower`}. You're on track for ${usd(paid)}. Q4 estimated payment is due <b>Jan 15</b>.`);
-    else item("ok", "Estimated tax: safe harbor met", owe > 0 ? usd(owe) + " due Apr" : usd(-owe) + " refund",
-      `Paid/withheld ${usd(paid)} vs ${usd(need)} needed. ${owe > 0 ? `You'll still owe about ${usd(owe)} with your return in April, without a penalty.` : `You're on track for a refund of about ${usd(-owe)}.`}`);
-  }
-  // 2. harvest
-  const H = DATA.harvest || {};
-  if (H.candidates && H.candidates.length) item("warn", `Harvest ${usd(-H.total_loss)} of losses before Dec 31`, "saves " + usd(H.total_save),
-    `${H.candidates.length} position${H.candidates.length > 1 ? "s" : ""} in taxable accounts: ${H.candidates.slice(0, 4).map(c => esc(c.symbol)).join(", ")}. See the <a href="#" data-goto="tlh">Tax harvest</a> tab for swaps that avoid wash sales.`);
-  else item("ok", "No tax-loss harvesting left worth doing", "", "Nothing in your taxable accounts is down enough to be worth selling.");
-  // 3. wash windows
-  const open = (S.harvests || []).filter(x => { const d = new Date(x.date + "T12:00:00"); d.setDate(d.getDate() + 31); return d >= now; });
-  if (open.length) item("info", `${open.length} wash-sale window${open.length > 1 ? "s" : ""} open`, "",
-    open.map(x => { const d = new Date(x.date + "T12:00:00"); d.setDate(d.getDate() + 31); return `don't buy <b>${esc(x.symbol)}</b> (any account, incl. IRA dividend reinvestment) until ${fmtDate(d.toISOString().slice(0, 10))}`; }).join("; ") + ".");
-  // 4. contributions
-  const k401 = v("k401"), er = v("employer"), at = v("aftertax"), tot415 = (k401 || 0) + (er || 0) + (at || 0);
-  const meter = (x, lim) => `<div class="meter"><i style="width:${Math.min(100, (x || 0) / lim * 100)}%"></i></div>`;
-  item(k401 == null ? "info" : k401 >= LIMITS.k401 ? "ok" : "warn", "401(k) employee contributions", k401 == null ? "—" : `${usd(k401)} / ${usd(LIMITS.k401)}`,
-    (k401 != null && k401 < LIMITS.k401 ? `${usd(LIMITS.k401 - k401)} left – only payroll before Dec 31 counts. ` : "") + "Pre-tax + Roth combined." + meter(k401, LIMITS.k401));
-  item(k401 == null ? "info" : tot415 >= LIMITS.total415 ? "ok" : "warn", "Total 401(k) incl. employer + after-tax (mega backdoor)", (k401 == null && at == null) ? "—" : `${usd(tot415)} / ${usd(LIMITS.total415)}`,
-    `Room left for after-tax contributions: <b>${usd(Math.max(0, LIMITS.total415 - tot415))}</b>. Convert after-tax money to Roth promptly so its growth isn't taxed.` + meter(tot415, LIMITS.total415));
-  const hl = LIMITS.hsa[Y.hsa_cover || "family"];
-  if (hl) item(v("hsa") == null ? "info" : v("hsa") >= hl ? "ok" : "warn", `HSA (${Y.hsa_cover || "family"} coverage)`, v("hsa") == null ? "—" : `${usd(v("hsa"))} / ${usd(hl)}`,
-    "Can be topped up until Apr 15 next year. Includes employer money." + meter(v("hsa"), hl));
-  const ira = (v("ira_you") || 0) + (v("ira_spouse") || 0);
-  item((v("ira_you") == null && v("ira_spouse") == null) ? "info" : ira >= 2 * LIMITS.ira ? "ok" : "warn", "Backdoor Roth IRA (you + spouse)", (v("ira_you") == null && v("ira_spouse") == null) ? "—" : `${usd(ira)} / ${usd(2 * LIMITS.ira)}`,
-    `${usd(LIMITS.ira)} each, until Apr 15 next year. At your income a direct Roth isn't allowed – contribute to a traditional IRA and convert. Watch out: other pre-tax IRA balances (like the Rollover IRA) make the conversion partly taxable (pro-rata rule).` + meter(ira, 2 * LIMITS.ira));
-  const c1 = v("c529_1"), c2 = v("c529_2");
-  if (c1 != null || c2 != null) item("info", "529 contributions this year", usd((c1 || 0) + (c2 || 0)),
-    `Gifts up to ${usd(LIMITS.gift)} per giver per child (${usd(2 * LIMITS.gift)} from a couple) need no gift-tax return; you can also front-load 5 years at once. ${(DATA.settings?.tax?.state_rate || 0) ? "Many states give an income-tax deduction for 529 contributions, often only for their own plan and only by Dec 31 – check yours." : "Without a state income tax there's no state deduction, so timing doesn't matter for state tax."}`);
-  // 5. dates
-  const dates = [[`${yr}-12-31`, "Last day for sales, harvesting, payroll 401(k) and charitable gifts"], [`${yr + 1}-01-15`, "Q4 estimated tax payment due"], [`${yr + 1}-04-15`, "File, pay the balance; last day for IRA and HSA contributions for " + yr]];
-  const dl = dates.map(([d, t]) => { const days = Math.round((new Date(d + "T12:00:00") - now) / 864e5); return `<li><b>${fmtDate(d)}</b> (${days >= 0 ? days + " days" : "passed"}) – ${t}</li>`; }).join("");
-  el.innerHTML = `<h2>Year-end checklist <span class="meta">${yr} · tax &amp; savings</span></h2>
-    ${items.join("")}
-    <h3 class="sub" style="margin-top:16px">Key dates</h3><ul class="hint" style="margin:4px 0 0;padding-left:18px">${dl}</ul>
-    <h3 class="sub" style="margin-top:16px">Big-income-year ideas to ask your CPA about</h3>
-    <ul class="hint" style="margin:4px 0 0;padding-left:18px">
-      <li>Giving appreciated shares (e.g. a stock with a large gain) instead of cash to charity or a donor-advised fund: deduction at market value and no capital-gains tax on the gain.</li>
-      <li>"Bunching" several years of giving into this year if you'll itemize anyway.</li>
-      <li>Whether to realize more long-term gains now or wait, given your bracket next year.</li></ul>
-    <h3 class="sub" style="margin-top:16px">Your numbers <span class="meta">only you can enter these</span></h3>
-    <form id="yeForm" class="proj-grid">
-      <label>Last year's total federal tax<input name="prior_tax" inputmode="decimal" value="${Y.prior_tax ?? ""}" placeholder="2025 Form 1040, line 24"></label>
-      <label>Paid so far this year<input name="paid" inputmode="decimal" value="${Y.paid ?? ""}" placeholder="withholding + estimates"></label>
-      <label>More withholding before Dec 31<input name="more_withholding" inputmode="decimal" value="${Y.more_withholding ?? ""}" placeholder="last paychecks, vests"></label>
-      <label>401(k) employee (pre-tax + Roth)<input name="k401" inputmode="decimal" value="${Y.k401 ?? ""}"></label>
-      <label>401(k) employer match<input name="employer" inputmode="decimal" value="${Y.employer ?? ""}"></label>
-      <label>401(k) after-tax<input name="aftertax" inputmode="decimal" value="${Y.aftertax ?? ""}"></label>
-      <label>HSA (you + employer)<input name="hsa" inputmode="decimal" value="${Y.hsa ?? ""}"></label>
-      <label>HSA coverage<select name="hsa_cover"><option value="family">Family</option><option value="self">Self-only</option><option value="none">No HSA</option></select></label>
-      <label>IRA – you<input name="ira_you" inputmode="decimal" value="${Y.ira_you ?? ""}"></label>
-      <label>IRA – spouse<input name="ira_spouse" inputmode="decimal" value="${Y.ira_spouse ?? ""}"></label>
-      <label>529 – first child<input name="c529_1" inputmode="decimal" value="${Y.c529_1 ?? ""}"></label>
-      <label>529 – second child<input name="c529_2" inputmode="decimal" value="${Y.c529_2 ?? ""}"></label>
-      <div style="align-self:end"><button class="primary" type="submit">Save</button></div>
-    </form>
-    <p class="hint">${LIMITS.year} IRS limits. Tax estimate uses the inputs on the Gains &amp; tax tab; it's an estimate, not tax advice – confirm with your CPA.</p>`;
-  const f = $("#yeForm"); f.hsa_cover.value = Y.hsa_cover || "family";
-  f.onsubmit = async e => { e.preventDefault(); try { await api("/api/yearend", Object.fromEntries(new FormData(f))); await load(); } catch (err) { alert(err.message); } };
-  el.querySelectorAll("[data-goto]").forEach(a => a.onclick = e => { e.preventDefault(); openDrawer(a.dataset.goto); });
 }
 
 // ---- look-through exposure
@@ -1790,7 +1698,7 @@ const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "perfor
 const OLD = { rebal: "invest", tlh: "harvest", proj: "overview", histpane: "performance", expo: "allocation",      // old links & bookmarks
   accounts: "holdings", exposure: "allocation", location: "allocation", stress: "allocation", rebalance: "invest", newcash: "invest",
   projection: "overview", income: "performance", gains: "taxyear", yearend: "taxyear" };
-const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance"], Taxes: ["harvest", "gains", "yearend"] };
+const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance"], Taxes: ["harvest", "taxyear"] };
 let VIEW = "overview";
 function openDrawer(pane) { location.hash = "/" + (OLD[pane] || pane); }
 const route = () => location.hash.replace(/^#\/?/, "");      // older links inside panes

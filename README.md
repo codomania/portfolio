@@ -75,7 +75,8 @@ Then stop the dashboard and start it again. Your data isn't touched by updates.
   (needs SnapTrade trade history), what you pay in fees, and dividend/interest income.
 - **Invest:** where new cash should go (wash-sale aware) and a full tax-aware rebalance plan.
 - **Tax harvest:** loss candidates with replacement funds and a 31-day wash-sale tracker.
-- **Tax year:** year-end checklist against this year's IRS limits, plus realized gains with an estimated federal tax.
+- **Tax year:** realized gains and losses this year (short / long term, per holding) and the estimated tax on them;
+  flags sales made after your last gain/loss download.
 
 ## Phone access (optional, Tailscale)
 

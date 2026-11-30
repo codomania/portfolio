@@ -53,7 +53,7 @@ PORTFOLIO_PORT=8801 …                          # second instance on another po
 | File | What it does |
 |---|---|
 | `app.py` | HTTP server, CSV parsers, quotes (yfinance), `build()` that assembles everything the page shows, settings, manual holdings, import/auto-import, SnapTrade glue, auth (PIN / Tailscale), CLI flags |
-| `dashboard.html` | The whole UI: CSS, markup and JS in one file. Hash routes `#/overview`, `#/alerts`, `#/holdings`, `#/allocation` (exposure, location, crash card), `#/ladder` (bonds, CDs & cash), `#/performance` (+ scorecard, fees, income), `#/invest` (new cash + rebalance), `#/harvest`, `#/taxyear` (year-end + gains), `#/setup`. Old route names redirect via `OLD` |
+| `dashboard.html` | The whole UI: CSS, markup and JS in one file. Hash routes `#/overview`, `#/alerts`, `#/holdings`, `#/allocation` (exposure, location, crash card), `#/ladder` (bonds, CDs & cash), `#/performance` (+ scorecard, fees, income), `#/invest` (new cash + rebalance), `#/harvest`, `#/taxyear` (realized gains & tax), `#/setup`. Old route names redirect via `OLD` |
 | `db.py` | SQLite (`portfolio.db`): `account_daily`, `snapshots`, `exports`, `export_positions`, `changes`, `bench`, `activities` |
 | `alerts.py` | Pure `compute()` → alert list (risk, drift, calendar, tax, stale data). `DEFAULTS` = alert settings |
 | `planner.py` | Pure functions: rebalance plan (tax-aware), income estimate, account types, new-cash suggestion, asset-location grid + opportunities, bond/CD ladder, fees |
