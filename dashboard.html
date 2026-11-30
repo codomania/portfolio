@@ -424,6 +424,8 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <div id="banner" class="card" style="display:none;margin-bottom:12px;border-color:var(--down)"></div>
   <div id="demoBar" class="card demoBar" style="display:none;margin-bottom:12px"><span style="flex:1">You're looking at <b>demo data</b> – made-up accounts so you can explore. Remove it before adding your own.</span>
     <a href="#/setup">Setup guide</a><button id="demoOff">Remove demo</button></div>
+  <div id="emptyBar" class="card demoBar" style="display:none;margin-bottom:12px"><span style="flex:1"><b>No holdings yet</b> – that's why everything shows $0. Import your brokerage files or connect SnapTrade in the Setup guide, or load made-up demo accounts to look around first.</span>
+    <a href="#/setup">Setup guide</a><button id="demoOn">Try demo</button></div>
   <section class="card hero" id="hero" data-view="overview"><div class="empty">Loading positions and live quotes…</div></section>
   <a class="alertline" id="alertLine" href="#/alerts" data-view="overview"></a>
   <section class="kpis" id="kpis" data-view="overview"></section>
@@ -613,7 +615,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 54;
+const APP_VERSION = 55;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -661,6 +663,9 @@ function render() {
   const kpi = (label, value, sub, hero, tip) => `<div class="card kpi${hero ? " hero" : ""}${tip ? " has-tip" : ""}"${tip ? ` data-tip="${esc(tip)}" tabindex="0"` : ""}><div class="label">${label}${tip ? ' <span class="tip-i" aria-hidden="true">ⓘ</span>' : ""}</div><div class="value">${value}</div><div class="sub">${sub || "&nbsp;"}</div></div>`;
   $("#lockBtn").hidden = !lockOn();
   $("#demoBar").style.display = DATA.setup?.demo && VIEW !== "setup" ? "flex" : "none";
+  const noData = !DATA.positions.length && !(DATA.manual || []).length;
+  $("#emptyBar").style.display = noData && VIEW !== "setup" ? "flex" : "none";
+  if (noData) $("#state").innerHTML = "<b>No holdings yet</b>";
   $("#sideNw").textContent = usd(total);
   $("#sideChg").innerHTML = `<span class="${cls(day)}">${sgn(day)} · ${pct(day / (total - day) * 100)}</span> <span class="flat">${dayLbl.toLowerCase()}</span>`;
   renderHero(P, total, day, ext, dayLbl, extLbl, EX);
@@ -671,7 +676,7 @@ function render() {
     (extLbl ? kpi(extLbl + " move", `<span class="${cls(ext)}">${sgn(ext)}</span>`, `<span class="${cls(ext)}">${pct(ext / total * 100)}</span> <span class="flat">est. at current quotes</span>`)
             : kpi("Extended hours", "—", `<span class="flat">regular session open</span>`)) +
     kpi("Total gain", `<span class="${cls(gain)}">${sgn(gain)}</span>`, `<span class="${cls(gain)}">${pct(gain / cost * 100)}</span> <span class="flat">on ${usd(cost)} cost</span>`) +
-    kpi("Cash", usd(cash), `<span class="flat">${(cash / total * 100).toFixed(1)}% of net worth</span>`, false, cashBreakdown(P, total));
+    kpi("Cash", usd(cash), `<span class="flat">${total ? (cash / total * 100).toFixed(1) + "% of net worth" : "—"}</span>`, false, cashBreakdown(P, total));
   hoverTips($("#kpis"));
   // tick each KPI from its previous value
   const kv = [day, extLbl ? ext : null, gain, cash], kf = [sgn, sgn, sgn, v => usd(v)];
@@ -1981,6 +1986,7 @@ function renderSetup() {
 }
 function alertMsg(err) { banner(`<b>Something went wrong:</b> ${esc(err.message || String(err))}`); }
 $("#demoOff").onclick = async () => { try { await api("/api/demo", { on: false }); await load(); } catch (err) { alertMsg(err); } };
+$("#demoOn").onclick = async () => { try { await api("/api/demo", { on: true }); await load(); } catch (err) { alertMsg(err); } };
 
 async function phoneInfo() {
   try {
