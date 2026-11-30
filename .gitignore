@@ -1,0 +1,20 @@
+# your data – never commit these
+portfolio.db
+portfolio.db-*
+data/
+inbox/
+snaptrade.json
+snaptrade_state.json
+auth.json
+settings.json
+manual_holdings.json
+notified.json
+history.json
+auto_import_seen.json
+# caches
+fund_data.json
+sectors.json
+*.tmp
+.venv/
+__pycache__/
+.DS_Store

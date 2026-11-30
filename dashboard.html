@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio</title>
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Portfolio">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
+<link rel="manifest" href="/manifest.json">
+<script>try{const t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --up: #006300; --down: #d03b3b; --up-fill: #0ca30c; --down-fill: #d03b3b;
+  --s1: #2a78d6; --mid: #f0efec; --hover: rgba(11,11,11,0.04);
+  --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100;
+}
+:root.dark {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --up: #0ca30c; --down: #e66767; --up-fill: #0ca30c; --down-fill: #e66767;
+  --s1: #3987e5; --mid: #383835; --hover: rgba(255,255,255,0.05);
+  --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 40px; }
+header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+h1 { font-size: 20px; margin: 0; font-weight: 600; }
+.meta { color: var(--muted); font-size: 12px; }
+.pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--ink2); }
+.pill b { color: var(--ink); }
+.spacer { flex: 1; }
+button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--ink); cursor: pointer; }
+button:hover { background: var(--hover); }
+.market { display: flex; gap: 8px; flex-wrap: wrap; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 12px; }
+.kpi .label { color: var(--ink2); font-size: 12px; margin-bottom: 6px; }
+.kpi .value { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
+.kpi .sub { font-size: 13px; margin-top: 2px; }
+.kpi.hero .value { font-size: 30px; }
+.up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--ink2); }
+h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
+h2 .meta { font-weight: 400; margin-left: 6px; }
+.accounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 12px; }
+.accts th.ck, .accts td.ck { width: 28px; text-align: center; padding-left: 0; padding-right: 0; }
+.accts input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--s1); cursor: pointer; }
+.accts tr.excluded td { color: var(--muted); } .accts tr.excluded td b { color: var(--muted); font-weight: 500; }
+.accts tr.excluded td.up, .accts tr.excluded td.down { color: var(--muted); }
+.accts th:nth-child(2), .accts td:nth-child(2) { text-align: left; }
+.accts .broker { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; display: inline-block; min-width: 64px; }
+.accts td:nth-child(odd):not(:first-child) { padding-left: 4px; }
+.acct .broker { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.acct .name { font-weight: 600; margin: 2px 0 8px; }
+.acct .value { font-size: 20px; font-weight: 600; }
+.acct dl { display: grid; grid-template-columns: 1fr auto auto; gap: 3px 12px; margin: 10px 0 0; font-size: 13px; }
+.acct dt { color: var(--ink2); } .acct dd { margin: 0; text-align: right; white-space: nowrap; } .acct dd.p { min-width: 58px; }
+.share { height: 4px; background: var(--mid); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+.share > div { height: 100%; background: var(--s1); border-radius: 0 2px 2px 0; }
+.row2 { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; margin-bottom: 12px; }
+.bars { display: grid; grid-template-columns: 64px 1fr 120px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.bars .sym { font-weight: 600; }
+.bars .num { text-align: right; white-space: nowrap; }
+.dbar { position: relative; height: 16px; }
+.dbar::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--axis); }
+.dbar > div { position: absolute; top: 2px; height: 12px; }
+.dbar .pos { left: calc(50% + 1px); background: var(--up-fill); border-radius: 0 4px 4px 0; }
+.dbar .neg { right: calc(50% + 1px); background: var(--down-fill); border-radius: 4px 0 0 4px; }
+.hbar { height: 12px; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.sectors { grid-template-columns: 130px 1fr 110px; }
+.empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+#hist { width: 100%; height: 200px; display: block; }
+.histwrap { position: relative; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,.12); display: none; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: right; font-weight: 500; color: var(--ink2); font-size: 12px; padding: 8px; border-bottom: 1px solid var(--axis);
+  cursor: pointer; user-select: none; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th.sorted::after { content: " ▾"; } th.sorted.asc::after { content: " ▴"; }
+td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+tr.main { cursor: pointer; } tr.main:hover td { background: var(--hover); }
+tr.sub td { color: var(--ink2); font-size: 12px; padding-top: 4px; padding-bottom: 4px; }
+tr.sub td:first-child { padding-left: 28px; }
+.symcell b { display: inline-block; min-width: 84px; } .symcell span { color: var(--muted); font-size: 12px; }
+.caret { display: inline-block; width: 14px; color: var(--muted); }
+.wt { display: inline-flex; align-items: center; gap: 6px; }
+.wt i { display: inline-block; height: 8px; background: var(--s1); border-radius: 0 3px 3px 0; }
+.stale { color: var(--muted); font-size: 11px; }
+dialog { border: 1px solid var(--border); border-radius: 14px; padding: 0; width: min(760px, 94vw); background: var(--surface); color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+.dlg-head { display: flex; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--grid); }
+.dlg-head h2 { margin: 0; flex: 1; font-size: 16px; }
+.dlg-body { padding: 4px 20px 20px; max-height: 75vh; overflow: auto; }
+.dlg-body h3 { font-size: 13px; margin: 18px 0 8px; }
+.drop { border: 1.5px dashed var(--axis); border-radius: 10px; padding: 18px; text-align: center; color: var(--ink2); cursor: pointer; }
+.drop.over { border-color: var(--s1); background: var(--hover); }
+.hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+form.add { display: grid; grid-template-columns: 1.3fr 0.8fr 0.9fr 1fr 1fr auto; gap: 8px; align-items: end; }
+form.add label[hidden] { display: none; }
+form.add label { font-size: 12px; color: var(--ink2); display: grid; gap: 4px; }
+input { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--page); color: var(--ink); min-width: 0; }
+button.primary { background: var(--s1); color: #fff; border-color: transparent; }
+button.link { margin-left: 6px; border: none; background: none; color: var(--ink2); padding: 2px 6px; text-decoration: underline; }
+.msg { font-size: 13px; margin-top: 8px; min-height: 1em; }
+.msg.err { color: var(--down); } .msg.ok { color: var(--up); }
+.list { width: 100%; font-size: 13px; }
+.list td { text-align: left; padding: 6px 8px; white-space: normal; word-break: break-word; } .list td.r { text-align: right; white-space: nowrap; }
+.tag { font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; }
+.stress-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.stress-head h2 { flex: 1; margin: 0; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: none; border-radius: 0; background: none; padding: 6px 12px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button.on { background: var(--s1); color: #fff; }
+.custom[hidden] { display: none; }
+.custom { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 13px; color: var(--ink2); }
+.custom label { display: flex; align-items: center; gap: 8px; } .custom b { color: var(--ink); min-width: 38px; display: inline-block; }
+.custom input[type=range] { width: 180px; accent-color: var(--s1); }
+.stress-body { display: grid; grid-template-columns: 220px 1.3fr 1fr; gap: 28px; margin-top: 16px; }
+.stress-kpis .big { font-size: 28px; font-weight: 600; }
+.stress-kpis .row { margin-bottom: 14px; } .stress-kpis .lbl { font-size: 12px; color: var(--ink2); }
+h3.sub { font-size: 12px; font-weight: 500; color: var(--ink2); margin: 0 0 8px; }
+.sbars { display: grid; grid-template-columns: 150px 1fr 90px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.sbars .num { text-align: right; white-space: nowrap; }
+@media (max-width: 900px) { .stress-body { grid-template-columns: 1fr; } }
+.al-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.al-head h2 { margin: 0; }
+.al-list { display: grid; gap: 0; }
+.al { display: grid; grid-template-columns: 22px 96px 1fr; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--grid); align-items: baseline; }
+.al:first-child { border-top: none; }
+.al .ic { font-size: 13px; text-align: center; }
+.al.high .ic { color: #d03b3b; } .al.medium .ic { color: #e89a00; } .al.info .ic { color: var(--s1); }
+.al .cat { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.al { position: relative; padding-right: 86px; }
+.al-btn { position: absolute; right: 0; top: 7px; font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink2); cursor: pointer; }
+.al-btn:hover { border-color: var(--up); color: var(--up); }
+.al.leaving { opacity: .35; transition: opacity .2s; }
+.al.done { opacity: .7; padding-right: 0; } .al.done .ic { color: var(--up); }
+.al-done-list { margin-top: 14px; } .al-done-list summary { cursor: pointer; color: var(--ink2); font-size: 13px; padding: 6px 0; }
+.al .t { font-weight: 600; } .al .d { color: var(--ink2); font-size: 13px; grid-column: 3; }
+.count { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--ink2); }
+.count.high { color: #d03b3b; border-color: rgba(208,59,59,.4); } .count.medium { color: #b87800; border-color: rgba(232,154,0,.4); }
+.settings-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 14px; }
+.settings-grid label { font-size: 12px; color: var(--ink2); display: grid; gap: 4px; align-content: end; }
+.hbtn { display: inline-flex; align-items: center; gap: 6px; }
+.badge { font-size: 11px; font-weight: 600; min-width: 18px; padding: 1px 6px; border-radius: 999px; background: var(--muted); color: #fff; }
+.badge.high { background: #d03b3b; } .badge.medium { background: #e89a00; color: #0b0b0b; }
+.pane .stress-body { grid-template-columns: 1fr; gap: 18px; }
+.pane .stress-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pane .stress-kpis .hint { grid-column: 1 / -1; }
+.pane .al { grid-template-columns: 20px 1fr; } .pane .al .cat { grid-column: 2; } .pane .al .t, .pane .al .d { grid-column: 2; }
+.rb-tbl th { text-align: left; } .rb-tbl td { padding: 6px 8px; }
+.rb-acct { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.rb-name { font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.rb-t { display: grid; grid-template-columns: 46px 60px 90px 1fr; gap: 8px; align-items: baseline; font-size: 13px; padding: 3px 0; }
+.rb-t .num { text-align: right; } .rb-t .d { color: var(--ink2); font-size: 12px; }
+.tag.sync { color: var(--c1); border-color: color-mix(in srgb, var(--c1) 45%, transparent); font-size: 10.5px; padding: 0 6px; }
+.tag.est { color: #b87800; border-color: rgba(232,154,0,.45); font-size: 10.5px; padding: 0 6px; cursor: help; }
+.tag.sell { color: #d03b3b; border-color: rgba(208,59,59,.4); } .tag.buy { color: var(--up); border-color: rgba(12,163,12,.4); }
+.pane .lbl { font-size: 12px; color: var(--ink2); }
+#symPick { font: inherit; font-size: 13px; padding: 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--page); color: var(--ink); }
+.proj-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 14px; margin: 10px 0 14px; }
+.proj-grid label { font-size: 12px; color: var(--ink2); display: grid; gap: 4px; align-content: end; }
+.proj-grid label.chk { display: flex; align-items: center; gap: 8px; } .proj-grid label.chk input { width: auto; }
+.proj-grid select { font: inherit; font-size: 13px; padding: 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--page); color: var(--ink); }
+.proj-grid input[type=range] { accent-color: var(--s1); }
+.proj-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+.rec { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+.rec select { grid-column: span 2; }
+.rec select { font: inherit; font-size: 13px; padding: 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--page); color: var(--ink); min-width: 0; }
+.warnline { color: #b87800; margin: 4px 0 0 0; }
+.tlh-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.hero { margin-bottom: 12px; padding: 18px 20px; }
+.hero-grid { display: grid; grid-template-columns: 1fr 1.6fr; gap: 24px; align-items: center; }
+.hero .label { color: var(--ink2); font-size: 12px; margin-bottom: 4px; }
+.hero-nw { font-size: 40px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; }
+.hero-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--page); }
+.hero-spark svg { width: 100%; height: 64px; display: block; }
+.kpis { grid-template-columns: repeat(4, 1fr); }
+.calstrip { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; scrollbar-width: thin; }
+.ev { flex: 0 0 auto; min-width: 168px; max-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; border-left: 3px solid var(--muted); }
+.ev-earnings { border-left-color: var(--c1); } .ev-dividend { border-left-color: var(--c3); } .ev-maturity { border-left-color: var(--c4); } .ev-tax { border-left-color: var(--c2); }
+.ev-date { font-size: 11px; color: var(--ink2); display: flex; justify-content: space-between; gap: 8px; } .ev-date span { color: var(--muted); }
+.ev-t { font-weight: 600; font-size: 13px; margin-top: 2px; } .ev-ic { margin-right: 5px; color: var(--muted); }
+.ev-d { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty-ev { color: var(--muted); font-size: 13px; border-left-color: var(--border); }
+.treemap { position: relative; width: 100%; }
+.tile { position: absolute; border-radius: 4px; overflow: hidden; padding: 5px 7px; color: var(--ink); cursor: default; display: flex; flex-direction: column; font-size: 12px; line-height: 1.25; }
+.tile b { font-size: 13px; } .tile small { color: var(--ink2); font-size: 11px; margin-top: auto; }
+.tile:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
+#tmTip { position: absolute; }
+.ringwrap { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: center; }
+.ringwrap svg { width: 200px; height: 200px; }
+.ringleg { display: grid; gap: 8px; }
+.rl { display: grid; grid-template-columns: 12px 1fr auto 84px 42px; gap: 8px; align-items: center; font-size: 13px; }
+.rl i { width: 12px; height: 12px; border-radius: 3px; } .rl b { text-align: right; } .rl span:last-child { text-align: right; }
+@media (max-width: 760px) {
+  .wrap { padding: 12px 12px 32px; }
+  header { gap: 6px; } header h1 { font-size: 18px; } .market .pill:nth-child(n+3) { display: none; }
+  .hero-grid { grid-template-columns: 1fr; gap: 14px; } .hero-nw { font-size: 34px; }
+  .kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; } .kpi .value { font-size: 19px; } .card { padding: 12px; }
+  .row2 { grid-template-columns: 1fr; } .ringwrap { grid-template-columns: 1fr; justify-items: center; } .ringleg { width: 100%; }
+  .accts th:nth-child(3), .accts td:nth-child(3), .accts th:nth-child(5), .accts td:nth-child(5), .accts td:nth-child(n+8), .accts th:nth-child(n+7) { display: none; }
+  #holdings th:nth-child(n+6), #holdings td:nth-child(n+6) { display: none; } #holdings td, #holdings th { padding: 6px 4px; }
+  .symcell span { display: none; } .bars { grid-template-columns: 54px 1fr 108px; }
+  .proj-grid, .settings-grid { grid-template-columns: 1fr 1fr; }
+  .stress-kpis, .proj-kpis { grid-template-columns: 1fr 1fr !important; } form.add { grid-template-columns: 1fr 1fr; }
+  #holdings { display: block; overflow-x: auto; }
+  #mini { padding: 8px 12px; gap: 8px; } #mini .mini-t { display: none; }
+  #histPeriod button, #histMode button { padding: 5px 8px; }
+  #accounts { overflow-x: auto; } .accts .broker { display: none; }
+  .tile small { display: none; } .stress-head h2 .meta, .card > h2 .meta { display: none; }
+}
+#mini { position: fixed; top: 0; left: 0; right: 0; z-index: 15; display: flex; align-items: center; gap: 12px; padding: 8px 24px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border); transform: translateY(-110%); transition: transform .18s ease; font-size: 14px; }
+#mini.show { transform: none; }
+#mini .mini-t { font-weight: 600; } #miniNw { font-weight: 650; font-size: 16px; } #miniTop { padding: 2px 10px; }
+@media (prefers-reduced-motion: reduce) { #mini { transition: none; } }
+#privacy[aria-pressed="true"] { background: var(--s1); color: #fff; border-color: transparent; }
+.perf-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; margin-bottom: 8px; }
+.perf-stats i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+@media (max-width: 1440px) { .market .pill:nth-child(4) { display: none; } }
+@media (max-width: 1280px) { .market .pill:nth-child(3) { display: none; } }
+tr.acct-head { cursor: pointer; } tr.acct-head td { background: var(--page); border-top: 1px solid var(--axis); padding-top: 9px; padding-bottom: 9px; }
+tr.acct-head:hover td { background: var(--hover); } tr.acct-head .broker { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
+tr.acct-row td:first-child { padding-left: 22px; }
+body.covered > *:not(#lockCover) { visibility: hidden !important; }
+#lockCover { display: none; } body.covered #lockCover { display: grid; position: fixed; inset: 0; place-items: center; font-size: 15px; color: var(--muted); }
+/* exposure */
+.segbar { display: flex; gap: 2px; height: 14px; margin: 8px 0 6px; }
+.segbar i { display: block; height: 100%; } .segbar i:first-child { border-radius: 4px 0 0 4px; } .segbar i:last-child { border-radius: 0 4px 4px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink2); }
+.legend b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.mlist { display: grid; grid-template-columns: minmax(120px, 190px) 1fr 64px; gap: 6px 12px; align-items: center; font-size: 13px; }
+.mlist .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mlist .nm span { color: var(--muted); font-size: 12px; }
+.mlist .fig { text-align: right; } .mtrack { position: relative; height: 10px; display: flex; gap: 2px; }
+.mtrack i { display: block; height: 100%; } .mtrack i:last-of-type { border-radius: 0 4px 4px 0; }
+.mtrack .ref { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--ink); border-radius: 1px; }
+.expo-grid { display: grid; grid-template-columns: 1fr; gap: 22px; margin-top: 14px; }
+@media (max-width: 600px) { .mlist { grid-template-columns: minmax(90px, 120px) 1fr 54px; } }
+.ye-item { display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 10px; padding: 12px 0; border-top: 1px solid var(--grid); align-items: start; }
+.ye-item .ic { font-size: 15px; line-height: 1.3; } .ye-item h4 { margin: 0 0 2px; font-size: 14px; } .ye-item .r { text-align: right; font-weight: 600; white-space: nowrap; }
+.ye-item p { margin: 2px 0 0; color: var(--ink2); font-size: 13px; }
+.ye-ok { color: var(--up); } .ye-warn { color: var(--down); } .ye-info { color: var(--muted); }
+.meter { height: 8px; background: var(--mid); border-radius: 4px; overflow: hidden; margin-top: 6px; max-width: 360px; }
+.meter i { display: block; height: 100%; background: var(--c1); border-radius: 0 4px 4px 0; }
+.kpi.has-tip { cursor: help; } .tip-i { font-size: 11px; color: var(--muted); }
+.tt-g { margin-top: 8px; } .tt-h { display: flex; justify-content: space-between; gap: 16px; font-weight: 600; }
+.tt-n { color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+.tt-r { display: flex; justify-content: space-between; gap: 16px; } .tt-r i { color: var(--muted); font-style: normal; font-size: 11px; }
+.ftip { position: fixed; z-index: 99; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 280px; display: none; }
+.alertline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface); color: var(--ink2); text-decoration: none; font-size: 13.5px; }
+.alertline:hover { border-color: var(--c1); } .alertline .go { margin-left: auto; color: var(--c1); white-space: nowrap; }
+.alertline .count { font-weight: 600; } .alertline .high { color: var(--down); } .alertline .medium { color: #b87800; } .alertline .ok { color: var(--up); }
+.row2 { margin-bottom: 12px; }
+.mbars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; height: 120px; align-items: end; }
+.mbar { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; cursor: default; }
+.mbar i { display: block; width: 100%; max-width: 34px; background: var(--c3); border-radius: 4px 4px 0 0; min-height: 1px; }
+.mbar span { font-size: 11px; color: var(--muted); } .mbar.future i { opacity: .25; }
+/* navigation: sidebar on desktop, tab bar on phones */
+[data-view][hidden] { display: none !important; }
+body { --side: 228px; }
+#side { position: fixed; top: 0; left: 0; bottom: 0; width: var(--side); background: var(--surface); border-right: 1px solid var(--border);
+  padding: 18px 12px 14px; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; z-index: 16; }
+#side .brand { font-weight: 700; font-size: 17px; padding: 0 10px 8px; }
+#side a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; color: var(--ink2); text-decoration: none; font-size: 14px; }
+#side a i { width: 16px; text-align: center; font-style: normal; color: var(--muted); }
+#side a:hover { background: var(--hover); }
+#side a.on { background: color-mix(in srgb, var(--c1) 12%, transparent); color: var(--c1); font-weight: 600; } #side a.on i { color: var(--c1); }
+#side a .badge { margin-left: auto; }
+#side .snw { display: block; padding: 2px 10px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--grid); border-radius: 0; }
+#side .snw:hover { background: none; } #side .snw span { display: block; font-size: 12px; color: var(--muted); } #side .snw b { display: block; font-size: 19px; color: var(--ink); }
+#side .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 14px 10px 4px; }
+#side .sp { flex: 1; min-height: 12px; }
+.wrap { margin-left: var(--side); }
+@media (min-width: 1500px) { .wrap { margin-left: max(var(--side), calc((100vw - 1280px) / 2)); } }
+.pane { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 12px; }
+.pane > h2:first-child, .pane .al-head h2 { margin-top: 0; }
+#tabbar, #sheet { display: none; }
+@media (min-width: 901px) { #mini { display: none; } }
+@media (max-width: 900px) {
+  #side { display: none; } .wrap { margin-left: 0; padding-bottom: 86px; }
+  #tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 18;
+    background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border); padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); }
+  #tabbar button { border: 0; background: none; font-size: 11px; color: var(--muted); padding: 2px 0; position: relative; }
+  #tabbar button b { display: block; font-size: 18px; font-weight: 400; line-height: 1.2; }
+  #tabbar button.on { color: var(--c1); }
+  #tabbar .badge { position: absolute; top: 0; left: 55%; font-size: 10px; padding: 0 5px; }
+  #sheet:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 17; background: rgba(0,0,0,.25); }
+  .sheet-panel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 16px 16px 0 0;
+    padding: 8px 16px calc(84px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 28px rgba(0,0,0,.18); animation: up .18s ease; }
+  @keyframes up { from { transform: translateY(30%); opacity: .4; } }
+  .sheet-panel .grab { width: 38px; height: 4px; border-radius: 2px; background: var(--grid); margin: 0 auto 10px; }
+  .sheet-panel h3 { margin: 0 0 4px; font-size: 15px; }
+  .sheet-panel a { display: flex; gap: 12px; align-items: center; padding: 11px 4px; font-size: 16px; color: var(--ink); text-decoration: none; border-top: 1px solid var(--grid); }
+  .sheet-panel a i { width: 18px; text-align: center; font-style: normal; color: var(--muted); } .sheet-panel a.on { color: var(--c1); font-weight: 600; }
+  .pane { padding: 14px; }
+}
+/* motion */
+.tile { transition: left .45s ease, top .45s ease, width .45s ease, height .45s ease, background-color .5s ease; }
+@media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
+footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
+.warn { color: var(--down); }
+/* setup guide */
+.su-intro { display: flex; gap: 14px; align-items: flex-start; }
+.su-intro p { margin: 4px 0 0; color: var(--ink2); max-width: 70ch; }
+.su-step { border-top: 1px solid var(--border); padding: 16px 0 4px; display: grid; grid-template-columns: 30px 1fr; gap: 0 12px; }
+.su-step .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px;
+  background: var(--mid); color: var(--ink2); }
+.su-step.ok .n { background: var(--s1); color: #fff; }
+.su-step h3 { margin: 2px 0 6px; font-size: 15px; }
+.su-step .hint { max-width: 75ch; }
+.su-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+.su-opt { border: 1px solid var(--border); border-radius: 10px; padding: 12px; cursor: pointer; background: none; color: inherit; font: inherit; text-align: left; }
+.su-opt b { display: block; margin-bottom: 4px; } .su-opt span { color: var(--ink2); font-size: 13px; }
+.su-opt.on { border-color: var(--s1); box-shadow: 0 0 0 1px var(--s1) inset; }
+.su-box { border: 1px dashed var(--border); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
+.su-box ol { margin: 6px 0; padding-left: 20px; } .su-box li { margin: 3px 0; }
+.su-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 8px 0; }
+.su-form label { display: flex; flex-direction: column; font-size: 12px; color: var(--ink2); gap: 4px; }
+.su-form input, .su-form select { width: 150px; }
+.su-form input.wide { width: 260px; }
+.demoBar { display: flex; gap: 10px; align-items: center; border-color: var(--s1) !important; }
+@media (max-width: 700px) { .su-opts { grid-template-columns: 1fr; } .su-form input, .su-form input.wide { width: 100%; } .su-form label { flex: 1 1 100%; } }
+@media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, 1fr); } .row2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="ftip" id="ftip"></div>
+<div id="lockCover">🔒 Locked</div>
+<div id="mini" aria-hidden="true"><span class="mini-t">Portfolio</span><span id="miniNw"></span><span id="miniChg"></span><span class="spacer"></span><button id="miniTop" aria-label="Back to top">↑</button></div>
+<nav id="side" aria-label="Sections">
+  <div class="brand">Portfolio</div>
+  <a class="snw" href="#/overview"><span>Net worth</span><b id="sideNw">—</b><span id="sideChg"></span></a>
+  <a href="#/overview" data-nav="overview"><i>⌂</i>Overview</a>
+  <a href="#/alerts" data-nav="alerts"><i>!</i>Alerts<span class="badge" id="alertBadge" hidden></span></a>
+  <div class="grp">Portfolio</div>
+  <a href="#/accounts" data-nav="accounts"><i>▤</i>Accounts</a>
+  <a href="#/holdings" data-nav="holdings"><i>≡</i>Holdings</a>
+  <a href="#/exposure" data-nav="exposure"><i>◎</i>Exposure</a>
+  <a href="#/performance" data-nav="performance"><i>↗</i>Performance</a>
+  <div class="grp">Plan</div>
+  <a href="#/rebalance" data-nav="rebalance"><i>⚖</i>Rebalance</a>
+  <a href="#/projection" data-nav="projection"><i>⌁</i>Projection</a>
+  <a href="#/stress" data-nav="stress"><i>↯</i>Stress test</a>
+  <a href="#/income" data-nav="income"><i>$</i>Income</a>
+  <div class="grp">Taxes</div>
+  <a href="#/harvest" data-nav="harvest"><i>✂</i>Tax harvest</a>
+  <a href="#/gains" data-nav="gains"><i>%</i>Gains &amp; tax</a>
+  <a href="#/yearend" data-nav="yearend"><i>✓</i>Year-end</a>
+  <div class="sp"></div>
+  <a href="#/setup" data-nav="setup"><i>?</i>Setup guide</a>
+  <a href="#" id="sideManage"><i>⤓</i>Import / add &amp; settings</a>
+</nav>
+<nav id="tabbar" aria-label="Sections">
+  <button data-tab="overview"><b>⌂</b>Home</button>
+  <button data-sheet="Portfolio"><b>≡</b>Portfolio</button>
+  <button data-sheet="Plan"><b>⌁</b>Plan</button>
+  <button data-sheet="Taxes"><b>%</b>Taxes</button>
+  <button data-tab="alerts"><b>!</b>Alerts<span class="badge" id="tabBadge" hidden></span></button>
+</nav>
+<div id="sheet" hidden><div class="sheet-panel" role="dialog" aria-label="Section menu"><div class="grab"></div><div id="sheetBody"></div></div></div>
+<div class="wrap">
+  <header>
+    <h1>Portfolio</h1>
+    <span class="pill" id="state">—</span>
+    <div class="market" id="market"></div>
+    <div class="spacer"></div>
+    <button id="manage" title="Import exports, add holdings, alert settings">Import / add</button>
+    <button id="refresh" title="Refresh now" aria-label="Refresh">↻</button>
+    <button id="privacy" title="Hide / show amounts" aria-label="Hide or show dollar amounts" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8s2.6-4.5 7-4.5S15 8 15 8s-2.6 4.5-7 4.5S1 8 1 8z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="8" r="2" fill="currentColor"/><path id="privSlash" d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="1.5" style="display:none"/></svg></button>
+    <button id="lockBtn" title="Lock now" aria-label="Lock the dashboard" hidden><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="7.5" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <button id="theme" title="Light / dark" aria-label="Toggle light or dark theme"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  </header>
+
+  <div id="banner" class="card" style="display:none;margin-bottom:12px;border-color:var(--down)"></div>
+  <div id="demoBar" class="card demoBar" style="display:none;margin-bottom:12px"><span style="flex:1">You're looking at <b>demo data</b> – made-up accounts so you can explore. Remove it before adding your own.</span>
+    <a href="#/setup">Setup guide</a><button id="demoOff">Remove demo</button></div>
+  <section class="card hero" id="hero" data-view="overview"><div class="empty">Loading positions and live quotes…</div></section>
+  <a class="alertline" id="alertLine" href="#/alerts" data-view="overview"></a>
+  <section class="kpis" id="kpis" data-view="overview"></section>
+  <section class="row2" data-view="overview">
+    <div class="card">
+      <div class="stress-head" style="margin-bottom:12px">
+        <h2 style="flex:1;margin:0">Movers <span class="meta">ranked by $ impact on your portfolio</span></h2>
+        <div class="seg" id="moverSeg"></div>
+      </div>
+      <div id="movers"></div>
+    </div>
+    <div class="card">
+      <h2>Allocation <span class="meta">ring = now · ticks = your targets</span></h2>
+      <div class="ringwrap"><svg id="ring" viewBox="0 0 220 220" role="img" aria-label="Allocation by asset class"></svg><div id="ringLegend" class="ringleg"></div></div>
+      <div id="sectors" hidden></div>
+    </div>
+  </section>
+  <section class="card" id="tmCard" data-view="overview" style="margin-bottom:12px">
+    <div class="stress-head" style="margin-bottom:10px">
+      <h2 style="flex:1;margin:0">Holdings map <span class="meta">tile size = value · color = <span id="tmLbl">today's move</span></span></h2>
+      <div class="seg" id="tmSeg"><button data-tm="move" class="on">Move</button><button data-tm="gain">Total gain</button></div>
+    </div>
+    <div id="treemap" class="treemap"></div>
+    <div class="tip" id="tmTip"></div>
+  </section>
+
+
+
+  <section class="card" id="accounts" data-view="accounts" style="margin-bottom:12px"></section>
+
+  <section class="card" data-view="performance" style="margin-bottom:12px">
+    <div class="stress-head" style="margin-bottom:10px">
+      <h2 style="flex:1;margin:0" id="histTitle">Net worth over time</h2>
+      <div class="seg" id="histMode"><button data-hm="value" class="on">Value</button><button data-hm="perf">vs S&amp;P 500</button></div>
+      <div class="seg" id="histPeriod"><button data-hp="30">1M</button><button data-hp="91">3M</button><button data-hp="ytd">YTD</button><button data-hp="all" class="on">All</button></div>
+    </div>
+    <div id="perfStats" class="perf-stats" hidden></div>
+    <div class="histwrap"><svg id="hist" role="img" aria-label="Net worth over time"></svg><div class="tip" id="tip"></div></div>
+    <p class="hint" id="perfNote" hidden>Time-weighted: each day's return is on what you already held, so deposits, RSU vests and sales aren't counted as gains.
+      80/20 = 80% S&amp;P 500 (SPY) + 20% US bonds (AGG), rebalanced daily. Uses only days the dashboard recorded.</p>
+  </section>
+
+  <section class="card" data-view="holdings">
+    <div class="stress-head" style="margin-bottom:10px">
+      <h2 style="flex:1;margin:0">Holdings <span class="meta" id="holdMeta">combined across accounts — click a row to see the split</span></h2>
+      <button class="link" id="expandAll" hidden>Expand all</button>
+      <div class="seg" id="groupSeg"><button data-g="holding" class="on">By holding</button><button data-g="account">By account</button></div>
+    </div>
+    <table id="holdings"></table>
+  </section>
+
+
+    <section class="pane" data-view="alerts" hidden><h2>Coming up <span class="meta">next 45 days</span></h2><div class="calstrip" id="calstrip" aria-label="Upcoming events" style="margin:8px 0 0"></div></section>
+    <section id="alerts" class="pane" data-view="alerts" hidden></section>
+    <section id="rebal" class="pane" data-view="rebalance" hidden></section>
+    <section id="income" class="pane" data-view="income" hidden></section>
+    <section id="tlh" class="pane" data-view="harvest" hidden></section>
+    <section id="gains" class="pane" data-view="gains" hidden></section>
+    <section id="expo" class="pane" data-view="exposure" hidden></section>
+    <section id="yearend" class="pane" data-view="yearend" hidden></section>
+    <section id="setup" class="pane" data-view="setup" hidden></section>
+    <section id="proj" class="pane" data-view="projection" hidden>
+      <h2>Projection <span class="meta">today's dollars (after inflation) · 4,000 simulated market paths</span></h2>
+      <form id="projForm" class="proj-grid">
+        <label>Age now<input name="age" type="number" min="18" max="90"></label>
+        <label>Years to project <b id="pyv"></b><input name="years" type="range" min="5" max="30"></label>
+        <label>Stocks % <b id="psv"></b><input name="stock" type="range" min="20" max="100" step="5"></label>
+        <label>Pre-tax 401(k) per year<input name="pretax" inputmode="decimal"></label>
+        <label>Roth / after-tax 401(k) per year<input name="roth" inputmode="decimal"></label>
+        <label>Taxable per year<input name="taxable" inputmode="decimal"></label>
+        <label>Crash in year 1<select name="crash"><option value="">None</option><option value="-20">Stocks −20%</option><option value="-35">AI bust – stocks −35%</option><option value="-50">Severe – stocks −50%</option></select></label>
+        <label class="chk"><input type="checkbox" name="edu"> Include 529s</label>
+      </form>
+      <div id="projOut"></div>
+      <div class="histwrap"><svg id="projChart" style="width:100%;height:220px;display:block"></svg><div class="tip" id="projTip"></div></div>
+      <p class="hint">Assumes stocks earn ~6.5% and bonds ~2.2% a year above inflation on average (with realistic ups and downs), yearly rebalancing,
+      and savings that rise with inflation. Before taxes; excludes Social Security and home equity. Single-stock risk (AAPL/AMD) makes real outcomes wider. Not financial advice.</p>
+    </section>
+    <section id="histpane" class="pane" data-view="performance" hidden>
+      <h2>History <span class="meta" id="dbStats"></span></h2>
+      <h3 class="sub" style="margin-top:12px">A holding over time</h3>
+      <div style="display:flex;gap:8px;align-items:center"><select id="symPick"></select><span class="hint" id="symNote"></span></div>
+      <div class="histwrap"><svg id="symChart" style="width:100%;height:180px;display:block"></svg><div class="tip" id="symTip"></div></div>
+      <h3 class="sub" style="margin-top:16px">Changes between your exports</h3>
+      <div id="changeLog"></div>
+    </section>
+  <section id="stress" class="pane" data-view="stress" hidden>
+    <div class="stress-head">
+      <h2>Stress test <span class="meta">today's holdings in a crash</span></h2>
+      <div class="seg" role="tablist">
+        <button data-sc="gfc" class="on">2008 crash</button><button data-sc="covid">COVID crash</button><button data-sc="ai">AI bust</button><button data-sc="custom">Custom</button>
+      </div>
+    </div>
+    <div class="custom" id="customCtl" hidden>
+      <label>Stock market drop <b id="sxv">−30%</b><input type="range" id="sx" min="0" max="70" value="30"></label>
+      <label>Bond move <b id="byv">0%</b><input type="range" id="by" min="-15" max="15" value="0"></label>
+      <span class="hint">Each stock or fund falls in proportion to how hard it fell in 2008 relative to the market (e.g. a volatile chip stock ×1.5, an aggressive 529 portfolio ×0.9).</span>
+    </div>
+    <div class="stress-body">
+      <div class="stress-kpis" id="stressKpis"></div>
+      <div><h3 class="sub">By holding group</h3><div id="stressGroups"></div></div>
+      <div><h3 class="sub">Hardest-hit accounts</h3><div id="stressAccts"></div></div>
+    </div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+
+
+<dialog id="dlg">
+  <div class="dlg-head"><h2>Manage data</h2><button id="dlgClose">Done</button></div>
+  <div class="dlg-body">
+    <h3>Import broker export (CSV)</h3>
+    <div class="drop" id="drop">Drop CSV files here, or <u>choose files</u><input type="file" id="file" accept=".csv,.xlsx" multiple hidden></div>
+    <div class="hint">Fidelity: Accounts → Positions → Download. Schwab: Accounts → Positions → Export. Vanguard: Balances &amp; holdings → Download (CSV). E*TRADE: Portfolios → Download. Any other broker: a CSV with columns <code>account,symbol,quantity,cost_basis</code>. See the <a href="#/setup">Setup guide</a> for details. Importing a newer export for an account replaces the older one automatically.
+      With <b>auto-import</b> on (Alert settings), just download – new exports in your Downloads folder are picked up within ~20 seconds.</div>
+    <div class="msg" id="importMsg"></div>
+
+    <h3><span id="addTitle">Add a holding manually</span> <button type="button" class="link" id="cancelEdit" hidden>Cancel edit</button></h3>
+    <form class="add" id="addForm">
+      <label>Account<input name="account" list="acctList" placeholder="e.g. Robinhood, 401k" required></label>
+      <label>Ticker<input name="symbol" placeholder="AAPL, CASH or CD" required></label>
+      <label>Shares / amount<input name="qty" inputmode="decimal" placeholder="10" required></label>
+      <label class="costf">Cost / share<input name="cost_ps" inputmode="decimal" placeholder="$150.00"></label>
+      <label class="costf">or total cost<input name="cost" inputmode="decimal" placeholder="$1,500"></label>
+      <button class="primary" type="submit">Add</button>
+      <label class="cdf" hidden>APY %<input name="apy" inputmode="decimal" placeholder="4.25"></label>
+      <label class="cdf" hidden>Opened (optional)<input name="opened" type="date"></label>
+      <label class="cdf" hidden>Matures<input name="matures" type="date"></label>
+      <datalist id="acctList"></datalist>
+    </form>
+    <div class="hint">Cash balance: ticker <b>CASH</b>, dollar amount in "Shares / amount". Bank CD (e.g. Marcus): ticker <b>CD</b>, APY and maturity date, plus either the original deposit with the opened date, or – if you don't know the opened date – today's balance with Opened left blank. The value grows with accrued interest. For stocks, fill in either cost per share or total cost to see gain/loss (for RSUs, use the price on the vest date).</div>
+    <div class="msg" id="addMsg"></div>
+    <table class="list" id="manualList"></table>
+
+    <h3>Alert settings</h3>
+    <form id="alertForm" class="settings-grid">
+      <label>Target % in stocks<input name="stock_pct" inputmode="decimal"></label>
+      <label>Target % international (of stocks)<input name="intl_pct" inputmode="decimal"></label>
+      <label>Rebalance band (± points)<input name="drift_band" inputmode="decimal"></label>
+      <label>Max % in one company<input name="single_stock_max" inputmode="decimal"></label>
+      <label>Drawdown warning (% below 52-wk high)<input name="drawdown_pct" inputmode="decimal"></label>
+      <label>Unusual move (× normal daily swing)<input name="unusual_mult" inputmode="decimal"></label>
+      <label>Tax-loss harvest minimum ($)<input name="tlh_min" inputmode="decimal"></label>
+      <label>Idle cash warning (% of account)<input name="idle_cash_pct" inputmode="decimal"></label>
+      <label>Stale export (days)<input name="stale_days" inputmode="decimal"></label>
+      <label>Earnings look-ahead (days)<input name="earnings_days" inputmode="decimal"></label>
+      <label>Maturity look-ahead (days)<input name="maturity_days" inputmode="decimal"></label>
+      <label>Cash yield for income estimate (%)<input name="cash_yield" inputmode="decimal"></label>
+      <label>Your capital-gains tax rate (%)<input name="tax_rate" inputmode="decimal"></label>
+      <label>Harvest minimum loss (% of position)<input name="tlh_min_pct" inputmode="decimal"></label>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:16px"><input type="checkbox" name="notify" style="width:auto"> Mac notifications</label>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:16px"><input type="checkbox" name="auto_import" style="width:auto"> Auto-import exports from Downloads</label>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:16px"><input type="checkbox" name="estimate_unlisted" style="width:auto"> Estimate 529 / 401(k) prices between exports</label>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:16px"><input type="checkbox" name="phone_access" style="width:auto"> Remote access via Tailscale (phone, other computers) – restart the app after changing</label>
+      <label style="grid-column: span 2">Push notifications – ntfy topic URL<input name="ntfy_url" placeholder="https://ntfy.sh/portfolio-…(long secret)"></label>
+      <div style="align-self:end"><button type="button" id="ntfyTest">Send test</button></div>
+      <div><button class="primary" type="submit">Save alert settings</button></div>
+    </form>
+    <div class="msg" id="alertMsg"></div>
+    <div class="hint" id="phoneInfo"></div>
+
+    <h3>App lock</h3>
+    <p class="hint" id="lockInfo"></p>
+    <form id="pinForm" class="settings-grid" autocomplete="off">
+      <input name="username" autocomplete="username" value="portfolio" hidden>
+      <label id="curPinL">Current PIN<input name="current" type="password" inputmode="numeric" autocomplete="current-password"></label>
+      <label>New PIN (6+ digits)<input name="new" type="password" inputmode="numeric" autocomplete="new-password"></label>
+      <label>Lock after<select name="lock_min"><option value="0">Leaving the app</option><option value="1">1 minute idle</option><option value="5">5 minutes idle</option><option value="15">15 minutes idle</option><option value="60">1 hour idle</option></select></label>
+      <div style="align-self:end;display:flex;gap:8px"><button class="primary" type="submit">Save</button><button type="button" id="pinRemove" hidden>Remove lock</button></div>
+    </form>
+    <div class="msg" id="pinMsg"></div>
+    <div id="trustBox" hidden>
+      <p class="hint" style="margin-top:14px"><b>Skip the PIN on a device</b> — for your Mac, which has its own login lock. It works by the device's Tailscale address, which only that device can use.</p>
+      <div id="trustHere" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap"></div>
+      <table class="list" id="trustList"></table>
+    </div>
+
+    <h3>Brokerage sync <span class="meta" style="font-weight:400">SnapTrade · read-only</span></h3>
+    <div id="snapBox"></div>
+    <div class="msg" id="snapMsg"></div>
+
+    <h3>Imported files</h3>
+    <table class="list" id="fileList"></table>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+// ---- app lock: tell the server how long you've been away so a phone left unlocked still locks
+let lastTouch = Date.now(), hiddenAt = 0, awayFor = 0;
+["pointerdown", "keydown", "touchstart", "wheel"].forEach(ev => addEventListener(ev, () => { lastTouch = Date.now(); awayFor = 0; }, { passive: true, capture: true }));
+const lockOn = () => !!(DATA && DATA.lock && DATA.lock.pin && !DATA.lock.local && !DATA.lock.trusted_here);
+function idleSecs() {
+  if (DATA && DATA.lock && DATA.lock.lock_min === 0) return Math.round((document.hidden ? Date.now() - hiddenAt : awayFor) / 1000);
+  return Math.round((Date.now() - lastTouch) / 1000);
+}
+const _fetch = window.fetch.bind(window);
+window.fetch = async (url, opt = {}) => {
+  const r = await _fetch(url, { ...opt, headers: { ...(opt.headers || {}), "X-Idle": String(idleSecs()) } });
+  if (r.status === 401 && String(url).startsWith("/api/")) { document.body.classList.add("covered"); location.replace("/"); throw new Error("Locked"); }
+  return r;
+};
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden) { hiddenAt = Date.now(); if (lockOn()) document.body.classList.add("covered"); return; }
+  awayFor = Date.now() - hiddenAt;
+  if (!document.body.classList.contains("covered")) return;
+  try { await fetch("/api/ping"); document.body.classList.remove("covered"); load(); } catch (e) {}
+});
+let PRIV = false; try { PRIV = localStorage.getItem("privacy") === "1"; } catch (e) {}
+const MASK = "$•••••";
+const mny = s => PRIV ? MASK : s;                       // for custom-formatted $ strings
+const usd = (v, d = 0) => PRIV ? (v < 0 ? "−" : "") + MASK : (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const sgn = (v, d = 0) => PRIV ? (v > 0 ? "+" : v < 0 ? "−" : "") + MASK : (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const shares = (q, d = 3) => PRIV ? "•••" : q.toLocaleString("en-US", { maximumFractionDigits: d });
+const pct = v => v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
+const cls = v => v > 0.005 ? "up" : v < -0.005 ? "down" : "flat";
+const esc0 = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = s => { const t = esc0(s); return PRIV ? t.replace(/\$[\d,]+(?:\.\d+)?\s?[KMB]?/g, MASK) : t; };   // also hides $ amounts in server text
+const sum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
+
+let moverMode = null;
+let DATA = null, sortKey = "value", sortAsc = false, open = new Set();
+
+const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POSTPOST: "After-hours", CLOSED: "After-hours" };
+const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
+const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
+
+const APP_VERSION = 37;
+let SETUP_SEEN = false;
+const STALE_DAYS = 7;
+function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
+async function load() {
+  if (location.protocol === "file:") {
+    banner("<b>This page was opened as a file.</b> Close it and double-click <b>start.command</b> in your Portfolio folder instead — it opens the dashboard at http://127.0.0.1:8765, where importing and live prices work.");
+    return;
+  }
+  $("#refresh").disabled = true; $("#refresh").textContent = "…";
+  try {
+    const r = await fetch("/api/data");
+    DATA = await r.json();
+    if (DATA.error) throw new Error(DATA.error);
+    banner(DATA.version === APP_VERSION ? "" : "<b>The app was updated but the old version is still running.</b> Close the Terminal window running the dashboard and double-click <b>start.command</b> again.");
+    const fresh = !DATA.setup?.done && !DATA.positions.length && !DATA.files.length && !(DATA.manual || []).length;
+    if (fresh && !SETUP_SEEN && (route() === "" || route() === "overview")) { SETUP_SEEN = true; location.hash = "/setup"; }
+    render();
+    if (VIEW === "setup" && !$("#setup").childElementCount) renderSetup();
+  } catch (e) {
+    $("#footer").innerHTML = `<span class="warn">Couldn't load data: ${esc(e.message)}</span>`;
+  }
+  $("#refresh").disabled = false; $("#refresh").textContent = "↻";
+}
+
+function render() {
+  const EX = new Set(DATA.settings?.excluded || []);
+  const ALL = DATA.positions, P = ALL.filter(p => !EX.has(p.account)), st = DATA.market_state;
+  const extLbl = EXT[st] || null, dayLbl = DAYLBL[st] || "Today";
+  const total = sum(P, p => p.value), day = sum(P, p => p.day), ext = sum(P, p => p.ext_move);
+  const withCost = P.filter(p => p.gain != null);
+  const gain = sum(withCost, p => p.gain), cost = sum(withCost, p => p.cost);
+  const cash = sum(P.filter(p => p.cash), p => p.value);
+
+  $("#state").innerHTML = `<b>${STATE[st] || st}</b>${DATA.mock ? " · sample quotes" : ""}`;
+  $("#refresh").title = "Updated " + new Date(DATA.as_of).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " · click to refresh now";
+  $("#market").innerHTML = DATA.market.map(m =>
+    `<span class="pill">${esc(m.label)} <b class="${m.label === "VIX" ? "flat" : cls(m.pct)}">${pct(m.pct)}</b></span>`).join("");
+
+  const kpi = (label, value, sub, hero, tip) => `<div class="card kpi${hero ? " hero" : ""}${tip ? " has-tip" : ""}"${tip ? ` data-tip="${esc(tip)}" tabindex="0"` : ""}><div class="label">${label}${tip ? ' <span class="tip-i" aria-hidden="true">ⓘ</span>' : ""}</div><div class="value">${value}</div><div class="sub">${sub || "&nbsp;"}</div></div>`;
+  $("#lockBtn").hidden = !lockOn();
+  $("#demoBar").style.display = DATA.setup?.demo && VIEW !== "setup" ? "flex" : "none";
+  $("#sideNw").textContent = usd(total);
+  $("#sideChg").innerHTML = `<span class="${cls(day)}">${sgn(day)} · ${pct(day / (total - day) * 100)}</span> <span class="flat">${dayLbl.toLowerCase()}</span>`;
+  renderHero(P, total, day, ext, dayLbl, extLbl, EX);
+  renderCalendar();
+  const kpiPrev = [...document.querySelectorAll("#kpis .value [data-n]")].map(e => +e.dataset.n);
+  $("#kpis").innerHTML =
+    kpi(dayLbl + " change", `<span class="${cls(day)}">${sgn(day)}</span>`, `<span class="${cls(day)}">${pct(day / (total - day) * 100)}</span>`) +
+    (extLbl ? kpi(extLbl + " move", `<span class="${cls(ext)}">${sgn(ext)}</span>`, `<span class="${cls(ext)}">${pct(ext / total * 100)}</span> <span class="flat">est. at current quotes</span>`)
+            : kpi("Extended hours", "—", `<span class="flat">regular session open</span>`)) +
+    kpi("Total gain", `<span class="${cls(gain)}">${sgn(gain)}</span>`, `<span class="${cls(gain)}">${pct(gain / cost * 100)}</span> <span class="flat">on ${usd(cost)} cost</span>`) +
+    kpi("Cash", usd(cash), `<span class="flat">${(cash / total * 100).toFixed(1)}% of net worth</span>`, false, cashBreakdown(P, total));
+  hoverTips($("#kpis"));
+  // tick each KPI from its previous value
+  const kv = [day, extLbl ? ext : null, gain, cash], kf = [sgn, sgn, sgn, v => usd(v)];
+  [...document.querySelectorAll("#kpis .value")].forEach((el, i) => { if (kv[i] == null) return;
+    const span = el.querySelector("span") || el; span.dataset.n = kv[i];
+    if (kpiPrev.length === 4 && !PRIV) animateNumber(span, kpiPrev[i], kv[i], kf[i]); });
+
+  // accounts
+  const accts = {};
+  ALL.forEach(p => { (accts[p.account] ??= { broker: p.broker, rows: [] }).rows.push(p); });
+  const A = Object.entries(accts).map(([name, a]) => {
+    const v = sum(a.rows, r => r.value), d = sum(a.rows, r => r.day), x = sum(a.rows, r => r.ext_move);
+    const wc = a.rows.filter(r => r.gain != null), g = sum(wc, r => r.gain), c = sum(wc, r => r.cost);
+    const dates = a.rows.map(r => r.data_date).filter(Boolean).sort();
+    return { name, broker: a.broker, v, d, x, g, c, ex: EX.has(name), dataDate: dates[0] || null, est: a.rows.some(r => r.est), synced: a.rows.some(r => r.synced) };
+  }).sort((a, b) => (a.ex - b.ex) || (b.v - a.v));
+  const ageDays = d => d ? Math.round((new Date(DATA.today + "T12:00:00") - new Date(d + "T12:00:00")) / 864e5) : null;
+  const ageCell = a => {
+    const n = ageDays(a.dataDate);
+    if (n == null) return `<td class="flat" title="Entered manually">manual</td>`;
+    const label = n <= 0 ? "today" : n === 1 ? "1 day" : n + " days";
+    const estTag = a.est ? ` <span class="tag est" title="529 / 401(k) fund prices are estimated from similar index funds since this export – import a fresh Fidelity export for the real price">est.</span>` : "";
+    const syncTag = a.synced ? ` <span class="tag sync" title="Updated automatically through SnapTrade">sync</span>` : "";
+    return `<td class="${n > STALE_DAYS && !a.ex ? "down" : "flat"}" title="${a.synced ? "Synced" : "Export dated"} ${a.dataDate}">${n > STALE_DAYS && !a.ex ? "⚠ " : ""}${label}${syncTag}${estTag}</td>`;
+  };
+  const stale = A.filter(a => !a.ex && ageDays(a.dataDate) > STALE_DAYS).length;
+  const pc = (a, b) => `<td class="${cls(a)}">${sgn(a)}</td><td class="${cls(a)}">${pct(b)}</td>`;
+  $("#accounts").innerHTML = `<h2>Accounts <span class="meta">${A.length} accounts across ${new Set(A.map(a => a.broker)).size} sources · untick to leave an account out of net worth${stale ? ` · <span class="down">⚠ ${stale} with data older than ${STALE_DAYS} days – download a fresh export</span>` : ""}</span></h2>
+    <table class="accts"><thead><tr><th class="ck" title="Include in net worth">✓</th><th>Account</th><th>Data</th><th>Value</th><th>Share</th><th colspan="2">Total gain</th><th colspan="2">${dayLbl}</th>${extLbl ? `<th colspan="2">${extLbl}</th>` : ""}</tr></thead><tbody>` +
+    A.map(a => `<tr class="${a.ex ? "excluded" : ""}"><td class="ck"><input type="checkbox" data-acct="${esc(a.name)}" ${a.ex ? "" : "checked"} aria-label="Include ${esc(a.name)} in net worth"></td>
+      <td><span class="broker">${esc(a.broker)}</span> ${esc(a.name.replace(a.broker + " ", ""))}${a.ex ? ' <span class="tag">excluded</span>' : ""}</td>
+      ${ageCell(a)}
+      <td><b>${usd(a.v)}</b></td>
+      <td>${a.ex ? '<span class="flat">—</span>' : `<span class="wt"><i style="width:${a.v / Math.max(...A.filter(x => !x.ex).map(x => x.v), 1) * 60}px"></i>${(a.v / total * 100).toFixed(1)}%</span>`}</td>
+      ${a.c ? pc(a.g, a.g / a.c * 100) : "<td>—</td><td></td>"}${pc(a.d, a.d / (a.v - a.d) * 100)}${extLbl ? pc(a.x, a.x / a.v * 100) : ""}</tr>`).join("") +
+    `</tbody></table>`;
+  $("#accounts").querySelectorAll("input[data-acct]").forEach(cb => cb.onchange = async () => {
+    cb.disabled = true;
+    try { DATA.settings = await api("/api/exclude", { account: cb.dataset.acct, excluded: !cb.checked }); render(); load(); }
+    catch (e) { alert("Couldn't save: " + e.message); cb.checked = !cb.checked; cb.disabled = false; }
+  });
+
+  // aggregate by symbol
+  const H = {};
+  P.filter(p => !p.cash).forEach(p => {
+    const h = (H[p.symbol] ??= { symbol: p.symbol, name: p.name, sector: p.sector, price: p.price, prev: p.prev_close, ext_price: p.ext_price, live: p.live, qty: 0, value: 0, cost: 0, costKnown: true, day: 0, ext_move: 0, rows: [],
+      synced: p.synced, data_date: p.data_date, broker: p.broker,
+      est: p.est ? `Estimated: Fidelity price ${usd(p.est.export_price, 2)} on ${p.est.since}, moved since like ${Object.entries(p.est.mix).map(([s, w]) => Math.round(w * 100) + "% " + s).join(" + ")} (${pct((p.est.factor - 1) * 100)}). Import a fresh Fidelity export for the real price.` : null });
+    h.qty += p.qty; h.value += p.value; h.day += p.day; h.ext_move += p.ext_move;
+    if (p.cost == null) h.costKnown = false; else h.cost += p.cost;
+    h.rows.push(p);
+  });
+  const hs = Object.values(H).map(h => ({ ...h, gain: h.costKnown ? h.value - h.cost : null,
+    gainPct: h.costKnown && h.cost ? (h.value / h.cost - 1) * 100 : null,
+    dayPct: h.prev ? (h.price / h.prev - 1) * 100 : null,
+    extPct: h.ext_price ? (h.ext_price / h.price - 1) * 100 : null, weight: h.value / total * 100 }));
+
+  // movers: regular session vs extended hours, user can switch
+  const modes = [{ id: "day", label: dayLbl, key: "day", pkey: "dayPct" }];
+  if (extLbl) modes.push({ id: "ext", label: extLbl, key: "ext_move", pkey: "extPct" });
+  const auto = extLbl && (st === "PRE" || st === "PREPRE") ? "ext" : "day";   // pre-market: overnight news first; otherwise the session
+  const mode = modes.find(m => m.id === moverMode) || modes.find(m => m.id === auto);
+  const short = v => (v < 0 ? "−" : v > 0 ? "+" : "") + mny("$" + (Math.abs(v) >= 1000 ? (Math.abs(v) / 1000).toFixed(1) + "K" : Math.abs(v).toFixed(0)));
+  $("#moverSeg").innerHTML = modes.length > 1 ? modes.map(m => {
+    const t = m.id === "day" ? day : ext;
+    return `<button data-mm="${m.id}" class="${m === mode ? "on" : ""}">${m.label} <span class="${m === mode ? "" : cls(t)}">${short(t)}</span></button>`;
+  }).join("") : "";
+  $("#moverSeg").querySelectorAll("button").forEach(b => b.onclick = () => { moverMode = b.dataset.mm; render(); });
+  const key = mode.key, pkey = mode.pkey;
+  const mv = hs.filter(h => h[pkey] != null && Math.abs(h[key]) > 0.5).sort((a, b) => Math.abs(b[key]) - Math.abs(a[key])).slice(0, 10);
+  const mmax = Math.max(1, ...mv.map(h => Math.abs(h[key])));
+  $("#movers").innerHTML = mv.length ? `<div class="bars">` + mv.map(h => `
+      <div class="sym" title="${esc(h.name)}">${esc(h.symbol)}</div>
+      <div class="dbar" title="${esc(h.symbol)}: ${sgn(h[key])} (${pct(h[pkey])})"><div class="${h[key] >= 0 ? "pos" : "neg"}" style="width:calc(${Math.abs(h[key]) / mmax * 50}% - 1px)"></div></div>
+      <div class="num"><span class="${cls(h[key])}">${sgn(h[key])}</span> <span class="flat">${pct(h[pkey])}</span></div>`).join("") + `</div>`
+    : `<div class="empty">No ${mode.label.toLowerCase()} moves yet.</div>`;
+
+  // sectors
+  const S = {};
+  P.forEach(p => { S[p.sector] = (S[p.sector] || 0) + p.value; });
+  const ss = Object.entries(S).sort((a, b) => b[1] - a[1]), smax = ss[0]?.[1] || 1;
+  $("#sectors").innerHTML = `<div class="bars sectors">` + ss.map(([s, v]) => `
+      <div>${esc(s)}</div><div title="${esc(s)}: ${usd(v)}"><div class="hbar" style="width:${v / smax * 100}%"></div></div>
+      <div class="num">${(v / total * 100).toFixed(1)}% <span class="flat">${usd(v)}</span></div>`).join("") + `</div>`;
+
+  renderRing(total);
+  renderTreemap(P, total, extLbl === "Pre-market" ? extLbl : null);
+  renderStress(P, total);
+  renderAlerts();
+  renderRebal();
+  renderIncome();
+  renderTLH();
+  renderGains();
+  renderExposure();
+  renderYearEnd();
+  renderHistTab();
+  if (!$("#proj").hidden) runProjection();
+  drawHistArea();
+  if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
+  $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a row to see the split";
+  $("#expandAll").hidden = groupMode !== "account";
+
+  const f = DATA.files.map(x => `${esc(x.file)} (${x.positions})`).join(", ");
+  const imp = (DATA.imports || []).slice(-1)[0];
+  $("#footer").innerHTML = `${imp ? `<span class="up">Auto-imported ${esc(imp.file)} (${imp.accounts} account${imp.accounts === 1 ? "" : "s"}) at ${new Date(imp.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</span> ` : ""}${$("#refresh").title.split(" · ")[0]}. Positions from: ${f || "no CSV files found"}. Quotes: Yahoo Finance, refreshed every 60s.` +
+    (DATA.failed.length ? ` <span class="warn">No live quote for ${DATA.failed.map(esc).join(", ")} — using CSV price.</span>` : "") +
+    (DATA.errors.length ? `<br><span class="warn">${DATA.errors.map(esc).join("<br>")}</span>` : "");
+}
+
+let groupMode = "holding", openAccts = new Set(), fullAccts = new Set();
+try { groupMode = localStorage.getItem("groupMode") || "holding"; } catch (e) {}
+document.querySelectorAll("#groupSeg button").forEach(b => { b.classList.toggle("on", b.dataset.g === groupMode);
+  b.onclick = () => { groupMode = b.dataset.g; try { localStorage.setItem("groupMode", groupMode); } catch (e) {}
+    document.querySelectorAll("#groupSeg button").forEach(x => x.classList.toggle("on", x === b)); if (DATA) render(); }; });
+$("#expandAll").onclick = () => {
+  const all = [...new Set(DATA.positions.map(p => p.account))];
+  if (openAccts.size >= all.length) openAccts.clear(); else all.forEach(a => openAccts.add(a));
+  render();
+};
+function drawByAccount(P, total, extLbl, dayLbl) {
+  const accts = {};
+  for (const p of P) {
+    const A = (accts[p.account] ??= { name: p.account, broker: p.broker, items: {}, v: 0, d: 0, x: 0, g: 0, c: 0 });
+    A.v += p.value; A.d += p.day; A.x += p.ext_move || 0;
+    if (p.gain != null) { A.g += p.gain; A.c += p.cost; }
+    const key = p.cash ? "CASH" : p.symbol;
+    const it = (A.items[key] ??= { symbol: key, name: p.cash ? "Cash & money market" : p.name, qty: 0, value: 0, cost: 0, costKnown: !p.cash, day: 0, ext: 0,
+      price: p.price, prev: p.prev_close, ext_price: p.ext_price, live: p.live, est: p.est, cash: p.cash, synced: p.synced, data_date: p.data_date, broker: p.broker });
+    it.qty += p.qty; it.value += p.value; it.day += p.day; it.ext += p.ext_move || 0;
+    if (p.cost == null || p.cash) it.costKnown = false; else it.cost += p.cost;
+  }
+  const list = Object.values(accts).sort((a, b) => b.v - a.v);
+  const key = sortKey === "symbol" ? "symbol" : ["gain", "gainPct", "cost", "qty", "price", "dayPct", "extPct"].includes(sortKey) ? sortKey : "value";
+  const mv = extLbl ? "ext" : "day";
+  let html = `<thead><tr><th data-k="symbol" class="${sortKey === "symbol" ? "sorted" + (sortAsc ? " asc" : "") : ""}">Holding</th><th data-k="qty">Shares</th><th data-k="price">Price</th>
+    <th data-k="${extLbl ? "extPct" : "dayPct"}">${extLbl || dayLbl}</th><th data-k="value" class="${sortKey === "value" ? "sorted" + (sortAsc ? " asc" : "") : ""}">Value</th>
+    <th data-k="cost">Cost basis</th><th data-k="gain">Gain $</th><th data-k="gainPct">Gain %</th><th>% of acct</th></tr></thead>`;
+  for (const A of list) {
+    const isOpen = openAccts.has(A.name), items = Object.values(A.items).map(it => ({ ...it,
+      gain: it.costKnown ? it.value - it.cost : null, gainPct: it.costKnown && it.cost ? (it.value / it.cost - 1) * 100 : null,
+      dayPct: it.prev ? (it.price / it.prev - 1) * 100 : (it.est && it.value ? it.day / (it.value - it.day) * 100 : null),
+      extPct: it.ext_price ? (it.ext_price / it.price - 1) * 100 : null, w: A.v ? it.value / A.v * 100 : 0 }));
+    items.sort((a, b) => { const x = a[key], y = b[key]; const r = typeof x === "string" ? x.localeCompare(y) : (x ?? -Infinity) - (y ?? -Infinity); return sortAsc ? r : -r; });
+    const mvA = extLbl ? A.x : A.d;
+    html += `<tbody class="acct-group"><tr class="acct-head" data-acct="${esc(A.name)}">
+      <td colspan="3"><span class="caret">${isOpen ? "▾" : "▸"}</span><span class="broker">${esc(A.broker)}</span> <b>${esc(A.name.replace(A.broker + " ", ""))}</b>
+        <span class="flat"> · ${items.length} holding${items.length === 1 ? "" : "s"}</span></td>
+      <td class="${cls(mvA)}">${sgn(mvA)}</td><td><b>${usd(A.v)}</b></td><td>${A.c ? usd(A.c) : "—"}</td>
+      <td class="${cls(A.g)}">${A.c ? sgn(A.g) : "—"}</td><td class="${cls(A.g)}">${A.c ? pct(A.g / A.c * 100) : ""}</td>
+      <td class="flat">${(A.v / total * 100).toFixed(1)}% of total</td></tr>`;
+    if (isOpen) {
+      const lim = fullAccts.has(A.name) ? items.length : 25;
+      for (const it of items.slice(0, lim)) {
+        const m = extLbl ? it.extPct : it.dayPct;
+        html += `<tr class="acct-row"><td class="symcell"><span class="caret"></span><b>${esc(it.symbol)}</b> <span>${esc(String(it.name).slice(0, 34))}</span></td>
+          <td>${it.cash ? "" : shares(it.qty)}</td>
+          <td>${it.cash ? "" : usd(it.price, 2)}${it.est ? ' <span class="tag est" title="Estimated since your last Fidelity export">est.</span>' : it.cash ? "" : priceTag(it)}</td>
+          <td class="${cls(m)}">${m == null ? "—" : pct(m)}</td><td>${usd(it.value)}</td><td>${it.costKnown ? usd(it.cost) : "—"}</td>
+          <td class="${cls(it.gain)}">${it.gain == null ? "—" : sgn(it.gain)}</td><td class="${cls(it.gainPct)}">${pct(it.gainPct)}</td>
+          <td><span class="wt"><i style="width:${Math.min(60, it.w / 100 * 120)}px"></i>${it.w.toFixed(1)}%</span></td></tr>`;
+      }
+      if (items.length > lim) html += `<tr class="acct-row"><td colspan="9"><button class="link" data-more="${esc(A.name)}">Show all ${items.length} holdings</button></td></tr>`;
+    }
+    html += `</tbody>`;
+  }
+  $("#holdings").innerHTML = html;
+  $("#holdings").querySelectorAll("tr.acct-head").forEach(tr => tr.onclick = () => { const a = tr.dataset.acct; openAccts.has(a) ? openAccts.delete(a) : openAccts.add(a); render(); });
+  $("#holdings").querySelectorAll("[data-more]").forEach(b => b.onclick = e => { e.stopPropagation(); fullAccts.add(b.dataset.more); render(); });
+  $("#holdings").querySelectorAll("th[data-k]").forEach(th => th.onclick = () => { const k = th.dataset.k; if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = k === "symbol"; } render(); });
+  $("#expandAll").textContent = openAccts.size >= list.length ? "Collapse all" : "Expand all";
+}
+
+function drawTable(hs, extLbl, dayLbl) {
+  const cols = [
+    ["symbol", "Holding"], ["qty", "Shares"], ["price", "Price"],
+    ...(!extLbl ? [["dayPct", dayLbl]] : extLbl === "Pre-market" ? [["extPct", extLbl], ["dayPct", dayLbl]] : [["dayPct", dayLbl], ["extPct", extLbl]]),
+    ["value", "Value"], ["cost", "Cost basis"], ["gain", "Gain $"], ["gainPct", "Gain %"], ["weight", "Weight"]];
+  hs.sort((a, b) => {
+    const x = a[sortKey], y = b[sortKey];
+    const r = typeof x === "string" ? x.localeCompare(y) : (x ?? -Infinity) - (y ?? -Infinity);
+    return sortAsc ? r : -r;
+  });
+  const wmax = Math.max(...hs.map(h => h.weight), 1);
+  const cell = (h, k) => {
+    switch (k) {
+      case "symbol": return `<td class="symcell"><span class="caret">${h.rows.length > 1 ? (open.has(h.symbol) ? "▾" : "▸") : ""}</span><b>${esc(h.symbol)}</b> <span>${esc(String(h.name).slice(0, 34))}</span></td>`;
+      case "qty": return `<td>${shares(h.qty)}</td>`;
+      case "price": return `<td>${usd(h.price, 2)}${h.est ? ` <span class="tag est" title="${esc(h.est)}">est.</span>` : priceTag(h)}</td>`;
+      case "extPct": return `<td class="${cls(h.extPct)}">${pct(h.extPct)}${h.ext_price ? ` <span class="flat">${usd(h.ext_price, 2)}</span>` : ""}</td>`;
+      case "dayPct": return `<td class="${cls(h.dayPct)}">${pct(h.dayPct)}</td>`;
+      case "value": return `<td>${usd(h.value)}</td>`;
+      case "cost": return `<td>${h.costKnown ? usd(h.cost) : "—"}</td>`;
+      case "gain": return `<td class="${cls(h.gain)}">${h.gain == null ? "—" : sgn(h.gain)}</td>`;
+      case "gainPct": return `<td class="${cls(h.gainPct)}">${pct(h.gainPct)}</td>`;
+      case "weight": return `<td><span class="wt"><i style="width:${h.weight / wmax * 60}px"></i>${h.weight.toFixed(1)}%</span></td>`;
+    }
+  };
+  let html = "<thead><tr>" + cols.map(([k, l]) => `<th data-k="${k}" class="${k === sortKey ? "sorted" + (sortAsc ? " asc" : "") : ""}">${l}</th>`).join("") + "</tr></thead><tbody>";
+  for (const h of hs) {
+    html += `<tr class="main" data-s="${esc(h.symbol)}">` + cols.map(([k]) => cell(h, k)).join("") + "</tr>";
+    if (open.has(h.symbol) && h.rows.length > 1) {
+      for (const r of h.rows) {
+        const g = r.gain;
+        html += `<tr class="sub">` + cols.map(([k]) => {
+          if (k === "symbol") return `<td>${esc(r.account)}</td>`;
+          if (k === "qty") return `<td>${shares(r.qty)}</td>`;
+          if (k === "value") return `<td>${usd(r.value)}</td>`;
+          if (k === "cost") return `<td>${r.cost == null ? "—" : usd(r.cost)}</td>`;
+          if (k === "gain") return `<td class="${cls(g)}">${g == null ? "—" : sgn(g)}</td>`;
+          if (k === "gainPct") return `<td class="${cls(g)}">${g == null || !r.cost ? "—" : pct((r.value / r.cost - 1) * 100)}</td>`;
+          return "<td></td>";
+        }).join("") + "</tr>";
+      }
+    }
+  }
+  $("#holdings").innerHTML = html + "</tbody>";
+  $("#holdings").querySelectorAll("th").forEach(th => th.onclick = () => {
+    const k = th.dataset.k; if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = k === "symbol"; }
+    render();
+  });
+  $("#holdings").querySelectorAll("tr.main").forEach(tr => tr.onclick = () => {
+    const s = tr.dataset.s; open.has(s) ? open.delete(s) : open.add(s); render();
+  });
+}
+
+const BUCKETS = ["US stocks", "International", "Bonds", "Cash"];
+function renderRebal() {
+  const R = DATA.plan, el = $("#rebal");
+  if (!R || R.error) { el.innerHTML = `<h2>Rebalance plan</h2><div class="empty">${R?.error ? "Couldn't build a plan: " + esc(R.error) : "No data yet."}</div>`; return; }
+  const S = DATA.settings.alerts, T = R.total, pc = v => (v / T * 100).toFixed(1) + "%";
+  const rows = BUCKETS.map(b => {
+    const off = (R.current[b] - R.target[b]) / T * 100;
+    return `<tr><td>${b}</td><td>${pc(R.current[b])} <span class="flat">${usd(R.current[b])}</span></td>
+      <td>${pc(R.target[b])}</td><td class="${Math.abs(off) > S.drift_band ? "down" : "flat"}">${off > 0 ? "+" : off < 0 ? "−" : ""}${Math.abs(off).toFixed(1)} pts</td>
+      <td><b>${pc(R.after[b])}</b></td></tr>`; }).join("");
+  const byAcct = {};
+  R.trades.forEach(t => (byAcct[t.account] ??= []).push(t));
+  const trades = Object.entries(byAcct).map(([a, ts]) => `<div class="rb-acct"><div class="rb-name">${esc(a)}</div>` +
+    ts.map(t => `<div class="rb-t"><span class="tag ${t.action === "Sell" ? "sell" : "buy"}">${t.action}</span><b>${esc(t.symbol)}</b>
+      <span class="num">${usd(t.amount)}</span><span class="d">${esc(t.why)}</span></div>`).join("") + `</div>`).join("");
+  el.innerHTML = `<h2>Rebalance plan <span class="meta">to reach ${S.stock_pct}% stocks · ${S.intl_pct}% of stocks international · max ${S.single_stock_max}% in one company</span></h2>
+    <table class="list rb-tbl"><thead><tr><th>Bucket</th><th>Now</th><th>Target</th><th>Off by</th><th>After</th></tr></thead><tbody>${rows}</tbody></table>
+    <h3 class="sub" style="margin-top:16px">Suggested trades ${R.trades.length ? "" : "– none needed"}</h3>
+    ${trades}
+    ${R.realized_gain > 0 ? `<p class="hint">Taxable gains realized by these trades: about <b>${usd(R.realized_gain)}</b> (long-term rates if held over a year). Everything else happens inside IRAs/HSA – no tax.</p>` : `<p class="hint">All trades are inside IRAs/HSA – no tax.</p>`}
+    ${R.notes.map(n => `<p class="hint">• ${esc(n)}</p>`).join("")}
+    <p class="hint">Targets and limits: Import / add → Alert settings. Amounts are rounded estimates at current prices – check them before trading. Not tax or investment advice.</p>`;
+}
+function renderIncome() {
+  const I = DATA.income, el = $("#income");
+  if (!I || I.error) { el.innerHTML = `<h2>Income</h2><div class="empty">${esc(I?.error || "No data yet.")}</div>`; return; }
+  const amax = Math.max(1, ...I.by_account.map(x => x[1]));
+  el.innerHTML = `<h2>Income <span class="meta">estimated dividends + interest over the next 12 months</span></h2>
+    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 16px">
+      <div><div class="lbl">Per year</div><div class="big" style="font-size:24px">${usd(I.annual)}</div></div>
+      <div><div class="lbl">Per month (avg)</div><div style="font-size:20px;font-weight:600">${usd(I.monthly)}</div></div>
+      <div><div class="lbl">Portfolio yield</div><div style="font-size:20px;font-weight:600">${I.yield_pct.toFixed(2)}%</div></div>
+      <div><div class="lbl">In taxable accounts</div><div style="font-size:20px;font-weight:600">${usd(I.taxable)}</div></div>
+    </div>
+    <h3 class="sub">By account</h3>
+    <div class="sbars" style="grid-template-columns: 1fr 140px 80px">${I.by_account.map(([a, v]) => `<div>${esc(a)}</div>
+      <div><div class="hbar" style="width:${v / amax * 100}%"></div></div><div class="num">${usd(v)}</div>`).join("")}</div>
+    <h3 class="sub" style="margin-top:16px">Biggest payers</h3>
+    <table class="list"><tbody>${I.top.map(t => `<tr><td><b>${esc(t.symbol)}</b></td><td class="flat">${esc(t.how)}</td>
+      <td class="r">${(t.income / t.value * 100).toFixed(2)}%</td><td class="r"><b>${usd(t.income)}</b>/yr</td></tr>`).join("")}</tbody></table>
+    ${receivedHtml(I.received)}
+    <p class="hint">Estimate based on the last 12 months of dividends, bond/CD coupons and APYs; cash assumed at ${I.cash_yield}% (change in Alert settings).
+    ${I.unknown.length ? `Not estimated: ${usd(I.unknown_value)} in funds without dividend data (${I.unknown.slice(0, 6).map(esc).join(", ")}${I.unknown.length > 6 ? "…" : ""}) – mostly 401(k)/529 funds, which reinvest inside the plan.` : ""}</p>`;
+  hoverTips(el);
+}
+
+function receivedHtml(R) {
+  if (!R) return "";
+  if (R.error) return `<p class="hint warnline">Couldn't read trade history: ${esc(R.error)}</p>`;
+  const yr = DATA.today.slice(0, 4), months = Array.from({ length: 12 }, (_, i) => `${yr}-${String(i + 1).padStart(2, "0")}`);
+  const bm = Object.fromEntries(R.by_month), mmax = Math.max(1, ...months.map(m => bm[m] || 0)), nowM = DATA.today.slice(0, 7);
+  const bars = months.map(m => { const v = bm[m] || 0, lbl = new Date(m + "-15T12:00:00").toLocaleDateString([], { month: "short" });
+    return `<div class="mbar${m > nowM ? " future" : ""}" data-tip="<b>${lbl} ${yr}</b><br>${usd(v)} received"><i style="height:${v / mmax * 100}%"></i><span>${lbl[0]}</span></div>`; }).join("");
+  const amax = Math.max(1, ...R.by_account.map(x => x[1]));
+  return `<h3 class="sub" style="margin-top:20px">Actually received in ${yr} <span class="meta">dividends, interest and fund distributions from your trade history</span></h3>
+    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:10px 0 12px">
+      <div><div class="lbl">Year to date</div><div class="big" style="font-size:24px">${usd(R.ytd)}</div></div>
+      <div><div class="lbl">Last 12 months</div><div style="font-size:20px;font-weight:600">${usd(R.m12)}</div></div>
+      <div><div class="lbl">Taxable this year</div><div style="font-size:20px;font-weight:600">${usd(R.taxable_ytd)}</div><div class="flat">in non-retirement accounts</div></div>
+      <div><div class="lbl">Advisory fees ${yr}</div><div style="font-size:20px;font-weight:600">${usd(R.advisory_ytd)}</div><div class="flat">${R.advisory_12m ? usd(R.advisory_12m) + " last 12 months" : ""}</div></div>
+    </div>
+    <div class="mbars" role="img" aria-label="Income received by month">${bars}</div>
+    <div class="row2" style="margin-top:12px">
+      <div><h3 class="sub">By account</h3><div class="sbars" style="grid-template-columns: 1fr 120px 80px">${R.by_account.map(([a, v]) => `<div>${esc(a)}</div>
+        <div><div class="hbar" style="width:${v / amax * 100}%"></div></div><div class="num">${usd(v)}</div>`).join("")}</div></div>
+      <div><h3 class="sub">Top payers ${yr}</h3><table class="list"><tbody>${R.by_symbol.map(([s, v]) => `<tr><td><b>${esc(s)}</b></td><td class="r">${usd(v)}</td></tr>`).join("")}</tbody></table></div>
+    </div>
+    ${Object.keys(R.fee_accounts).length ? `<p class="hint">Advisory fees this year: ${Object.entries(R.fee_accounts).map(([a, v]) => `${esc(a)} ${usd(v)}`).join(" · ")}.</p>` : ""}
+    <p class="hint">From SnapTrade-connected accounts only (${R.accounts.length}); E*TRADE, RSUs and bank interest aren't included. Reinvested dividends count once.</p>`;
+}
+// where a price comes from when it isn't a live quote
+function priceTag(x) {
+  if (x.live) return "";
+  if (x.synced) return ` <span class="stale" title="Fidelity's own price, synced daily through SnapTrade${x.data_date ? " (as of " + x.data_date + ")" : ""}. Funds like 529 portfolios and 401(k) trusts are only priced once a day.">daily</span>`;
+  if (x.broker === "Manual") return ` <span class="stale" title="Entered by you">manual</span>`;
+  return ` <span class="stale" title="Price from your last imported export${x.data_date ? " (" + x.data_date + ")" : ""}">csv</span>`;
+}
+function fmtDate(iso) { return new Date(iso + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" }); }
+function renderTLH() {
+  const H = DATA.harvest, el = $("#tlh");
+  if (!H || H.error) { el.innerHTML = `<h2>Tax harvest</h2><div class="empty">${esc(H?.error || "No data yet.")}</div>`; return; }
+  const C = H.candidates;
+  const cards = C.map((c, i) => `<div class="rb-acct">
+      <div class="rb-name">${esc(c.account)}</div>
+      <div class="rb-t"><span class="tag sell">Sell</span><b>${esc(c.symbol)}</b><span class="num">${usd(c.value)}</span>
+        <span class="d">loss lots only – <span class="down">${sgn(c.loss)} (${pct(c.loss_pct)})</span> · saves about <b>${usd(c.save)}</b> in tax</span></div>
+      <div class="rb-t"><span class="tag buy">Buy</span><b>${esc(c.replacement)}</b><span class="num">${usd(c.value)}</span>
+        <span class="d">${esc(c.why)}${c.alternative ? ` · or ${esc(c.alternative)}` : ""}</span></div>
+      ${c.conflicts.map(x => `<div class="hint warnline">⚠ ${esc(x)}</div>`).join("")}
+      <div class="tlh-foot"><span class="hint">Buy back ${esc(c.symbol)} on or after <b>${fmtDate(c.rebuy)}</b> if you want it back.</span>
+        <button class="link" data-done="${i}">Mark as harvested</button></div>
+    </div>`).join("");
+  const W = {}; (H.wash || []).forEach(w => W[w.harvest.id] = w);
+  const WS = { clean: ["up", "✓ no conflicting purchases found"], check: ["warnline", "⚠ possible wash sale – check trade dates"], "wash sale": ["down", "▲ wash sale"] };
+  const act = H.active.map(a => { const w = W[a.id] || { status: "clean", conflicts: [] }; return `<div class="rb-acct">
+      <div class="rb-t" style="grid-template-columns: 1fr auto auto">
+      <span><b>${esc(a.symbol)}</b> <span class="flat">sold ${fmtDate(a.date)} in ${esc(a.account)}${a.replacement ? " → " + esc(a.replacement) : ""}</span></span>
+      <span class="${a.open ? "down" : "up"}">${a.open ? `window open · ${a.days_left} days (until ${fmtDate(a.rebuy)})` : `window closed ${fmtDate(a.rebuy)} – OK to buy back`}</span>
+      <button class="link" data-undo="${esc(a.id)}">Remove</button></div>
+      <div class="hint ${WS[w.status][0]}">${WS[w.status][1]}${w.status !== "clean" && w.disallowed ? ` · est. disallowed loss ${usd(w.disallowed)}${w.permanent ? " (part lost permanently – IRA)" : ""}` : ""}</div>
+      ${w.conflicts.map(c => `<div class="hint">• ${c.qty.toLocaleString("en-US", { maximumFractionDigits: 3 })} sh (≈ ${usd(Math.abs(c.value))}) in ${esc(c.account)} ${c.from_ === c.to ? "on " + fmtDate(c.to) : `between ${fmtDate(c.from_)} and ${fmtDate(c.to)}`}${c.ira ? " · IRA" : ""}</div>`).join("")}
+    </div>`; }).join("");
+  const found = (H.wash || []).filter(w => w.harvest.auto).sort((a, b) => b.harvest.date.localeCompare(a.harvest.date)).map(w => { const a = w.harvest; return `<div class="rb-acct">
+      <div class="rb-t" style="grid-template-columns: 1fr auto auto"><span><b>${esc(a.symbol)}</b> <span class="flat">sold ${fmtDate(a.date)} in ${esc(a.account)} · est. loss <span class="down">${usd(a.loss)}</span></span></span>
+      <span class="flat">window until ${fmtDate(w.window[1])}</span>
+      <button class="link" data-rec="${esc(a.id)}">Record as harvest</button></div>
+      <div class="hint ${WS[w.status][0]}">${WS[w.status][1]}${w.status !== "clean" && w.disallowed ? ` · est. disallowed loss ${usd(w.disallowed)}${w.permanent ? " (part lost permanently – IRA)" : ""}` : ""}</div>
+      ${w.conflicts.map(c => `<div class="hint">• ${c.qty.toLocaleString("en-US", { maximumFractionDigits: 3 })} sh (≈ ${usd(Math.abs(c.value))}) in ${esc(c.account)} on ${fmtDate(c.to)}${c.reinvest ? " · dividend reinvestment" : ""}${c.ira ? " · IRA" : ""}</div>`).join("")}
+    </div>`; }).join("");
+  const skipped = H.skipped.map(s => `<div class="hint">• <b>${esc(s.account)}</b> is skipped${s.auto ? ` – ${s.positions} holdings looks like a managed/direct-indexing account that harvests on its own` : ""}${s.count ? ` (${s.count} positions down ${usd(-s.loss)})` : ""}.
+      <button class="link" data-acct="${esc(s.account)}" data-mode="include">Include it</button></div>`).join("");
+  const included = Object.entries(DATA.settings.tlh_accounts || {}).filter(([, m]) => m === "include")
+    .map(([a]) => `<div class="hint">• ${esc(a)} included manually. <button class="link" data-acct="${esc(a)}" data-mode="auto">Undo</button></div>`).join("");
+  el.innerHTML = `<h2>Tax-loss harvest <span class="meta">taxable accounts only · losses of at least ${usd(DATA.settings.alerts.tlh_min)} and ${DATA.settings.alerts.tlh_min_pct}%</span></h2>
+    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0 16px">
+      <div><div class="lbl">Losses available</div><div class="big down" style="font-size:24px">${usd(-H.total_loss)}</div></div>
+      <div><div class="lbl">Est. tax saved (at ${H.tax_rate.toFixed(1)}%)</div><div style="font-size:20px;font-weight:600">${usd(H.total_save)}</div></div>
+      <div><div class="lbl">Candidates</div><div style="font-size:20px;font-weight:600">${C.length}</div></div>
+    </div>
+    ${C.length ? cards : `<div class="empty">No harvestable losses right now.</div>`}
+    <h3 class="sub" style="margin-top:16px;display:flex;align-items:center">Harvests you've made <span class="spacer"></span>
+      <a class="link" style="font-weight:400;font-size:12px;color:var(--ink2)" href="/api/wash_report?year=${DATA.today.slice(0, 4)}">Download ${DATA.today.slice(0, 4)} wash-sale report (CSV)</a></h3>
+    <p class="hint" style="margin-top:0">Checks every account for purchases of the same security within 30 days of each harvest${H.exact_trades ? " – using exact trade dates from your brokerage, including dividend reinvestments" : ", using the buys detected between your exports"}.</p>${act || `<div class="hint">None recorded.</div>`}
+    ${found ? `<h3 class="sub" style="margin-top:16px">Loss sales found in your trades <span class="meta">not recorded above – checked automatically</span></h3>${found}` : ""}
+    <form id="tlhRec" class="rec">
+      <input name="symbol" placeholder="Sold (e.g. VXUS)" required>
+      <select name="account">${H.taxable_accounts.map(a => `<option>${esc(a)}</option>`).join("")}</select>
+      <input name="date" type="date" required value="${DATA.today}">
+      <input name="replacement" placeholder="Bought (e.g. IXUS)">
+      <input name="loss" placeholder="Loss $ (e.g. 10597)" inputmode="decimal">
+      <button type="submit">Record</button>
+    </form>
+    ${skipped || included ? `<h3 class="sub" style="margin-top:16px">Accounts</h3>${skipped}${included}` : ""}
+    <h3 class="sub" style="margin-top:16px">How to do it</h3>
+    <p class="hint">1. Sell with <b>“Specific shares”</b> and pick only lots at a loss. 2. Buy the replacement the same day to stay invested.
+    3. For 30 days don't buy the sold fund in <b>any</b> account (IRAs, your spouse's) – turn off its dividend reinvestment.
+    4. After the window, switch back or keep the replacement. Click “Mark as harvested” and the dashboard tracks the window for you.
+    Losses offset capital gains (e.g. trimming AAPL/AMD), then up to $3,000/yr of income; the rest carries forward.
+    Replacement pairs are common practice, not IRS-approved lists – confirm with your tax advisor.</p>`;
+  el.querySelectorAll("[data-rec]").forEach(b => b.onclick = async () => {
+    const w = (H.wash || []).find(x => x.harvest.id === b.dataset.rec); if (!w) return;
+    const a = w.harvest, rep = prompt(`Record the ${a.symbol} sale on ${a.date} in ${a.account} as a tax-loss harvest.\nReplacement you bought (optional):`, "");
+    if (rep === null) return;
+    await api("/api/harvest", { action: "done", account: a.account, symbol: a.symbol, replacement: rep || null, loss: a.loss, date: a.date }); load();
+  });
+  el.querySelectorAll("[data-done]").forEach(b => b.onclick = async () => {
+    const c = C[+b.dataset.done];
+    if (!confirm(`Record that you sold ${c.symbol} in ${c.account} today and bought ${c.replacement}?`)) return;
+    await api("/api/harvest", { action: "done", account: c.account, symbol: c.symbol, replacement: c.replacement, loss: c.loss }); load();
+  });
+  $("#tlhRec").onsubmit = async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    f.symbol = f.symbol.trim().toUpperCase(); f.replacement = (f.replacement || "").trim().toUpperCase() || null;
+    f.loss = f.loss ? -Math.abs(+String(f.loss).replace(/[$,\s]/g, "")) : null;
+    try { await api("/api/harvest", { action: "done", ...f }); load(); } catch (err) { alert(err.message); }
+  };
+  el.querySelectorAll("[data-undo]").forEach(b => b.onclick = async () => { await api("/api/harvest", { action: "undo", id: b.dataset.undo }); load(); });
+  el.querySelectorAll("[data-acct]").forEach(b => b.onclick = async () => { await api("/api/harvest", { action: "account", account: b.dataset.acct, mode: b.dataset.mode }); load(); });
+}
+
+// ---------------- hero, calendar, ring, treemap
+let lastTotal = null;
+function animateNumber(el, from, to, fmt) {
+  if (from == null || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(), dur = 700;
+  const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+function renderHero(P, total, day, ext, dayLbl, extLbl, EX) {
+  const el = $("#hero");
+  if (!el.querySelector(".hero-nw")) el.innerHTML = `<div class="hero-grid">
+      <div><div class="label">Net worth</div><div class="hero-nw" aria-live="polite"></div><div class="hero-chips"></div></div>
+      <div class="hero-spark"><svg id="spark" preserveAspectRatio="none"></svg><div class="hint" id="sparkLbl"></div></div></div>`;
+  animateNumber(el.querySelector(".hero-nw"), PRIV ? null : lastTotal, total, v => usd(v)); lastTotal = total;
+  $("#miniNw").textContent = usd(total);
+  $("#miniChg").innerHTML = `<span class="${cls(day)}">${sgn(day)} · ${pct(day / (total - day) * 100)}</span> <span class="flat">${dayLbl.toLowerCase()}</span>`;
+  const nAcct = new Set(P.map(p => p.account)).size;
+  el.querySelector(".hero-chips").innerHTML =
+    `<span class="chip ${cls(day)}">${dayLbl} ${sgn(day)} · ${pct(day / (total - day) * 100)}</span>` +
+    (extLbl ? `<span class="chip ${cls(ext)}">${extLbl} ${sgn(ext)}</span>` : "") +
+    `<span class="chip flat">${nAcct} account${nAcct === 1 ? "" : "s"}${EX.size ? ` · ${EX.size} excluded` : ""}</span>`;
+  // 30-day sparkline (+ today's live value)
+  const pts = historyPoints().slice(-30).map(p => p.value);
+  if (!pts.length || Math.abs(pts[pts.length - 1] - total) > 1) pts.push(total);
+  const svg = $("#spark"), W = 300, H = 64;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (pts.length >= 2) {
+    const lo = Math.min(...pts), hi = Math.max(...pts), r = hi - lo || 1;
+    const X = i => i / (pts.length - 1) * W, Y = v => H - 4 - (v - lo) / r * (H - 8);
+    const d = pts.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1)).join("");
+    const up = pts[pts.length - 1] >= pts[0];
+    svg.innerHTML = `<path d="${d} L${W},${H} L0,${H}Z" fill="${up ? "var(--up-fill)" : "var(--down-fill)"}" opacity=".12"/>
+      <path d="${d}" fill="none" stroke="${up ? "var(--up-fill)" : "var(--down-fill)"}" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <circle cx="${X(pts.length - 1)}" cy="${Y(pts[pts.length - 1])}" r="3" fill="${up ? "var(--up-fill)" : "var(--down-fill)"}"/>`;
+    const chg = pts[pts.length - 1] - pts[0];
+    $("#sparkLbl").innerHTML = `${pts.length - 1} day${pts.length === 2 ? "" : "s"}: <span class="${cls(chg)}">${sgn(chg)} (${pct(chg / pts[0] * 100)})</span>`;
+  } else { svg.innerHTML = ""; $("#sparkLbl").textContent = "Trend appears after a few days of history."; }
+}
+const EV_ICON = { earnings: "◆", dividend: "$", maturity: "◎", tax: "§" };
+function renderCalendar() {
+  const E = DATA.events || [], el = $("#calstrip");
+  if (!E.length) { el.innerHTML = `<div class="ev empty-ev">Nothing scheduled in the next 45 days.</div>`; return; }
+  el.innerHTML = E.map(e => { const d = new Date(e.date + "T12:00:00"), days = Math.round((d - new Date(DATA.today + "T12:00:00")) / 864e5);
+    return `<div class="ev ev-${e.kind}" title="${esc(e.detail)}"><div class="ev-date">${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}<span>${days === 0 ? "today" : days === 1 ? "tomorrow" : "in " + days + "d"}</span></div>
+      <div class="ev-t"><span class="ev-ic" aria-hidden="true">${EV_ICON[e.kind] || "•"}</span>${esc(e.title)}</div><div class="ev-d">${esc(e.detail)}</div></div>`; }).join("");
+}
+let ringPrev = null, ringAnim = 0;
+function renderRing(total, k = null) {
+  const R = DATA.plan; if (!R || R.error) return;
+  const cur = ["US stocks", "International", "Bonds", "Cash"].map(b => R.current[b] / R.total);
+  if (k === null) {     // animate from the previous mix (or sweep in on first load)
+    const from = ringPrev || [0, 0, 0, 0], same = ringPrev && cur.every((x, i) => Math.abs(x - ringPrev[i]) < 1e-4);
+    ringPrev = cur;
+    if (!same && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const t0 = performance.now(), id = ++ringAnim;
+      const step = t => { if (id !== ringAnim) return; const e = 1 - Math.pow(1 - Math.min(1, (t - t0) / 700), 3);
+        renderRing(total, cur.map((x, i) => from[i] + (x - from[i]) * e)); if (e < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); return;
+    }
+    k = cur;
+  }
+  const B = ["US stocks", "International", "Bonds", "Cash"], C = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)"];
+  const T = R.total, cx = 110, cy = 110, r = 80, w = 26;
+  const arc = (a0, a1, rad) => { const p = a => [cx + rad * Math.sin(a), cy - rad * Math.cos(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0},${y0} A${rad},${rad} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1},${y1}`; };
+  let a = 0, g = "", ta = 0;
+  B.forEach((b, i) => { const f = k[i], a1 = a + f * 2 * Math.PI; if (f > 0.002) g += `<path d="${arc(a + 0.012, a1 - 0.012, r)}" stroke="${C[i]}" stroke-width="${w}" fill="none"><title>${b}: ${(f * 100).toFixed(1)}%</title></path>`; a = a1; });
+  B.forEach((b, i) => { ta += R.target[b] / T * 2 * Math.PI; if (i < B.length - 1) { const s = Math.sin(ta), c = Math.cos(ta);
+    g += `<line x1="${cx + (r + w / 2 + 2) * s}" y1="${cy - (r + w / 2 + 2) * c}" x2="${cx + (r + w / 2 + 10) * s}" y2="${cy - (r + w / 2 + 10) * c}" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>`; } });
+  const st = (R.current["US stocks"] + R.current.International) / T * 100;
+  g += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="26" font-weight="600" fill="var(--ink)">${st.toFixed(0)}%</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="12" fill="var(--muted)">stocks</text>`;
+  $("#ring").innerHTML = g;
+  $("#ringLegend").innerHTML = B.map((b, i) => { const n = R.current[b] / T * 100, t = R.target[b] / T * 100, off = n - t;
+    return `<div class="rl"><i style="background:${C[i]}"></i><span>${b}</span><b>${n.toFixed(1)}%</b><span class="flat">target ${t < 1 ? t.toFixed(1) : t.toFixed(0)}%</span><span class="${Math.abs(off) > (DATA.settings.alerts.drift_band || 5) ? "down" : "flat"}">${off > 0 ? "+" : off < 0 ? "−" : ""}${Math.abs(off).toFixed(1)}</span></div>`; }).join("");
+}
+let tmMode = "move";
+function squarify(items, x, y, w, h) {
+  const out = [], total = items.reduce((t, i) => t + i.v, 0); if (!total) return out;
+  const scale = w * h / total; let rest = items.map(i => ({ ...i, a: i.v * scale }));
+  while (rest.length) {
+    const short = Math.min(w, h); let row = [], best = Infinity;
+    for (const it of rest) { const tr = [...row, it], s = tr.reduce((t, i) => t + i.a, 0), mx = Math.max(...tr.map(i => i.a)), mn = Math.min(...tr.map(i => i.a));
+      const worst = Math.max(short * short * mx / (s * s), s * s / (short * short * mn)); if (worst > best) break; best = worst; row = tr; }
+    const s = row.reduce((t, i) => t + i.a, 0);
+    if (w >= h) { const cw = s / h; let cy = y; for (const it of row) { const ch = it.a / cw; out.push({ ...it, x, y: cy, w: cw, h: ch }); cy += ch; } x += cw; w -= cw; }
+    else { const ch = s / w; let cx = x; for (const it of row) { const cw = it.a / ch; out.push({ ...it, x: cx, y, w: cw, h: ch }); cx += cw; } y += ch; h -= ch; }
+    rest = rest.slice(row.length);
+  }
+  return out;
+}
+function renderTreemap(P, total, extLbl) {
+  const el = $("#treemap"), W = el.clientWidth || 1200, H = Math.max(260, Math.min(420, W * 0.36));
+  const agg = {};
+  P.forEach(p => { const k = p.cash ? "Cash" : p.symbol; const a = (agg[k] ??= { s: k, v: 0, day: 0, ext: 0, cost: 0, costKnown: true, name: p.cash ? "Cash & money market" : p.name });
+    a.v += p.value; a.day += p.day; a.ext += p.ext_move || 0; a.live = a.live || p.live; if (p.cost == null || p.cash) a.costKnown = false; else a.cost += p.cost; });
+  let items = Object.values(agg).filter(a => a.v > 0).sort((a, b) => b.v - a.v);
+  if (items.length > 40) { const o = items.slice(39); items = items.slice(0, 39); items.push({ s: `+${o.length} more`, v: o.reduce((t, a) => t + a.v, 0), day: o.reduce((t, a) => t + a.day, 0), ext: 0, cost: 0, costKnown: false, name: o.map(a => a.s).slice(0, 12).join(", ") + "…" }); }
+  const tiles = squarify(items, 0, 0, W, H);
+  const metric = a => tmMode === "gain" ? (a.costKnown && a.cost ? (a.v / a.cost - 1) * 100 : null) : (a.live && a.v - a.day ? a.day / (a.v - a.day) * 100 : null);
+  const cap = tmMode === "gain" ? 60 : 3;
+  const color = m => { if (m == null || Math.abs(m) < 0.02) return "var(--mid)"; const k = Math.min(1, Math.abs(m) / cap); return `color-mix(in srgb, ${m >= 0 ? "var(--up-fill)" : "var(--down-fill)"} ${Math.round(18 + 70 * k)}%, var(--surface))`; };
+  $("#tmLbl").textContent = tmMode === "gain" ? "total gain %" : "today's move";
+  el.style.height = H + "px";
+  // reuse tiles by symbol so size and color changes animate instead of redrawing
+  const old = {}; el.querySelectorAll(".tile").forEach(d => old[d.dataset.k] = d);
+  const seen = new Set();
+  tiles.forEach((t, i) => { const m = metric(t), big = t.w > 64 && t.h > 38, mid = t.w > 40 && t.h > 22;
+    let d = old[t.s];
+    if (!d) { d = document.createElement("div"); d.className = "tile"; d.dataset.k = t.s;
+      Object.assign(d.style, { left: t.x + "px", top: t.y + "px", width: Math.max(0, t.w - 2) + "px", height: Math.max(0, t.h - 2) + "px", backgroundColor: "var(--mid)" }); el.appendChild(d); }
+    seen.add(t.s); d.dataset.i = i;
+    d.innerHTML = `${mid ? `<b>${esc(t.s)}</b>` : ""}${big ? `<span>${m == null ? "" : (m > 0 ? "+" : m < 0 ? "−" : "") + Math.abs(m).toFixed(tmMode === "gain" ? 0 : 2) + "%"}</span><small>${usd(t.v)}</small>` : ""}`;
+    requestAnimationFrame(() => Object.assign(d.style, { left: t.x + "px", top: t.y + "px", width: Math.max(0, t.w - 2) + "px", height: Math.max(0, t.h - 2) + "px", backgroundColor: color(m) }));
+  });
+  Object.entries(old).forEach(([k, d]) => { if (!seen.has(k)) d.remove(); });
+  const tip = $("#tmTip");
+  el.onmousemove = e => { const tEl = e.target.closest(".tile"); if (!tEl) { tip.style.display = "none"; return; } const t = tiles[+tEl.dataset.i], m = metric(t);
+    tip.innerHTML = `<b>${esc(t.s)}</b> <span class="flat">${esc(String(t.name).slice(0, 40))}</span><br>${usd(t.v)} · ${(t.v / total * 100).toFixed(1)}% of portfolio<br>
+      today <span class="${cls(t.day)}">${sgn(t.day)}</span>${t.costKnown && t.cost ? ` · gain <span class="${cls(t.v - t.cost)}">${sgn(t.v - t.cost)}</span>` : ""}`;
+    const r = el.getBoundingClientRect(); tip.style.display = "block"; tip.style.left = Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth) + "px"; tip.style.top = (e.clientY - r.top + el.offsetTop + 14) + "px"; };
+  el.onmouseleave = () => tip.style.display = "none";
+}
+document.querySelectorAll("#tmSeg button").forEach(b => b.onclick = () => { tmMode = b.dataset.tm; document.querySelectorAll("#tmSeg button").forEach(x => x.classList.toggle("on", x === b)); if (DATA) render(); });
+function setPrivacy(on) {
+  PRIV = on; try { localStorage.setItem("privacy", on ? "1" : "0"); } catch (e) {}
+  $("#privacy").setAttribute("aria-pressed", on ? "true" : "false"); document.getElementById("privSlash").style.display = on ? "" : "none";
+  if (DATA) render();
+}
+setPrivacy(PRIV);
+$("#privacy").onclick = () => setPrivacy(!PRIV);
+new IntersectionObserver(es => es.forEach(e => { if (VIEW === "overview") $("#mini").classList.toggle("show", !e.isIntersecting && e.boundingClientRect.top < 0); }), { threshold: 0 }).observe($("#hero"));
+$("#miniTop").onclick = () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+document.getElementById("theme").onclick = () => { const d = document.documentElement.classList.toggle("dark"); try { localStorage.setItem("theme", d ? "dark" : "light"); } catch (e) {} if (DATA) render(); };
+
+let showLots = false;
+function renderGains() {
+  const G = DATA.gains, el = $("#gains");
+  if (!G || G.error) { el.innerHTML = `<h2>Gains &amp; tax</h2><div class="empty">${esc(G?.error || "No data yet.")}</div>`; return; }
+  const T = DATA.settings.tax, yr = G.year || T.year;
+  const none = !G.lots.length;
+  const eff = G.net > 0 ? G.total_tax / G.net * 100 : 0;
+  const k = (l, v, sub, big) => `<div><div class="lbl">${l}</div><div style="font-size:${big ? 24 : 19}px;font-weight:600">${v}</div>${sub ? `<div class="flat">${sub}</div>` : ""}</div>`;
+  el.innerHTML = `<h2>Realized gains &amp; tax <span class="meta">${yr} year to date · from your broker gain/loss exports</span></h2>
+    ${none ? `<div class="empty">No realized gain/loss files yet. Download them and import (or let auto-import pick them up):
+      Fidelity → Tax Info → Realized Gain/Loss (short- and long-term files) or the Tax Summary CSV; E*TRADE → Gains &amp; Losses; stock plan → G&amp;L (GL_Collapsed.xlsx).</div>` : `
+    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 10px">
+      ${k("Net realized", `<span class="${cls(G.net)}">${sgn(G.net)}</span>`, `ST ${sgn(G.st)} · LT ${sgn(G.lt)}`, true)}
+      ${k("Estimated tax on it", usd(G.total_tax), `federal ${usd(G.federal)} · NIIT ${usd(G.niit)}${G.state ? ` · state ${usd(G.state)}` : ""}`, true)}
+      ${k("Effective rate", eff.toFixed(1) + "%", "on net gains")}
+      ${k("Next $1K of LT gain", usd(G.marginal_lt * 1000), `≈ ${(G.marginal_lt * 100).toFixed(1)}% · each $1K of harvested loss saves the same`)}
+    </div>
+    ${G.investment_income && G.investment_income.accounts.length ? (() => { const I = G.investment_income; return `<p class="hint" style="margin-top:0">
+      <b>Dividends &amp; interest</b> (${I.accounts.map(esc).join(", ")}): ${usd(I.taxable)} taxable → about <b>${usd(I.tax)}</b> more tax
+      (${usd(I.nonqual_div + I.interest + I.market_discount)} at ordinary rates, ${usd(I.qual_div)} qualified)${I.tax_exempt ? `; ${usd(I.tax_exempt)} muni income is federally tax-free` : ""}.
+      Gains + dividends/interest ≈ <b>${usd(G.total_tax + I.tax)}</b>. Other accounts' dividends aren't counted – import their Fidelity Tax Summary too.</p>`; })() : ""}
+    ${(G.summaries || []).length ? `<p class="hint">Totals for ${G.summaries.map(s => esc(s.account) + (s.as_of ? ` (as of ${fmtDate(s.as_of)})` : "")).join(", ")} match Fidelity's Tax Summary; sales without lot detail show as "other short/long-term sales".</p>` : ""}
+    ${G.carryforward > 0 ? `<p class="hint">Net loss: ${usd(G.loss_deduction)} offsets income this year; ${usd(G.carryforward)} carries forward.</p>` : ""}
+    ${G.missing.length || G.missing_terms.length ? `<p class="hint warnline">⚠ Not included yet: ${[...G.missing_terms, ...G.missing].map(esc).join(" · ")}. Import their realized gain/loss files for a complete number.</p>` : ""}
+    <h3 class="sub">By account</h3>
+    <table class="list"><tbody>${G.by_account.map(a => `<tr><td>${esc(a.account)}</td><td class="r ${cls(a.st)}">ST ${sgn(a.st)}</td><td class="r ${cls(a.lt)}">LT ${sgn(a.lt)}</td><td class="r"><b class="${cls(a.st + a.lt)}">${sgn(a.st + a.lt)}</b></td></tr>`).join("")}</tbody></table>
+    <h3 class="sub" style="margin-top:14px">By holding</h3>
+    <table class="list"><tbody>${G.by_symbol.map(b => `<tr><td><b>${esc(b.symbol)}</b> <span class="tag">${b.term === "Long" ? "LT" : "ST"}</span></td>
+      <td class="flat">${b.qty.toLocaleString("en-US", { maximumFractionDigits: 3 })} sh · ${b.lots} lot${b.lots === 1 ? "" : "s"}</td>
+      <td class="r flat">${usd(b.proceeds)} proceeds</td><td class="r"><b class="${cls(b.gain)}">${sgn(b.gain)}</b></td></tr>`).join("")}</tbody></table>
+    <p class="hint"><button class="link" id="lotsToggle" style="margin:0;padding:0">${showLots ? "Hide" : "Show"} all ${G.lots.length} sales</button></p>
+    ${showLots ? `<table class="list" style="font-size:12px"><tbody>${G.lots.map(l => `<tr><td>${l.sold ? fmtDate(l.sold) : "—"}</td><td><b>${esc(l.symbol)}</b></td><td class="flat">${esc(l.account)}</td>
+      <td class="r">${(l.qty || 0).toLocaleString("en-US", { maximumFractionDigits: 3 })}</td><td class="r flat">${l.acquired ? esc(l.acquired) : ""}</td>
+      <td class="r ${cls(l.gain)}">${sgn(l.gain, 2)}</td><td class="flat">${l.term === "Long" ? "LT" : "ST"}${l.note ? " · " + esc(l.note) : ""}</td></tr>`).join("")}</tbody></table>` : ""}
+    `}
+    <h3 class="sub" style="margin-top:14px">Your tax inputs</h3>
+    <form id="taxForm" class="proj-grid">
+      <label>Filing status<select name="filing"><option value="mfj">Married filing jointly</option><option value="single">Single</option></select></label>
+      <label>Other income (wages etc., excl. these gains)<input name="other_income" inputmode="decimal" value="${T.other_income ?? ""}"></label>
+      <label>Deduction (blank = standard)<input name="deduction" inputmode="decimal" value="${T.deduction ?? ""}" placeholder="${G.inputs?.deduction ?? ""}"></label>
+      <label>State tax on gains (%)<input name="state_rate" inputmode="decimal" value="${T.state_rate ?? 0}"></label>
+      <label>Tax year<input name="year" inputmode="numeric" value="${T.year}"></label>
+      <div style="align-self:end"><button class="primary" type="submit">Update estimate</button></div>
+    </form>
+    <p class="hint">Uses ${G.tables_year} federal brackets: short-term gains at ordinary rates, long-term at 0/15/20% stacked on your other income, ST/LT losses netted, $3,000 loss limit, 3.8% NIIT.
+    Dividends/interest are included only for accounts with a Fidelity Tax Summary imported. Excludes ESPP/RSU income already on your W-2, and AMT. <b>Estimated payments:</b> big gain years can trigger an underpayment penalty – with AGI over $150K the safe harbor is paying in 110% of last year's tax (withholding + quarterly payments; Q4 is due Jan 15). An estimate, not tax advice – confirm with your CPA.</p>`;
+  const f = $("#taxForm"); f.filing.value = T.filing || "mfj";
+  f.onsubmit = async e => { e.preventDefault(); try { await api("/api/tax", Object.fromEntries(new FormData(f))); load(); } catch (err) { alert(err.message); } };
+  const lt = $("#lotsToggle"); if (lt) lt.onclick = () => { showLots = !showLots; renderGains(); };
+}
+
+// ---- year-end tax & savings checklist (2026 limits; update yearly)
+const LIMITS = { year: 2026, k401: 24500, total415: 72000, hsa: { family: 8750, self: 4400, none: 0 }, ira: 7500, gift: 19000 };
+function renderYearEnd() {
+  const el = $("#yearend"), G = DATA.gains || {}, S = DATA.settings || {}, now = new Date(DATA.today + "T12:00:00"), yr = now.getFullYear();
+  const Y0 = S.yearend || {}, fresh = Y0.year && Y0.year !== yr;
+  const Y = fresh ? { prior_tax: Y0.prior_tax, hsa_cover: Y0.hsa_cover } : Y0;
+  const v = k => (Y[k] == null || Y[k] === "" ? null : +Y[k]);
+  const items = [];
+  const item = (state, title, right, body) => items.push(`<div class="ye-item"><div class="ic ${state === "ok" ? "ye-ok" : state === "warn" ? "ye-warn" : "ye-info"}">${state === "ok" ? "✓" : state === "warn" ? "!" : "•"}</div>
+    <div><h4>${title}</h4>${body ? `<p>${body}</p>` : ""}</div><div class="r">${right || ""}</div></div>`);
+  // 1. estimated tax / safe harbor
+  if (G && G.base_tax != null) {
+    const inv = G.investment_income?.tax || 0, est = G.base_tax + G.total_tax + inv;
+    const prior = v("prior_tax"), paid = (v("paid") || 0) + (v("more_withholding") || 0);
+    const need = prior ? Math.min(0.9 * est, 1.1 * prior) : 0.9 * est;
+    const short = need - paid, owe = est - paid;
+    if (v("paid") == null) item("warn", "Estimated tax: enter what you've paid", usd(est) + " est.",
+      `Your 2026 federal tax is estimated at <b>${usd(est)}</b> (wages/RSUs + realized gains + dividends). Enter your payments below to check the underpayment safe harbor.`);
+    else if (short > 0) item("warn", `Pay about ${usd(short)} by Jan 15 to be safe`, usd(short),
+      `To avoid an underpayment penalty you need ${prior ? `the smaller of 90% of this year's tax (${usd(0.9 * est)}) or 110% of last year's (${usd(1.1 * prior)})` : `90% of this year's tax (${usd(0.9 * est)}) – add last year's total tax to use the 110% rule, which may be lower`}. You're on track for ${usd(paid)}. Q4 estimated payment is due <b>Jan 15</b>.`);
+    else item("ok", "Estimated tax: safe harbor met", owe > 0 ? usd(owe) + " due Apr" : usd(-owe) + " refund",
+      `Paid/withheld ${usd(paid)} vs ${usd(need)} needed. ${owe > 0 ? `You'll still owe about ${usd(owe)} with your return in April, without a penalty.` : `You're on track for a refund of about ${usd(-owe)}.`}`);
+  }
+  // 2. harvest
+  const H = DATA.harvest || {};
+  if (H.candidates && H.candidates.length) item("warn", `Harvest ${usd(-H.total_loss)} of losses before Dec 31`, "saves " + usd(H.total_save),
+    `${H.candidates.length} position${H.candidates.length > 1 ? "s" : ""} in taxable accounts: ${H.candidates.slice(0, 4).map(c => esc(c.symbol)).join(", ")}. See the <a href="#" data-goto="tlh">Tax harvest</a> tab for swaps that avoid wash sales.`);
+  else item("ok", "No tax-loss harvesting left worth doing", "", "Nothing in your taxable accounts is down enough to be worth selling.");
+  // 3. wash windows
+  const open = (S.harvests || []).filter(x => { const d = new Date(x.date + "T12:00:00"); d.setDate(d.getDate() + 31); return d >= now; });
+  if (open.length) item("info", `${open.length} wash-sale window${open.length > 1 ? "s" : ""} open`, "",
+    open.map(x => { const d = new Date(x.date + "T12:00:00"); d.setDate(d.getDate() + 31); return `don't buy <b>${esc(x.symbol)}</b> (any account, incl. IRA dividend reinvestment) until ${fmtDate(d.toISOString().slice(0, 10))}`; }).join("; ") + ".");
+  // 4. contributions
+  const k401 = v("k401"), er = v("employer"), at = v("aftertax"), tot415 = (k401 || 0) + (er || 0) + (at || 0);
+  const meter = (x, lim) => `<div class="meter"><i style="width:${Math.min(100, (x || 0) / lim * 100)}%"></i></div>`;
+  item(k401 == null ? "info" : k401 >= LIMITS.k401 ? "ok" : "warn", "401(k) employee contributions", k401 == null ? "—" : `${usd(k401)} / ${usd(LIMITS.k401)}`,
+    (k401 != null && k401 < LIMITS.k401 ? `${usd(LIMITS.k401 - k401)} left – only payroll before Dec 31 counts. ` : "") + "Pre-tax + Roth combined." + meter(k401, LIMITS.k401));
+  item(k401 == null ? "info" : tot415 >= LIMITS.total415 ? "ok" : "warn", "Total 401(k) incl. employer + after-tax (mega backdoor)", (k401 == null && at == null) ? "—" : `${usd(tot415)} / ${usd(LIMITS.total415)}`,
+    `Room left for after-tax contributions: <b>${usd(Math.max(0, LIMITS.total415 - tot415))}</b>. Convert after-tax money to Roth promptly so its growth isn't taxed.` + meter(tot415, LIMITS.total415));
+  const hl = LIMITS.hsa[Y.hsa_cover || "family"];
+  if (hl) item(v("hsa") == null ? "info" : v("hsa") >= hl ? "ok" : "warn", `HSA (${Y.hsa_cover || "family"} coverage)`, v("hsa") == null ? "—" : `${usd(v("hsa"))} / ${usd(hl)}`,
+    "Can be topped up until Apr 15 next year. Includes employer money." + meter(v("hsa"), hl));
+  const ira = (v("ira_you") || 0) + (v("ira_spouse") || 0);
+  item((v("ira_you") == null && v("ira_spouse") == null) ? "info" : ira >= 2 * LIMITS.ira ? "ok" : "warn", "Backdoor Roth IRA (you + spouse)", (v("ira_you") == null && v("ira_spouse") == null) ? "—" : `${usd(ira)} / ${usd(2 * LIMITS.ira)}`,
+    `${usd(LIMITS.ira)} each, until Apr 15 next year. At your income a direct Roth isn't allowed – contribute to a traditional IRA and convert. Watch out: other pre-tax IRA balances (like the Rollover IRA) make the conversion partly taxable (pro-rata rule).` + meter(ira, 2 * LIMITS.ira));
+  const c1 = v("c529_1"), c2 = v("c529_2");
+  if (c1 != null || c2 != null) item("info", "529 contributions this year", usd((c1 || 0) + (c2 || 0)),
+    `Gifts up to ${usd(LIMITS.gift)} per giver per child (${usd(2 * LIMITS.gift)} from a couple) need no gift-tax return; you can also front-load 5 years at once. ${(DATA.settings?.tax?.state_rate || 0) ? "Many states give an income-tax deduction for 529 contributions, often only for their own plan and only by Dec 31 – check yours." : "Without a state income tax there's no state deduction, so timing doesn't matter for state tax."}`);
+  // 5. dates
+  const dates = [[`${yr}-12-31`, "Last day for sales, harvesting, payroll 401(k) and charitable gifts"], [`${yr + 1}-01-15`, "Q4 estimated tax payment due"], [`${yr + 1}-04-15`, "File, pay the balance; last day for IRA and HSA contributions for " + yr]];
+  const dl = dates.map(([d, t]) => { const days = Math.round((new Date(d + "T12:00:00") - now) / 864e5); return `<li><b>${fmtDate(d)}</b> (${days >= 0 ? days + " days" : "passed"}) – ${t}</li>`; }).join("");
+  el.innerHTML = `<h2>Year-end checklist <span class="meta">${yr} · tax &amp; savings</span></h2>
+    ${items.join("")}
+    <h3 class="sub" style="margin-top:16px">Key dates</h3><ul class="hint" style="margin:4px 0 0;padding-left:18px">${dl}</ul>
+    <h3 class="sub" style="margin-top:16px">Big-income-year ideas to ask your CPA about</h3>
+    <ul class="hint" style="margin:4px 0 0;padding-left:18px">
+      <li>Giving appreciated shares (e.g. a stock with a large gain) instead of cash to charity or a donor-advised fund: deduction at market value and no capital-gains tax on the gain.</li>
+      <li>"Bunching" several years of giving into this year if you'll itemize anyway.</li>
+      <li>Whether to realize more long-term gains now or wait, given your bracket next year.</li></ul>
+    <h3 class="sub" style="margin-top:16px">Your numbers <span class="meta">only you can enter these</span></h3>
+    <form id="yeForm" class="proj-grid">
+      <label>Last year's total federal tax<input name="prior_tax" inputmode="decimal" value="${Y.prior_tax ?? ""}" placeholder="2025 Form 1040, line 24"></label>
+      <label>Paid so far this year<input name="paid" inputmode="decimal" value="${Y.paid ?? ""}" placeholder="withholding + estimates"></label>
+      <label>More withholding before Dec 31<input name="more_withholding" inputmode="decimal" value="${Y.more_withholding ?? ""}" placeholder="last paychecks, vests"></label>
+      <label>401(k) employee (pre-tax + Roth)<input name="k401" inputmode="decimal" value="${Y.k401 ?? ""}"></label>
+      <label>401(k) employer match<input name="employer" inputmode="decimal" value="${Y.employer ?? ""}"></label>
+      <label>401(k) after-tax<input name="aftertax" inputmode="decimal" value="${Y.aftertax ?? ""}"></label>
+      <label>HSA (you + employer)<input name="hsa" inputmode="decimal" value="${Y.hsa ?? ""}"></label>
+      <label>HSA coverage<select name="hsa_cover"><option value="family">Family</option><option value="self">Self-only</option><option value="none">No HSA</option></select></label>
+      <label>IRA – you<input name="ira_you" inputmode="decimal" value="${Y.ira_you ?? ""}"></label>
+      <label>IRA – spouse<input name="ira_spouse" inputmode="decimal" value="${Y.ira_spouse ?? ""}"></label>
+      <label>529 – first child<input name="c529_1" inputmode="decimal" value="${Y.c529_1 ?? ""}"></label>
+      <label>529 – second child<input name="c529_2" inputmode="decimal" value="${Y.c529_2 ?? ""}"></label>
+      <div style="align-self:end"><button class="primary" type="submit">Save</button></div>
+    </form>
+    <p class="hint">${LIMITS.year} IRS limits. Tax estimate uses the inputs on the Gains &amp; tax tab; it's an estimate, not tax advice – confirm with your CPA.</p>`;
+  const f = $("#yeForm"); f.hsa_cover.value = Y.hsa_cover || "family";
+  f.onsubmit = async e => { e.preventDefault(); try { await api("/api/yearend", Object.fromEntries(new FormData(f))); await load(); } catch (err) { alert(err.message); } };
+  el.querySelectorAll("[data-goto]").forEach(a => a.onclick = e => { e.preventDefault(); openDrawer(a.dataset.goto); });
+}
+
+// ---- look-through exposure
+const ftip = $("#ftip");
+const touchOnly = matchMedia("(hover: none)");
+function hoverTips(root) {
+  root.querySelectorAll("[data-tip]").forEach(el => {
+    el.onmousemove = e => { if (touchOnly.matches) return; ftip.innerHTML = el.dataset.tip; ftip.style.display = "block";
+      const x = Math.min(e.clientX + 14, innerWidth - ftip.offsetWidth - 8); ftip.style.left = x + "px";
+      ftip.style.top = Math.min(e.clientY + 14, innerHeight - ftip.offsetHeight - 8) + "px"; };
+    el.onmouseleave = () => { if (!touchOnly.matches) ftip.style.display = "none"; };
+    el.onclick = e => {           // phones: tap to open / close
+      if (!touchOnly.matches) return;
+      e.stopPropagation();
+      if (ftip.style.display === "block" && ftip.dataset.owner === el.dataset.tip) { ftip.style.display = "none"; return; }
+      ftip.innerHTML = el.dataset.tip; ftip.dataset.owner = el.dataset.tip; ftip.style.display = "block";
+      const r = el.getBoundingClientRect();
+      ftip.style.left = Math.max(8, Math.min(r.left, innerWidth - ftip.offsetWidth - 8)) + "px";
+      ftip.style.top = Math.min(r.bottom + 6, innerHeight - ftip.offsetHeight - 8) + "px";
+    };
+  });
+}
+document.addEventListener("click", () => { if (touchOnly.matches) ftip.style.display = "none"; });
+addEventListener("scroll", () => { if (touchOnly.matches) ftip.style.display = "none"; }, { passive: true });
+const SHELTERED = /\b(IRA|ROTH|ROLLOVER|401\(?K\)?|403\(?B\)?|HSA|HEALTH SAVINGS|529)\b/i;
+function cashBreakdown(P, total) {
+  const groups = { bank: ["Bank accounts", "spending money & emergency fund", {}], taxable: ["Brokerage cash", "taxable accounts – ready to invest or spend", {}],
+                   sheltered: ["Inside IRAs / HSA / 401(k)", "can only be invested there – idle money", {}] };
+  let n = 0;
+  P.filter(p => p.cash).forEach(p => {
+    const g = p.bank || (p.broker === "Manual") ? "bank" : SHELTERED.test(p.account) || P.some(q => q.account === p.account && /^NH[A-Z0-9]{5,}$/.test(q.symbol)) ? "sheltered" : "taxable";
+    const nm = (p.name || "").toUpperCase(), mm = nm.match(/\b(SPAXX|FDRXX|FZFXX|FDLXX|SPRXX|FZDXX|FCASH)\b/);
+    const what = mm ? mm[1] : /FDIC/.test(nm) ? "FDIC sweep" : /MONEY MARKET|MMKT/.test(nm) ? "money market" : "";
+    const a = (groups[g][2][p.account] ??= { v: 0, what: new Set() });
+    a.v += p.value; if (what) a.what.add(what); n++;
+  });
+  const short = s => s.replace(/^Fidelity /, "").replace(/ - TOD/, "");
+  let html = `<b>Cash ${usd(P.filter(p => p.cash).reduce((t, p) => t + p.value, 0))}</b>`;
+  for (const [, [title, note, accts]] of Object.entries(groups)) {
+    const list = Object.entries(accts).sort((a, b) => b[1].v - a[1].v);
+    if (!list.length) continue;
+    const sub = list.reduce((t, [, a]) => t + a.v, 0);
+    html += `<div class="tt-g"><div class="tt-h"><span>${title}</span><b>${usd(sub)}</b></div><div class="tt-n">${note}</div>` +
+      list.map(([acct, a]) => `<div class="tt-r"><span>${esc(short(acct))}${a.what.size ? ` <i>${esc([...a.what].join(", "))}</i>` : ""}</span><span>${usd(a.v)}</span></div>`).join("") + `</div>`;
+  }
+  const cds = P.filter(p => p.symbol === "CD" || (/ CD /.test(" " + (p.name || "") + " ") && p.sector === "Bonds & CDs"));
+  if (cds.length) {
+    const next = cds.map(p => p.matures).filter(Boolean).sort()[0];
+    html += `<div class="tt-n" style="margin-top:6px">Not included: CDs ${usd(cds.reduce((t, p) => t + p.value, 0))} (counted as bonds${next ? `; next matures ${fmtDate(next)}` : ""}).</div>`;
+  }
+  return n ? html : "";
+}
+function renderExposure() {
+  const X = DATA.exposure, el = $("#expo");
+  if (!X || X.error) { el.innerHTML = `<h2>True exposure</h2><div class="empty">${esc(X?.error || "Not available yet.")}</div>`; return; }
+  const B = X.buckets, T = X.total, us = Math.max(0, B.stocks - B.intl);
+  const parts = [["US stocks", us, "var(--c1)"], ["International stocks", B.intl, "var(--c2)"], ["Bonds", B.bonds, "var(--c3)"], ["Cash", B.cash + B.other, "var(--c4)"]];
+  const seg = parts.filter(p => p[1] > 0).map(([n, v, c]) => `<i style="flex:${v};background:${c}" data-tip="<b>${n}</b><br>${usd(v)} · ${(v / T * 100).toFixed(1)}%"></i>`).join("");
+  const target = DATA.settings?.alerts || {};
+  const intlShare = B.stocks ? B.intl / B.stocks * 100 : 0;
+  const cos = X.companies.slice(0, 15), maxC = Math.max(...cos.map(c => c.pct), 1);
+  const coRows = cos.map(c => {
+    const via = c.via.slice(0, 6).map(([f, v]) => `${esc(f)}: ${usd(v)}`).join("<br>");
+    const tip = `<b>${esc(c.name)}</b><br>Owned directly: ${usd(c.direct)}<br>Through funds: ${usd(c.funds)}${via ? "<br><span class='flat'>" + via + "</span>" : ""}<br><b>${c.pct.toFixed(1)}%</b> of everything · ${c.pct_stocks.toFixed(1)}% of your stocks`;
+    return `<div class="nm" data-tip="${esc(tip)}"><b>${esc(c.symbol)}</b> <span>${esc(c.name === c.symbol ? "" : c.name)}</span></div>
+      <div class="mtrack" data-tip="${esc(tip)}">${c.direct > 0 ? `<i style="width:${c.direct / T * 100 / maxC * 100}%;background:var(--c1)"></i>` : ""}${c.funds > 0 ? `<i style="width:${c.funds / T * 100 / maxC * 100}%;background:var(--c3)"></i>` : ""}</div>
+      <div class="fig">${c.pct.toFixed(1)}%</div>`;
+  }).join("");
+  const secs = X.sectors.filter(s => s.key !== "unknown"), unk = X.sectors.find(s => s.key === "unknown");
+  const maxS = Math.max(...secs.map(s => Math.max(s.pct_known || 0, s.market_pct || 0)), 1);
+  const secRows = secs.map(s => {
+    const d = s.market_pct != null ? s.pct_known - s.market_pct : null;
+    const tip = `<b>${esc(s.name)}</b><br>You: ${s.pct_known.toFixed(1)}% of classified stocks (${usd(s.value)})${s.market_pct != null ? `<br>US market (VTI): ${s.market_pct.toFixed(1)}%<br>${d >= 0 ? "Over" : "Under"}weight by ${Math.abs(d).toFixed(1)} pts` : ""}`;
+    return `<div class="nm" data-tip="${esc(tip)}">${esc(s.name)}</div>
+      <div class="mtrack" data-tip="${esc(tip)}"><i style="width:${s.pct_known / maxS * 100}%;background:var(--c1);border-radius:0 4px 4px 0"></i>${s.market_pct != null ? `<span class="ref" style="left:calc(${s.market_pct / maxS * 100}% - 1px)"></span>` : ""}</div>
+      <div class="fig">${s.pct_known.toFixed(1)}%${d != null && Math.abs(d) >= 3 ? `<div class="flat" style="font-size:11px">${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(0)} vs mkt</div>` : ""}</div>`;
+  }).join("");
+  el.innerHTML = `<h2>True exposure <span class="meta">looking inside your funds, 529s and 401(k)s</span></h2>
+    <div class="segbar" role="img" aria-label="Look-through mix">${seg}</div>
+    <div class="legend">${parts.filter(p => p[1] > 0).map(([n, v, c]) => `<span><b style="background:${c}"></b>${n} ${(v / T * 100).toFixed(0)}%</span>`).join("")}
+      <span class="flat">· international is ${intlShare.toFixed(0)}% of your stocks (target ${target.intl_pct ?? 20}%)</span></div>
+    <div class="expo-grid">
+      <div><h3 class="sub">Biggest companies you own <span class="meta">directly + through funds</span></h3>
+        <div class="legend" style="margin:4px 0 10px"><span><b style="background:var(--c1)"></b>Owned directly</span><span><b style="background:var(--c3)"></b>Through funds</span></div>
+        <div class="mlist">${coRows}</div></div>
+      <div><h3 class="sub">Sectors vs the US market <span class="meta">% of your stocks</span></h3>
+        <div class="legend" style="margin:4px 0 10px"><span><b style="background:var(--c1)"></b>You</span>${X.have_market ? `<span><b style="background:var(--ink);width:2px;border-radius:1px"></b>US market (VTI)</span>` : ""}</div>
+        <div class="mlist">${secRows || `<div class="flat" style="grid-column:1/-1">Sector data is loading (fetched once a week).</div>`}</div>
+        ${unk && unk.pct_stocks > 1 ? `<p class="hint">${unk.pct_stocks.toFixed(0)}% of your stocks couldn't be classified yet (no sector data); sector shares above are of the rest.</p>` : ""}</div>
+    </div>
+    <p class="hint">Fund holdings and sector mixes come from Yahoo and refresh weekly. Only each fund's <b>top ~10 holdings</b> are published there, so the "through funds" part of each company is a floor (the real figure is a bit higher); sector figures cover whole funds.
+      529 and 401(k) funds without a ticker are opened up through the index funds that track them (VTI / VXUS / BND).${X.missing.length ? ` No data yet for: ${X.missing.map(esc).join(", ")}.` : ""}</p>`;
+  hoverTips(el);
+}
+
+let symSel = null;
+function renderHistTab() {
+  const s = DATA.db || {};
+  $("#dbStats").textContent = s.first ? `saved in portfolio.db · since ${fmtDate(s.first)} · ${s.days} days · ${s.exports} exports · ${s.size_kb} KB` : "";
+  const EX = new Set(DATA.settings?.excluded || []), agg = {};
+  DATA.positions.filter(p => !p.cash && !EX.has(p.account)).forEach(p => agg[p.symbol] = (agg[p.symbol] || 0) + p.value);
+  const syms = Object.keys(agg).sort((a, b) => agg[b] - agg[a]);
+  if (!symSel || !agg[symSel]) symSel = syms[0];
+  const pick = $("#symPick");
+  if (pick.dataset.n !== String(syms.length)) {
+    pick.innerHTML = syms.map(x => `<option value="${esc(x)}">${esc(x)} – ${usd(agg[x])}</option>`).join("");
+    pick.dataset.n = syms.length;
+  }
+  pick.value = symSel;
+  pick.onchange = () => { symSel = pick.value; drawSymbol(); };
+  const kindLbl = { buy: "Bought", sell: "Sold", new: "New", closed: "Closed" };
+  const byDate = {};
+  (DATA.changes || []).forEach(c => (byDate[c.date] ??= []).push(c));
+  $("#changeLog").innerHTML = Object.keys(byDate).length ? Object.entries(byDate).map(([d, cs]) => `<div class="rb-acct">
+      <div class="rb-name">${fmtDate(d)}</div>` + cs.map(c => `<div class="rb-t" style="grid-template-columns:62px 80px 1fr 90px">
+        <span class="tag ${c.qty_delta > 0 ? "buy" : "sell"}">${kindLbl[c.kind] || c.kind}</span><b>${esc(c.symbol)}</b>
+        <span class="d">${Math.abs(c.qty_delta).toLocaleString("en-US", { maximumFractionDigits: 3 })} sh · ${esc(c.account)}</span>
+        <span class="num">≈ ${usd(Math.abs(c.approx_value))}</span></div>`).join("") + `</div>`).join("")
+    : `<div class="hint">No changes yet. Each time you import a newer export, buys and sells since the previous one show up here.</div>`;
+  if (!$("#histpane").hidden) drawSymbol();
+}
+async function drawSymbol() {
+  const svg = $("#symChart"), tip = $("#symTip");
+  const pts = (await (await fetch("/api/symbol?symbol=" + encodeURIComponent(symSel))).json()).map(p => ({ ...p, d: new Date(p.date + "T12:00:00") }));
+  $("#symNote").textContent = pts.length ? `${pts.length} day${pts.length === 1 ? "" : "s"} recorded` : "";
+  const W = svg.clientWidth || 560, Hh = 180, m = { l: 60, r: 12, t: 10, b: 22 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  if (pts.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${Hh / 2}" text-anchor="middle" fill="var(--muted)" font-size="13">Fills in as days are recorded (${pts.length} so far).</text>`; svg.onmousemove = null; tip.style.display = "none"; return; }
+  const t0 = pts[0].d, t1 = pts[pts.length - 1].d;
+  let lo = Math.min(...pts.map(p => p.value)), hi = Math.max(...pts.map(p => p.value));
+  const pad = (hi - lo) * 0.1 || hi * 0.02 || 1; lo -= pad; hi += pad;
+  const X = d => m.l + (d - t0) / (t1 - t0) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (Hh - m.t - m.b);
+  let g = "";
+  for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, y = Y(v);
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${usd(v)}</text>`; }
+  g += `<text x="${m.l}" y="${Hh - 4}" fill="var(--muted)" font-size="11">${fmtDate(pts[0].date)}</text><text x="${W - m.r}" y="${Hh - 4}" text-anchor="end" fill="var(--muted)" font-size="11">${fmtDate(pts[pts.length - 1].date)}</text>`;
+  g += `<path d="${pts.map((p, i) => (i ? "L" : "M") + X(p.d).toFixed(1) + "," + Y(p.value).toFixed(1)).join("")}" fill="none" stroke="var(--s1)" stroke-width="2"/>`;
+  g += `<circle id="sdot" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" style="display:none"/>`;
+  svg.innerHTML = g;
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width;
+    let b = pts[0]; for (const p of pts) if (Math.abs(X(p.d) - x) < Math.abs(X(b.d) - x)) b = p;
+    const dot = svg.querySelector("#sdot"); dot.setAttribute("cx", X(b.d)); dot.setAttribute("cy", Y(b.value)); dot.style.display = "";
+    tip.innerHTML = `<b>${usd(b.value)}</b><br><span class="flat">${fmtDate(b.date)} · ${b.qty.toLocaleString("en-US", { maximumFractionDigits: 3 })} sh${b.price ? " @ " + usd(b.price, 2) : ""}</span>`;
+    tip.style.display = "block"; tip.style.left = Math.min(X(b.d) * r.width / W + 10, r.width - tip.offsetWidth) + "px"; tip.style.top = (Y(b.value) * r.height / Hh - 44) + "px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; svg.querySelector("#sdot").style.display = "none"; };
+}
+
+// ---------------- projection (Monte Carlo, real terms)
+const PROJ_DEFAULT = { age: 47, years: 15, pretax: 35500, roth: 36500, taxable: 50000, crash: "", edu: false };
+let projInit = false;
+function projInputs() {
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem("proj") || "{}"); } catch (e) {}
+  return { ...PROJ_DEFAULT, stock: Math.round((DATA.buckets?.stock_pct || 75) / 5) * 5, ...saved };
+}
+function initProjForm() {
+  if (projInit || !DATA) return; projInit = true;
+  const f = $("#projForm"), v = projInputs();
+  for (const k of Object.keys(v)) if (f[k]) { if (f[k].type === "checkbox") f[k].checked = !!v[k]; else f[k].value = v[k]; }
+  f.oninput = f.onchange = () => {
+    const o = Object.fromEntries(new FormData(f)); o.edu = f.edu.checked;
+    try { localStorage.setItem("proj", JSON.stringify(o)); } catch (e) {}
+    runProjection();
+  };
+}
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function runProjection() {
+  if (!DATA || !DATA.buckets || DATA.buckets.error) return;
+  const f = $("#projForm"), num = x => +String(x || 0).replace(/[$,\s]/g, "") || 0;
+  const age = num(f.age.value) || 47, Y = num(f.years.value) || 15, S = num(f.stock.value) / 100;
+  const add = [num(f.pretax.value), num(f.roth.value), num(f.taxable.value)], crash = f.crash.value === "" ? null : num(f.crash.value) / 100;
+  $("#pyv").textContent = `${Y} (to age ${age + Y})`; $("#psv").textContent = `${Math.round(S * 100)}%`;
+  const B = DATA.buckets, start = [B.pretax, B.roth, B.taxable + (f.edu.checked ? B.edu : 0)];
+  const s0 = start[0] + start[1] + start[2];
+  const w = [S, Math.max(0, 1 - S - 0.03), Math.min(0.03, 1 - S)], mu = [0.065, 0.022, 0.005], sd = [0.165, 0.06, 0.01];
+  const L = [[1, 0, 0], [0.1, Math.sqrt(1 - 0.01), 0], [0, 0.2 / Math.sqrt(0.99), 0]]; L[2][2] = Math.sqrt(1 - L[2][0] ** 2 - L[2][1] ** 2);
+  const N = 4000, r = rng(42), gauss = () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
+  const paths = Array.from({ length: Y + 1 }, () => new Float64Array(N)), fin = [new Float64Array(N), new Float64Array(N), new Float64Array(N)];
+  for (let i = 0; i < N; i++) {
+    let b = start.slice(); paths[0][i] = s0;
+    for (let y = 0; y < Y; y++) {
+      const z = [gauss(), gauss(), gauss()], ret = [0, 1, 2].map(k => mu[k] + sd[k] * (L[k][0] * z[0] + L[k][1] * z[1] + L[k][2] * z[2]));
+      if (y === 0 && crash !== null) { ret[0] = crash; ret[1] = 0.03; ret[2] = 0; }
+      const g = 1 + w[0] * ret[0] + w[1] * ret[1] + w[2] * ret[2];
+      b = b.map((x, k) => x * g + add[k]);
+      paths[y + 1][i] = b[0] + b[1] + b[2];
+    }
+    fin[0][i] = b[0]; fin[1][i] = b[1]; fin[2][i] = b[2];
+  }
+  const q = (arr, p) => { const s = Float64Array.from(arr).sort(); return s[Math.floor(p * (s.length - 1))]; };
+  const band = paths.map((a, y) => ({ y, p10: q(a, .1), p25: q(a, .25), p50: q(a, .5), p75: q(a, .75), p90: q(a, .9) }));
+  const end = band[Y], below = Array.from(paths[Y]).filter(x => x < s0).length / N * 100;
+  const M = v => mny("$" + (v / 1e6).toFixed(v >= 1e7 ? 1 : 2) + "M");
+  $("#projOut").innerHTML = `<div class="proj-kpis">
+      <div><div class="lbl">Median at ${age + Y}</div><div class="big" style="font-size:24px">${M(end.p50)}</div><div class="flat">from ${M(s0)} today</div></div>
+      <div><div class="lbl">Bad case (10th pct)</div><div style="font-size:20px;font-weight:600">${M(end.p10)}</div><div class="flat">good case ${M(end.p90)}</div></div>
+      <div><div class="lbl">Spending at 4%</div><div style="font-size:20px;font-weight:600">$${Math.round(end.p50 * 0.04 / 1000)}K/yr</div><div class="flat">bad case $${Math.round(end.p10 * 0.04 / 1000)}K/yr</div></div>
+      <div><div class="lbl">Chance below today</div><div style="font-size:20px;font-weight:600">${below.toFixed(0)}%</div><div class="flat">saving ${usd(add[0] + add[1] + add[2])}/yr</div></div>
+    </div>
+    <div class="hint" style="margin-bottom:6px">Median by tax type at ${age + Y}: pre-tax <b>${M(q(fin[0], .5))}</b> · Roth/HSA (tax-free) <b>${M(q(fin[1], .5))}</b> · taxable${f.edu.checked ? " + 529" : ""} <b>${M(q(fin[2], .5))}</b></div>`;
+  drawFan(band, age);
+}
+function drawFan(band, age) {
+  const svg = $("#projChart"), tip = $("#projTip"), W = svg.clientWidth || 560, Hh = 220, m = { l: 56, r: 12, t: 10, b: 22 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  const Y = band.length - 1, hi = band[Y].p90 * 1.05, X = y => m.l + y / Y * (W - m.l - m.r), V = v => m.t + (1 - v / hi) * (Hh - m.t - m.b);
+  const area = (a, b) => band.map((p, i) => (i ? "L" : "M") + X(p.y) + "," + V(p[a])).join("") + band.slice().reverse().map(p => "L" + X(p.y) + "," + V(p[b])).join("") + "Z";
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = hi * i / 4; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${V(v)}" y2="${V(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${V(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${mny("$" + (v / 1e6).toFixed(0) + "M")}</text>`; }
+  for (let y = 0; y <= Y; y += Y > 20 ? 5 : Y > 10 ? 3 : 1) g += `<text x="${X(y)}" y="${Hh - 6}" text-anchor="middle" fill="var(--muted)" font-size="11">${age + y}</text>`;
+  g += `<path d="${area("p90", "p10")}" fill="var(--s1)" opacity=".12"/><path d="${area("p75", "p25")}" fill="var(--s1)" opacity=".22"/>`;
+  g += `<path d="${band.map((p, i) => (i ? "L" : "M") + X(p.y) + "," + V(p.p50)).join("")}" fill="none" stroke="var(--s1)" stroke-width="2"/>`;
+  g += `<line id="pxh" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--axis)" style="display:none"/>`;
+  svg.innerHTML = g;
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = Math.max(0, Math.min(Y, Math.round((x - m.l) / (W - m.l - m.r) * Y))), p = band[y];
+    const xh = svg.querySelector("#pxh"); xh.setAttribute("x1", X(y)); xh.setAttribute("x2", X(y)); xh.style.display = "";
+    tip.innerHTML = `<b>Age ${age + y}</b><br>median ${mny("$" + (p.p50 / 1e6).toFixed(2) + "M")}<br><span class="flat">10th–90th: ${mny("$" + (p.p10 / 1e6).toFixed(1) + "M")} – ${mny("$" + (p.p90 / 1e6).toFixed(1) + "M")}</span>`;
+    tip.style.display = "block"; tip.style.left = Math.min(X(y) * r.width / W + 10, r.width - tip.offsetWidth) + "px"; tip.style.top = "10px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; svg.querySelector("#pxh").style.display = "none"; };
+}
+
+let showAllAlerts = false;
+const AL_ICON = { high: "▲", medium: "●", info: "ℹ" }, AL_WORD = { high: "Important", medium: "Warning", info: "FYI" };
+function renderAlertLine() {
+  const L = DATA.alerts || [], E = DATA.events || [], n = lv => L.filter(a => a.level === lv).length;
+  const parts = [["high", "important"], ["medium", "warning"], ["info", "FYI"]].filter(([lv]) => n(lv))
+    .map(([lv, w]) => `<span class="count ${lv}">${AL_ICON[lv]} ${n(lv)} ${w}${lv === "medium" && n(lv) > 1 ? "s" : ""}</span>`);
+  const next = E[0], days = next ? Math.round((new Date(next.date + "T12:00:00") - new Date(DATA.today + "T12:00:00")) / 864e5) : null;
+  $("#alertLine").innerHTML = (parts.length ? parts.join("") : `<span class="count ok">✓ All clear</span>`) +
+    (next ? `<span class="flat">· next: ${esc(next.title)} ${days === 0 ? "today" : days === 1 ? "tomorrow" : "in " + days + " days"}${E.length > 1 ? ` (+${E.length - 1} more)` : ""}</span>` : "") +
+    `<span class="go">View alerts →</span>`;
+}
+function renderAlerts() {
+  renderAlertLine();
+  const L = DATA.alerts || [], el = $("#alerts");
+  const urgent = L.filter(a => a.level !== "info"), badge = $("#alertBadge");
+  badge.hidden = !L.length; badge.textContent = urgent.length || L.length;
+  badge.className = "badge " + (L.some(a => a.level === "high") ? "high" : urgent.length ? "medium" : "");
+  badge.title = `${L.length} alerts`;
+  const tb = $("#tabBadge"); tb.hidden = badge.hidden; tb.textContent = badge.textContent; tb.className = badge.className;
+  const D = DATA.alerts_done || [];
+  const doneHtml = D.length ? `<details class="al-done-list"${showDone ? " open" : ""}><summary>Completed (${D.length})</summary>` + D.map(a => `<div class="al done">
+      <span class="ic">✓</span><span class="cat">${esc(a.category)}</span><span class="t">${esc(a.title)}</span>
+      <span class="d">Marked done ${a.done_at ? fmtDate(a.done_at) : ""} · <button class="link" data-undo-alert="${esc(a.id)}">Bring back</button></span></div>`).join("") + `</details>` : "";
+  const n = lv => L.filter(a => a.level === lv).length;
+  el.innerHTML = (L.length ? `<div class="al-head"><h2>Alerts</h2>
+      ${["high", "medium", "info"].filter(n).map(lv => `<span class="count ${lv}">${AL_ICON[lv]} ${n(lv)} ${AL_WORD[lv].toLowerCase()}</span>`).join("")}
+      </div>
+    <div class="al-list">` + L.map(a => `<div class="al ${a.level}">
+      <span class="ic" title="${AL_WORD[a.level]}" aria-label="${AL_WORD[a.level]}">${AL_ICON[a.level]}</span>
+      <span class="cat">${esc(a.category)}</span><span class="t">${esc(a.title)}</span>
+      ${a.detail ? `<span class="d">${esc(a.detail)}</span>` : ""}
+      <button class="al-btn" data-done-alert="${esc(a.id)}" title="I've handled this – hide it">✓ Done</button></div>`).join("") + `</div>`
+    : `<div class="al-head"><h2>Alerts</h2><span class="meta">All clear – nothing needs attention.</span></div>`) + doneHtml;
+  el.querySelectorAll("[data-done-alert]").forEach(b => b.onclick = async () => {
+    const a = L.find(x => x.id === b.dataset.doneAlert);
+    b.closest(".al").classList.add("leaving");
+    try { await api("/api/alert", { action: "done", id: b.dataset.doneAlert, title: a ? a.title : "" }); } catch (err) { alert(err.message); }
+    load();
+  });
+  el.querySelectorAll("[data-undo-alert]").forEach(b => b.onclick = async () => {
+    showDone = true; await api("/api/alert", { action: "undo", id: b.dataset.undoAlert }); load();
+  });
+  const det = el.querySelector(".al-done-list"); if (det) det.ontoggle = () => showDone = det.open;
+}
+let showDone = false;
+
+let scenario = "gfc";
+const SC_INFO = {
+  gfc: { name: "2008 crash", note: "Oct 2007 → Mar 2009. The S&P 500 took about 5 years to get back to its old price (about 4 with dividends)." },
+  covid: { name: "COVID crash", note: "19 Feb → 23 Mar 2020. Markets were back to the old high in about 5 months." },
+  ai: { name: "AI bust", note: "Hypothetical tech-led bear market: AI/chip leaders −55–65%, big tech −40–50%, total US market about −32%, international −22%, bonds slightly up – similar to 2000–02. Then the broad market took ~7 years to recover; the Nasdaq ~15." },
+  custom: { name: "Custom", note: "Your own scenario: stocks move with their 2008 sensitivity to the market; bonds by the bond slider." },
+};
+function shockPct(s) {
+  if (scenario === "gfc") return s.gfc;
+  if (scenario === "covid") return s.covid;
+  if (scenario === "ai") return s.ai ?? s.gfc;
+  const X = +$("#sx").value, Y = +$("#by").value;
+  return s.kind === "stock" ? -X * s.beta : s.kind === "bond" ? Y : 0;
+}
+function renderStress(P, total) {
+  if (!P.length) return;
+  const G = {}, AC = {}, bySym = {};
+  let loss = 0;
+  for (const p of P) if (p.qtype === "EQUITY") bySym[p.symbol] = (bySym[p.symbol] || 0) + p.value;
+  for (const p of P) {
+    const d = p.value * shockPct(p.stress) / 100;
+    loss += d;
+    const key = p.qtype === "EQUITY" && bySym[p.symbol] >= 0.03 * total ? p.symbol : p.stress.group;   // big single stocks get their own bar
+    const g = (G[key] ??= { v: 0, d: 0 }); g.v += p.value; g.d += d;
+    const a = (AC[p.account] ??= { v: 0, d: 0 }); a.v += p.value; a.d += d;
+  }
+  const safe = P.filter(p => p.stress.kind !== "stock").reduce((t, p) => t + p.value, 0);
+  $("#stressKpis").innerHTML = `
+    <div class="row"><div class="lbl">Estimated change</div><div class="big ${cls(loss)}">${sgn(loss)}</div><div class="${cls(loss)}">${pct(loss / total * 100)}</div></div>
+    <div class="row"><div class="lbl">Portfolio at the bottom</div><div style="font-size:20px;font-weight:600">${usd(total + loss)}</div><div class="flat">from ${usd(total)} today</div></div>
+    <div class="row"><div class="lbl">Bonds, CDs & cash (don't need selling)</div><div style="font-weight:600">${usd(safe)} <span class="flat">· ${(safe / total * 100).toFixed(0)}%</span></div></div>
+    <div class="hint">${SC_INFO[scenario].note}</div>`;
+  const gs = Object.entries(G).sort((a, b) => a[1].d - b[1].d), gmax = Math.max(1, ...gs.map(([, g]) => Math.abs(g.d)));
+  $("#stressGroups").innerHTML = `<div class="sbars">` + gs.map(([k, g]) => `
+    <div title="${usd(g.v)} today">${esc(k)}</div>
+    <div class="dbar" title="${esc(k)}: ${sgn(g.d)} (${pct(g.d / g.v * 100)}) on ${usd(g.v)}"><div class="${g.d >= 0 ? "pos" : "neg"}" style="width:calc(${Math.abs(g.d) / gmax * 50}% - 1px)"></div></div>
+    <div class="num"><span class="${cls(g.d)}">${sgn(g.d)}</span></div>`).join("") + `</div>`;
+  const as = Object.entries(AC).filter(([, a]) => a.v > 1).sort((a, b) => a[1].d / a[1].v - b[1].d / b[1].v).slice(0, 7);
+  $("#stressAccts").innerHTML = `<div class="sbars" style="grid-template-columns: 1fr 60px 90px">` + as.map(([k, a]) => `
+    <div>${esc(k)}</div><div class="num ${cls(a.d)}">${pct(a.d / a.v * 100)}</div><div class="num ${cls(a.d)}">${sgn(a.d)}</div>`).join("") + `</div>`;
+}
+function rerenderStress() {
+  const EX = new Set(DATA.settings?.excluded || []);
+  const P = DATA.positions.filter(p => !EX.has(p.account));
+  renderStress(P, sum(P, p => p.value));
+}
+document.querySelectorAll("#stress .seg button").forEach(b => b.onclick = () => {
+  scenario = b.dataset.sc;
+  document.querySelectorAll("#stress .seg button").forEach(x => x.classList.toggle("on", x === b));
+  $("#customCtl").hidden = scenario !== "custom";
+  if (DATA) rerenderStress();
+});
+["sx", "by"].forEach(id => $("#" + id).oninput = () => {
+  $("#sxv").textContent = "−" + $("#sx").value + "%";
+  $("#byv").textContent = (+$("#by").value > 0 ? "+" : "") + $("#by").value + "%";
+  if (DATA) rerenderStress();
+});
+
+function historyPoints() {
+  const EX = new Set(DATA.settings?.excluded || []);
+  return DATA.history.map(e => ({ date: e.date,
+    value: e.accounts ? Object.entries(e.accounts).reduce((t, [k, v]) => t + (EX.has(k) ? 0 : v), 0) : e.value }));
+}
+let histMode = "value", histPeriod = "all";
+function periodStart() {
+  const t = new Date(DATA.today + "T12:00:00");
+  if (histPeriod === "all") return "0000";
+  if (histPeriod === "ytd") return DATA.today.slice(0, 4) + "-01-01";
+  t.setDate(t.getDate() - +histPeriod); return t.toISOString().slice(0, 10);
+}
+function drawHistArea() {
+  const perf = histMode === "perf";
+  $("#histTitle").textContent = perf ? "Performance vs benchmarks" : "Net worth over time";
+  $("#perfStats").hidden = $("#perfNote").hidden = !perf;
+  const from = periodStart();
+  if (!perf) return drawHistory(historyPoints().filter(p => p.date >= from));
+  const P = (DATA.perf?.points || []).filter(p => p.date >= from);
+  drawPerf(P);
+}
+document.querySelectorAll("#histMode button").forEach(b => b.onclick = () => { histMode = b.dataset.hm; document.querySelectorAll("#histMode button").forEach(x => x.classList.toggle("on", x === b)); drawHistArea(); });
+document.querySelectorAll("#histPeriod button").forEach(b => b.onclick = () => { histPeriod = b.dataset.hp; document.querySelectorAll("#histPeriod button").forEach(x => x.classList.toggle("on", x === b)); drawHistArea(); });
+function drawPerf(P) {
+  const svg = $("#hist"), tip = $("#tip"), W = svg.clientWidth || 800, Hh = 220, m = { l: 52, r: 92, t: 12, b: 24 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  if (P.length < 2) {
+    svg.innerHTML = `<text x="${W / 2}" y="${Hh / 2}" text-anchor="middle" fill="var(--muted)" font-size="13">Needs at least two recorded days in this period (${P.length} so far) – it fills in automatically.</text>`;
+    $("#perfStats").innerHTML = ""; svg.onmousemove = null; tip.style.display = "none"; return;
+  }
+  const S = [["port", "You", "var(--c1)"], ["spy", "S&P 500", "var(--c2)"], ["mix", "80/20", "var(--c3)"]];
+  const b0 = P[0], ser = S.map(([k, n, c]) => ({ k, n, c, v: P.map(p => (p[k] / b0[k] - 1) * 100) }));
+  const all = ser.flatMap(s => s.v); let lo = Math.min(0, ...all), hi = Math.max(0, ...all); const pad = (hi - lo) * 0.12 || 1; lo -= pad; hi += pad;
+  const t0 = new Date(P[0].date + "T12:00:00"), t1 = new Date(P[P.length - 1].date + "T12:00:00");
+  const X = i => m.l + (new Date(P[i].date + "T12:00:00") - t0) / (t1 - t0 || 1) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (Hh - m.t - m.b);
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${Y(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${v > 0 ? "+" : ""}${v.toFixed(1)}%</text>`; }
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--axis)"/>`;
+  g += `<text x="${m.l}" y="${Hh - 6}" fill="var(--muted)" font-size="11">${fmtDate(P[0].date)}</text><text x="${W - m.r}" y="${Hh - 6}" text-anchor="end" fill="var(--muted)" font-size="11">${fmtDate(P[P.length - 1].date)}</text>`;
+  // draw benchmarks first, you on top; direct labels at the right edge (nudged apart)
+  const ends = ser.map(s => ({ s, y: Y(s.v[s.v.length - 1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  [...ser].reverse().forEach(s => g += `<path d="${s.v.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1)).join("")}" fill="none" stroke="${s.c}" stroke-width="${s.k === "port" ? 2.5 : 2}" stroke-linejoin="round"/>`);
+  ends.forEach(e => { const last = e.s.v[e.s.v.length - 1]; g += `<text x="${W - m.r + 8}" y="${e.y + 4}" font-size="12" fill="var(--ink)">${e.s.n} <tspan fill="var(--ink2)">${last > 0 ? "+" : ""}${last.toFixed(1)}%</tspan></text>`; });
+  g += `<line id="pfx" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--axis)" style="display:none"/>`;
+  svg.innerHTML = g;
+  const L = ser.map(s => s.v[s.v.length - 1]), diff = L[0] - L[1];
+  $("#perfStats").innerHTML = `${ser.map((s, i) => `<span><i style="background:${s.c}"></i>${s.n} <b class="${cls(L[i])}">${pct(L[i])}</b></span>`).join("")}
+    <span class="flat">You vs S&amp;P 500: <b class="${cls(diff)}">${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff).toFixed(2)} pts</b></span>
+    ${DATA.perf.have_bench ? "" : `<span class="warnline">benchmark prices loading…</span>`}`;
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width;
+    let bi = 0; P.forEach((p, i) => { if (Math.abs(X(i) - x) < Math.abs(X(bi) - x)) bi = i; });
+    const xl = svg.querySelector("#pfx"); xl.setAttribute("x1", X(bi)); xl.setAttribute("x2", X(bi)); xl.style.display = "";
+    tip.innerHTML = `<b>${fmtDate(P[bi].date)}</b><br>` + ser.map(s => `<span style="color:${s.c}">●</span> ${s.n} ${s.v[bi] > 0 ? "+" : ""}${s.v[bi].toFixed(2)}%`).join("<br>");
+    tip.style.display = "block"; tip.style.left = Math.min(X(bi) * r.width / W + 12, r.width - tip.offsetWidth) + "px"; tip.style.top = "10px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; svg.querySelector("#pfx").style.display = "none"; };
+}
+
+function drawHistory(hist) {
+  const svg = $("#hist"), tip = $("#tip");
+  const W = svg.clientWidth || 800, Hh = 200, m = { l: 64, r: 16, t: 12, b: 24 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  const pts = hist.map(p => ({ d: new Date(p.date + "T12:00:00"), v: p.value }));
+  if (pts.length < 2) {
+    svg.innerHTML = `<text x="${W / 2}" y="${Hh / 2}" text-anchor="middle" fill="var(--muted)" font-size="13">The chart fills in as daily snapshots accumulate (${pts.length} so far).</text>`;
+    svg.onmousemove = svg.onmouseleave = null; tip.style.display = "none"; return;
+  }
+  const t0 = pts[0].d, t1 = pts[pts.length - 1].d;
+  let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+  const pad = (hi - lo) * 0.1 || hi * 0.02; lo -= pad; hi += pad;
+  const X = d => m.l + (d - t0) / (t1 - t0) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (Hh - m.t - m.b);
+  const ticks = 4; let g = "";
+  for (let i = 0; i <= ticks; i++) {
+    const v = lo + (hi - lo) * i / ticks, y = Y(v);
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--grid)"/>
+          <text x="${m.l - 8}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${mny(v >= 1e6 ? "$" + (v / 1e6).toFixed(2) + "M" : "$" + Math.round(v / 1000) + "k")}</text>`;
+  }
+  const fmtD = d => d.toLocaleDateString([], { month: "short", day: "numeric" });
+  g += `<text x="${m.l}" y="${Hh - 6}" fill="var(--muted)" font-size="11">${fmtD(t0)}</text><text x="${W - m.r}" y="${Hh - 6}" text-anchor="end" fill="var(--muted)" font-size="11">${fmtD(t1)}</text>`;
+  const path = pts.map((p, i) => (i ? "L" : "M") + X(p.d).toFixed(1) + "," + Y(p.v).toFixed(1)).join("");
+  g += `<path d="${path}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
+        <line id="xh" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--axis)" style="display:none"/>
+        <circle id="dot" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" style="display:none"/>`;
+  svg.innerHTML = g;
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width;
+    let best = pts[0]; for (const p of pts) if (Math.abs(X(p.d) - x) < Math.abs(X(best.d) - x)) best = p;
+    const xh = svg.querySelector("#xh"), dot = svg.querySelector("#dot");
+    xh.setAttribute("x1", X(best.d)); xh.setAttribute("x2", X(best.d)); xh.style.display = "";
+    dot.setAttribute("cx", X(best.d)); dot.setAttribute("cy", Y(best.v)); dot.style.display = "";
+    tip.innerHTML = `<b>${usd(best.v)}</b><br><span class="flat">${best.d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</span>`;
+    tip.style.display = "block";
+    const px = X(best.d) * r.width / W;
+    tip.style.left = Math.min(px + 12, r.width - tip.offsetWidth) + "px"; tip.style.top = (Y(best.v) * r.height / Hh - 40) + "px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; svg.querySelector("#xh").style.display = "none"; svg.querySelector("#dot").style.display = "none"; };
+}
+
+$("#refresh").onclick = load;
+
+// ---- navigation (hash routes: #overview, #holdings, #yearend …)
+const VIEWS = ["overview", "alerts", "accounts", "holdings", "exposure", "performance", "rebalance", "projection", "stress", "income", "harvest", "gains", "yearend", "setup"];
+const OLD = { rebal: "rebalance", tlh: "harvest", proj: "projection", histpane: "performance", expo: "exposure" };
+const GROUPS = { Portfolio: ["accounts", "holdings", "exposure", "performance"], Plan: ["rebalance", "projection", "stress", "income"], Taxes: ["harvest", "gains", "yearend"] };
+let VIEW = "overview";
+function openDrawer(pane) { location.hash = "/" + (OLD[pane] || pane); }
+const route = () => location.hash.replace(/^#\/?/, "");      // older links inside panes
+function showView(v, scroll = true) {
+  if (!VIEWS.includes(v)) v = "overview";
+  VIEW = v;
+  document.querySelectorAll("[data-view]").forEach(el => el.hidden = el.dataset.view !== v);
+  document.querySelectorAll("#side a[data-nav]").forEach(a => a.classList.toggle("on", a.dataset.nav === v));
+  const grp = Object.keys(GROUPS).find(g => GROUPS[g].includes(v));
+  document.querySelectorAll("#tabbar button").forEach(b => b.classList.toggle("on", b.dataset.tab === v || (!!grp && b.dataset.sheet === grp)));
+  $("#sheet").hidden = true;
+  $("#mini").classList.remove("show");
+  const a = $(`#side a[data-nav="${v}"]`), label = a ? [...a.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim() : "";
+  document.title = v === "overview" ? "Portfolio" : `${label} · Portfolio`;
+  $("header h1").textContent = v === "overview" ? "Portfolio" : label;
+  if (scroll) scrollTo(0, 0);
+  if (!DATA) return;
+  render();
+  if (v === "projection") setTimeout(() => { initProjForm(); runProjection(); }, 0);
+  if (v === "performance") setTimeout(drawSymbol, 0);
+  if (v === "setup") renderSetup();
+}
+addEventListener("hashchange", () => showView(route()));
+addEventListener("scroll", () => { if (VIEW !== "overview") $("#mini").classList.toggle("show", scrollY > 90); }, { passive: true });
+$("#sideManage").onclick = e => { e.preventDefault(); $("#manage").click(); };
+document.querySelectorAll("#tabbar [data-tab]").forEach(b => b.onclick = () => { location.hash = "/" + b.dataset.tab; if (VIEW === b.dataset.tab) scrollTo({ top: 0, behavior: "smooth" }); });
+document.querySelectorAll("#tabbar [data-sheet]").forEach(b => b.onclick = () => {
+  const g = b.dataset.sheet;
+  $("#sheetBody").innerHTML = `<h3>${g}</h3>` + GROUPS[g].map(v => { const a = $(`#side a[data-nav="${v}"]`);
+    return `<a href="#/${v}" class="${v === VIEW ? "on" : ""}">${a.innerHTML.replace(/<span class="badge.*$/, "")}</a>`; }).join("");
+  $("#sheet").hidden = false;
+});
+$("#sheet").onclick = e => { if (e.target.id === "sheet" || e.target.closest("a")) setTimeout(() => $("#sheet").hidden = true, 0); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#sheet").hidden = true; });
+showView(route(), false);
+
+// ---- manage data
+const api = (path, body, raw) => fetch(path, { method: "POST", headers: { "X-Portfolio": "1", ...(raw ? {} : { "Content-Type": "application/json" }) },
+  body: raw ? body : JSON.stringify(body) }).then(async r => { const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || r.statusText); return j; });
+const setMsg = (id, text, ok) => { const el = $(id); el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); };
+
+$("#lockBtn").onclick = async () => { document.body.classList.add("covered"); try { await api("/api/lock", {}); } catch (e) {} location.replace("/"); };
+function renderTrust() {
+  const L = DATA.lock || {};
+  $("#trustBox").hidden = !L.pin;
+  if (!L.pin) return;
+  $("#trustHere").innerHTML = L.local ? `<span class="hint">This computer is the server, so it never asks.</span>`
+    : L.trusted_here ? `<span class="hint">This device (${esc(L.ip)}) skips the PIN.</span>`
+    : L.can_trust ? `<label style="flex:1;min-width:180px">Name for this device<input id="trustName" placeholder="e.g. MacBook"></label><button id="trustAdd">Skip PIN on this device</button>`
+    : `<span class="hint">This connection isn't a direct Tailscale one, so it can't be trusted.</span>`;
+  $("#trustList").innerHTML = (L.trusted || []).map(t => `<tr><td><b>${esc(t.name)}</b></td><td class="flat">${esc(t.ip)}${t.ip === L.ip ? " · this device" : ""}</td><td class="flat">since ${esc(t.added || "")}</td>
+    <td><button class="link" data-untrust="${esc(t.ip)}">Remove</button></td></tr>`).join("");
+  const add = $("#trustAdd");
+  if (add) add.onclick = async () => {
+    try { await api("/api/trust", { add: true, name: $("#trustName").value }); setMsg("#pinMsg", "This device will no longer ask for the PIN.", true); await load(); renderLock(); }
+    catch (err) { setMsg("#pinMsg", err.message, false); }
+  };
+  $("#trustList").querySelectorAll("[data-untrust]").forEach(b => b.onclick = async () => {
+    try { await api("/api/trust", { remove: b.dataset.untrust }); setMsg("#pinMsg", "Removed — that device will ask for the PIN again.", true); await load(); renderLock(); }
+    catch (err) { setMsg("#pinMsg", err.message, false); }
+  });
+}
+function renderLock() {
+  renderTrust();
+  const L = DATA.lock || {}, f = $("#pinForm");
+  $("#lockBtn").hidden = !lockOn();
+  $("#curPinL").hidden = !L.pin || L.local; $("#pinRemove").hidden = !L.pin;
+  f.lock_min.value = String(L.lock_min ?? 5);
+  $("#lockInfo").innerHTML = L.pin
+    ? `On. Your phone and other Tailscale devices must enter the PIN after ${L.lock_min === 0 ? "leaving the app" : L.lock_min + " min without use"}, and at least every 12 hours. ${L.local ? "This computer is the server itself, so it never asks." : ""}`
+    : "Off. Anyone holding your unlocked phone can open the dashboard. Set a PIN to require it on your phone and other Tailscale devices (the server computer itself is never asked).";
+}
+$("#pinForm").onsubmit = async e => {
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target)), L = DATA.lock || {};
+  if (!L.pin && !fd.new) return setMsg("#pinMsg", "Enter a new PIN.", false);
+  try {
+    await api("/api/pin", { current: fd.current, new: fd.new || null, lock_min: +fd.lock_min });
+    setMsg("#pinMsg", fd.new ? "PIN saved. Other devices will need to sign in again." : "Saved.", true);
+    e.target.current.value = ""; e.target.new.value = ""; await load(); renderLock();
+  } catch (err) { setMsg("#pinMsg", err.message, false); }
+};
+$("#pinRemove").onclick = async () => {
+  try { await api("/api/pin", { current: $("#pinForm").current.value, remove: true }); setMsg("#pinMsg", "App lock removed.", true); await load(); renderLock(); }
+  catch (err) { setMsg("#pinMsg", err.message, false); }
+};
+function renderSnap() {
+  const S = DATA.snaptrade || {}, el = $("#snapBox");
+  const ago = iso => { if (!iso) return "never"; const m = Math.round((Date.now() - new Date(iso)) / 6e4);
+    return m < 2 ? "just now" : m < 90 ? m + " min ago" : m < 36 * 60 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
+  if (!S.configured) {
+    el.innerHTML = `<p class="hint">Not set up. Positions for connected brokerages can update automatically every day instead of needing an export.<br>
+      ${DATA.setup?.local ? `Follow the steps in the <a href="#/setup" onclick="$('#dlg').close()">Setup guide</a> → SnapTrade.`
+        : `On the computer running the dashboard, open it there (Setup guide → SnapTrade), or run <code>.venv/bin/python app.py --snaptrade-setup</code> in its folder. Keys are stored only on that computer.`}</p>`;
+    return;
+  }
+  const conns = (S.connections || []).map(c => `<span class="tag ${c.disabled ? "sell" : "sync"}">${esc(c.name)}${c.disabled ? " – reconnect in SnapTrade" : " connected"}</span>`).join(" ");
+  const acc = (S.accounts || []).map(a => `<tr><td>${esc(a.name)}${a.matched ? "" : ' <span class="tag est" title="No existing account ends in these digits, so it shows as a new account">new</span>'}</td>
+    <td class="flat">${a.kind === "bank" ? "bank balance" : a.positions + " holdings"}</td><td class="r">${usd(a.value)}</td><td class="flat">data from ${ago(a.synced)}</td></tr>`).join("");
+  el.innerHTML = `<p class="hint" style="margin-bottom:6px">${conns}</p>
+    <p class="hint">${S.ok ? "✓" : "⚠"} Last sync ${ago(S.last_run)}${S.ok ? "" : ` – <span class="down">${esc(S.error || "failed")}</span>`} · checks every ${S.every_hours} h; brokerages refresh SnapTrade about once a day.
+      <button class="link" id="snapNow">Sync now</button></p>
+    ${acc ? `<table class="list">${acc}</table>` : ""}
+    ${(S.notes || []).length ? `<p class="hint warnline">${S.notes.map(esc).join("<br>")}</p>` : ""}
+    <p class="hint">A CSV export still works any time – whichever data is newer wins for each account.</p>`;
+  $("#snapNow").onclick = async () => { setMsg("#snapMsg", "Syncing…", true);
+    try { await api("/api/snaptrade/sync", {}); await load(); renderSnap(); setMsg("#snapMsg", "Synced.", true); } catch (err) { setMsg("#snapMsg", err.message, false); } };
+}
+function renderManage() {
+  renderLock();
+  renderSnap();
+  if (!DATA) return;
+  const S = DATA.settings?.alerts || {}, af = $("#alertForm");
+  for (const [k, v] of Object.entries(S)) if (af[k]) { if (af[k].type === "checkbox") af[k].checked = !!v; else af[k].value = v; }
+  $("#acctList").innerHTML = [...new Set(DATA.positions.map(p => p.account))].map(a => `<option value="${esc(a)}">`).join("");
+  const M = DATA.manual || [];
+  $("#manualList").innerHTML = M.length ? M.map(m => `<tr><td><b>${esc(m.symbol)}</b></td><td>${esc(m.account)}</td>
+      <td class="r">${m.symbol === "CASH" || m.symbol === "CD" ? usd(m.qty, 2) : m.qty.toLocaleString("en-US", { maximumFractionDigits: 4 }) + " sh"}</td>
+      <td class="r">${m.symbol === "CD" ? `${m.apy}% APY${m.matures ? " · matures " + m.matures : ""}${m.opened ? "" : " · balance as of " + (m.as_of || m.added)}` : m.symbol === "CASH" ? "" : m.cost != null ? `cost ${usd(m.cost)} (${usd(m.cost / m.qty, 2)}/sh)` : '<span class="warn">no cost basis – click Edit</span>'}</td>
+      <td class="r"><button class="link" data-edit="${esc(m.id)}">Edit</button><button class="link" data-del="${esc(m.id)}">Remove</button></td></tr>`).join("")
+    : `<tr><td class="hint">No manual holdings yet.</td></tr>`;
+  $("#fileList").innerHTML = DATA.files.length ? DATA.files.map(f => `<tr><td>${esc(f.file)}</td><td title="${esc(f.accounts.join(", "))}">${f.accounts.length > 2 ? f.accounts.length + " accounts" : f.accounts.map(esc).join(", ")}</td>
+      <td>${f.superseded ? '<span class="tag">replaced by newer file</span>' : f.positions + "&nbsp;positions"}</td>
+      <td class="r">${new Date(f.imported).toLocaleDateString([], { month: "short", day: "numeric" })}</td>
+      <td class="r"><button class="link" data-arch="${esc(f.file)}">Remove</button></td></tr>`).join("")
+    : `<tr><td class="hint">No files yet.</td></tr>`;
+  $("#manualList").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const m = M.find(x => x.id === b.dataset.del);
+    if (!confirm(`Remove ${m.symbol} from ${m.account}?`)) return;
+    if (editId === m.id) resetForm();
+    await api("/api/manual/delete", { id: m.id }); await load(); renderManage(); });
+  $("#manualList").querySelectorAll("[data-edit]").forEach(b => b.onclick = () => startEdit(M.find(x => x.id === b.dataset.edit)));
+  $("#fileList").querySelectorAll("[data-arch]").forEach(b => b.onclick = async () => {
+    if (!confirm(`Remove ${b.dataset.arch}? It's moved to data/archive, not deleted.`)) return;
+    await api("/api/archive", { file: b.dataset.arch }); await load(); renderManage(); });
+}
+
+async function importFiles(list, msg = "#importMsg") {
+  const done = [];
+  for (const f of list) {
+    try {
+      const r = await api("/api/import?name=" + encodeURIComponent(f.name), await f.arrayBuffer(), true);
+      done.push(r.realized ? (r.summary ? `${r.file}: tax summary for ${r.accounts.join(", ")}` : `${r.file}: ${r.lots} realized gain/loss lots`) + `${r.duplicate ? " (already imported)" : ""}` : `${r.file}: ${r.positions} positions (${r.accounts.join(", ")})`);
+    } catch (e) { setMsg(msg, `${f.name}: ${e.message}`, false); return load().then(renderManage); }
+  }
+  await load(); renderManage();
+  if (VIEW === "setup") renderSetup();
+  setMsg(msg, "Imported " + done.join("; "), true);
+}
+
+// ---- setup guide (first run, and any time from the sidebar)
+let SU_PATH = "csv", SU_SAVED = false;
+const TEMPLATE_CSV = "data:text/csv;charset=utf-8," + encodeURIComponent("account,symbol,quantity,cost_basis\nMy Brokerage,VTI,10,2500\nMy Brokerage,AAPL,5,900\nMy Brokerage,CASH,1000,\n");
+function renderSetup() {
+  if (!DATA) return;
+  const el = $("#setup"), S = DATA.settings || {}, A = S.alerts || {}, T = S.tax || {}, U = DATA.setup || {}, SN = DATA.snaptrade || {};
+  const real = DATA.positions.filter(p => !/^Demo /.test(p.account));
+  const nAcct = new Set(real.map(p => p.account)).size, value = sum(real, p => p.value);
+  const step = (n, ok, title, body) => `<div class="su-step${ok ? " ok" : ""}"><div class="n">${ok ? "✓" : n}</div><div><h3>${title}</h3>${body}</div></div>`;
+  const opt = (k, t, d) => `<button type="button" class="su-opt${SU_PATH === k ? " on" : ""}" data-su="${k}"><b>${t}</b><span>${d}</span></button>`;
+  const csvPanel = `<div class="su-box">
+      <b>1. Download a positions file from each brokerage</b> <span class="hint">(menu names change now and then – look for “Positions” and a download/export icon)</span>
+      <ul class="hint" style="margin:6px 0">
+        <li><b>Fidelity</b> – Accounts &amp; Trade → Portfolio → Positions → Download. One file covers all your Fidelity accounts. For realized gains also grab Tax Info → Realized Gain/Loss.</li>
+        <li><b>Schwab</b> – Accounts → Positions → Export (choose all accounts if you have several).</li>
+        <li><b>Vanguard</b> – Balances &amp; holdings → Download → CSV. Vanguard's file has no cost basis; add it by hand if you want gain/loss.</li>
+        <li><b>E*TRADE</b> – Portfolios → pick the account → Download (one file per account is fine).</li>
+        <li><b>Anything else</b> (Robinhood, a 401(k) site, crypto…) – a CSV with columns <code>account,symbol,quantity,cost_basis</code>. <a href="${TEMPLATE_CSV}" download="my_holdings.csv">Download a template</a>.</li>
+      </ul>
+      <b>2. Drop the files here</b>
+      <div class="drop" id="suDrop" style="margin-top:6px">Drop CSV files here, or <u>choose files</u><input type="file" id="suFile" accept=".csv,.xlsx" multiple hidden></div>
+      <div class="msg" id="suImportMsg"></div>
+      <p class="hint">Re-download every week or two, or after you trade – a newer file for an account replaces the older one, so nothing is double counted.
+        Files are copied into this app's <code>data</code> folder. With auto-import on (Import / add → settings), exports you save to Downloads are picked up by themselves.</p>
+    </div>`;
+  const snapPanel = SN.configured ? `<div class="su-box"><b>SnapTrade is connected</b>
+      <p class="hint">${(SN.accounts || []).length} accounts sync automatically (checked every ${SN.every_hours || 3} h; brokerages refresh SnapTrade about once a day).
+        ${SN.ok === false ? `<span class="down">Last sync failed: ${esc(SN.error || "")}</span>` : ""}</p>
+      <table class="list">${(SN.accounts || []).map(a => `<tr><td>${esc(a.name)}</td><td class="r">${usd(a.value)}</td></tr>`).join("")}</table>
+      <div class="su-form"><button id="suSync">Sync now</button>${U.local ? `<button class="link" id="suSnapOff">Disconnect (delete keys)</button>` : ""}</div>
+      <div class="msg" id="suSnapMsg"></div></div>`
+    : `<div class="su-box"><b>Automatic daily updates with SnapTrade</b> <span class="hint">(optional · free for personal use)</span>
+      <p class="hint">SnapTrade is a third-party service that reads your brokerage accounts through their official connections (read-only for most brokerages).
+        You make <b>your own</b> free SnapTrade account; the two keys it gives you are stored only on this computer (<code>snaptrade.json</code>, readable only by you) and are used only to fetch your holdings and transactions.
+        Not every brokerage connects – anything that doesn't can still use CSV files.</p>
+      <ol class="hint">
+        <li>Sign up at <a href="https://dashboard.snaptrade.com" target="_blank" rel="noopener">dashboard.snaptrade.com</a> and pick the free <b>Personal</b> option.</li>
+        <li>In SnapTrade, connect your brokerages (sign in to each one there – never here).</li>
+        <li>Open the <b>API key</b> page and copy the <b>Client ID</b> and <b>Consumer key</b>.</li>
+        <li>Paste them below and click Connect. The first sync takes up to a minute.</li>
+      </ol>
+      ${U.local ? `<form class="su-form" id="suSnap" autocomplete="off">
+          <label>Client ID<input name="client_id" class="wide" type="password" autocomplete="off" required></label>
+          <label>Consumer key<input name="consumer_key" class="wide" type="password" autocomplete="off" required></label>
+          <button class="primary" type="submit">Connect</button></form>`
+        : `<p class="hint warnline">Open the dashboard on the computer that runs it to enter keys – for safety they can't be sent from another device.</p>`}
+      <div class="msg" id="suSnapMsg"></div>
+      <p class="hint">To stop later: Disconnect here, then delete the API key in SnapTrade.</p></div>`;
+  const manualPanel = `<div class="su-box"><b>Type holdings in</b>
+      <p class="hint">Good for accounts with no export: a 401(k), RSUs at your employer's stock plan, bank cash, CDs, I bonds.
+        Add one line per holding – account name, ticker (or <b>CASH</b> / <b>CD</b>), shares and, if you like, the cost. Prices update live for anything with a ticker.</p>
+      <button id="suManual">Open the holdings form</button></div>`;
+  el.innerHTML = `
+    <div class="su-intro"><div><h2 style="margin:0">Set up your dashboard</h2>
+      <p>Everything runs on this computer, and your holdings are saved only in this app's folder. The app contacts Yahoo Finance for prices (ticker symbols only) and, only if you connect it, SnapTrade. About 5 minutes.</p></div></div>
+    ${step(1, SU_SAVED, "Your targets", `
+      <p class="hint">Used for drift alerts, the rebalance plan and tax estimates. Change them any time.</p>
+      <form class="su-form" id="suTargets">
+        <label>Stocks (% of everything)<input name="stock_pct" inputmode="decimal" value="${A.stock_pct ?? 80}"></label>
+        <label>International (% of stocks)<input name="intl_pct" inputmode="decimal" value="${A.intl_pct ?? 20}"></label>
+        <label>Max in one company (%)<input name="single_stock_max" inputmode="decimal" value="${A.single_stock_max ?? 10}"></label>
+        <label>Tax filing<select name="filing"><option value="mfj">Married filing jointly</option><option value="single">Single</option></select></label>
+        <label>Household income, optional<input name="other_income" inputmode="decimal" placeholder="for tax estimates" value="${T.other_income ?? ""}"></label>
+        <button class="primary" type="submit">Save</button></form>
+      <div class="msg" id="suTargetsMsg"></div>`)}
+    ${step(2, nAcct > 0, "Add your accounts", `
+      <p class="hint">Pick one way to start – you can mix them (e.g. SnapTrade for most accounts, a CSV for one that won't connect, and typed-in RSUs).${nAcct ? ` <b>So far: ${nAcct} account${nAcct > 1 ? "s" : ""}, ${usd(value)}.</b>` : ""}</p>
+      <div class="su-opts">
+        ${opt("csv", "Import CSV files", "Download from your brokerage, drop here. Works everywhere.")}
+        ${opt("snap", "Sync automatically", "SnapTrade keeps holdings current every day.")}
+        ${opt("manual", "Type them in", "401(k), RSUs, bank cash, CDs.")}
+      </div>
+      ${SU_PATH === "csv" ? csvPanel : SU_PATH === "snap" ? snapPanel : manualPanel}`)}
+    ${step(3, U.demo, "Just looking? Try demo data", `
+      <p class="hint">Loads four made-up accounts so you can explore every page first. Remove it before adding your own.</p>
+      <div class="su-form">${U.demo ? `<button id="suDemoOff">Remove demo data</button>` : `<button id="suDemoOn">Load demo data</button>`}</div>`)}
+    ${step(4, !!U.done, "Done", `
+      <p class="hint">Tips: the eye button hides dollar amounts · <b>Import / add &amp; settings</b> has alert limits, an optional PIN and phone access over Tailscale ·
+        everything you add lives in this folder, so back it up with the rest of your files.</p>
+      <div class="su-form"><button class="primary" id="suDone">Go to my dashboard</button></div>`)}
+    <p class="hint" style="margin-top:14px">This app is a personal tool, not financial advice. Check important numbers against your brokerage statements.</p>`;
+  $("#suTargets").filing.value = T.filing || "mfj";
+  $("#suTargets").onsubmit = async e => { e.preventDefault();
+    try { await api("/api/setup", Object.fromEntries(new FormData(e.target))); SU_SAVED = true; await load(); renderSetup(); setMsg("#suTargetsMsg", "Saved.", true); }
+    catch (err) { setMsg("#suTargetsMsg", err.message, false); } };
+  el.querySelectorAll("[data-su]").forEach(b => b.onclick = () => { SU_PATH = b.dataset.su; renderSetup(); });
+  const drop = $("#suDrop");
+  if (drop) {
+    drop.onclick = () => $("#suFile").click();
+    $("#suFile").onchange = e => { importFiles([...e.target.files], "#suImportMsg"); e.target.value = ""; };
+    ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", e => importFiles([...e.dataTransfer.files], "#suImportMsg"));
+  }
+  if ($("#suSnap")) $("#suSnap").onsubmit = async e => { e.preventDefault();
+    const btn = e.target.querySelector("button"); btn.disabled = true; setMsg("#suSnapMsg", "Connecting to SnapTrade…", true);
+    try { const r = await api("/api/snaptrade/keys", Object.fromEntries(new FormData(e.target))); e.target.reset(); await load(); renderSetup();
+      setMsg("#suSnapMsg", `Connected – ${r.accounts.length} account${r.accounts.length === 1 ? "" : "s"} found.`, true); }
+    catch (err) { btn.disabled = false; setMsg("#suSnapMsg", err.message, false); } };
+  if ($("#suSync")) $("#suSync").onclick = async () => { setMsg("#suSnapMsg", "Syncing…", true);
+    try { await api("/api/snaptrade/sync", {}); await load(); renderSetup(); setMsg("#suSnapMsg", "Synced.", true); } catch (err) { setMsg("#suSnapMsg", err.message, false); } };
+  if ($("#suSnapOff")) $("#suSnapOff").onclick = async () => {
+    try { await api("/api/snaptrade/remove", {}); await load(); renderSetup(); setMsg("#suSnapMsg", "Keys deleted from this computer. Holdings already synced stay until you archive their files.", true); }
+    catch (err) { setMsg("#suSnapMsg", err.message, false); } };
+  if ($("#suManual")) $("#suManual").onclick = () => { $("#manage").click(); setTimeout(() => $("#addForm").account.focus(), 50); };
+  const demo = on => async () => { try { await api("/api/demo", { on }); await load(); renderSetup(); } catch (err) { alertMsg(err); } };
+  if ($("#suDemoOn")) $("#suDemoOn").onclick = demo(true);
+  if ($("#suDemoOff")) $("#suDemoOff").onclick = demo(false);
+  $("#suDone").onclick = async () => { try { await api("/api/setup", { done: true }); } catch (e) {} await load(); location.hash = "/overview"; };
+}
+function alertMsg(err) { banner(`<b>Something went wrong:</b> ${esc(err.message || String(err))}`); }
+$("#demoOff").onclick = async () => { try { await api("/api/demo", { on: false }); await load(); } catch (err) { alertMsg(err); } };
+
+async function phoneInfo() {
+  try {
+    const p = await (await fetch("/api/phone")).json(), el = $("#phoneInfo");
+    el.innerHTML = !p.enabled ? "Phone access is off. Turn it on, install Tailscale on this Mac and your phone, and sign in to both with the same account."
+      : p.urls.length ? `📱 From your phone or Mac (with Tailscale on) open <b>${p.urls.map(esc).join("</b> or <b>")}</b>. On a phone: Share → <b>Add to Home Screen</b>.${p.forced ? " (Remote access is switched on by the server setup.)" : ""}`
+      : "Phone access is on, but Tailscale isn't running on this Mac yet – open the Tailscale app and sign in.";
+  } catch (e) {}
+}
+$("#manage").onclick = () => { renderManage(); phoneInfo(); $("#dlg").showModal(); };
+$("#ntfyTest").onclick = async () => { try { await api("/api/ntfy_test", {}); setMsg("#alertMsg", "Test notification sent – check your phone.", true); } catch (e) { setMsg("#alertMsg", e.message, false); } };
+$("#alertForm").onsubmit = async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target)); body.notify = e.target.notify.checked; body.auto_import = e.target.auto_import.checked;
+  body.phone_access = e.target.phone_access.checked; body.estimate_unlisted = e.target.estimate_unlisted.checked;
+  try { await api("/api/settings", body); setMsg("#alertMsg", "Saved – alerts updated.", true); phoneInfo(); await load(); }
+  catch (err) { setMsg("#alertMsg", err.message, false); }
+};
+$("#cancelEdit").onclick = () => { resetForm(); setMsg("#addMsg", "", true); };
+$("#dlgClose").onclick = () => $("#dlg").close();
+$("#drop").onclick = () => $("#file").click();
+$("#file").onchange = e => { importFiles([...e.target.files]); e.target.value = ""; };
+["dragenter", "dragover"].forEach(ev => $("#drop").addEventListener(ev, e => { e.preventDefault(); $("#drop").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => $("#drop").addEventListener(ev, e => { e.preventDefault(); $("#drop").classList.remove("over"); }));
+$("#drop").addEventListener("drop", e => importFiles([...e.dataTransfer.files]));
+let editId = null;
+const F = () => $("#addForm");
+function toggleCD() {
+  const cd = F().symbol.value.trim().toUpperCase() === "CD";
+  document.querySelectorAll(".cdf").forEach(l => l.hidden = !cd);
+  F().qty.placeholder = cd ? "Deposit or today's balance" : "10";
+  document.querySelectorAll(".costf").forEach(l => l.hidden = cd || F().symbol.value.trim().toUpperCase() === "CASH");
+}
+F().symbol.addEventListener("input", toggleCD);
+F().cost_ps.addEventListener("input", () => F().cost.value = "");
+F().cost.addEventListener("input", () => F().cost_ps.value = "");
+function resetForm() {
+  editId = null;
+  ["symbol", "qty", "cost", "cost_ps", "apy", "opened", "matures"].forEach(n => F()[n].value = "");
+  F().querySelector("button[type=submit]").textContent = "Add";
+  $("#cancelEdit").hidden = true; $("#addTitle").textContent = "Add a holding manually";
+  toggleCD();
+}
+function startEdit(m) {
+  editId = m.id;
+  const f = F();
+  f.account.value = m.account; f.symbol.value = m.symbol; f.qty.value = m.qty;
+  f.cost.value = m.cost ?? ""; f.cost_ps.value = m.cost != null && m.qty ? +(m.cost / m.qty).toFixed(4) : ""; f.apy.value = m.apy ?? ""; f.opened.value = m.opened ?? ""; f.matures.value = m.matures ?? "";
+  f.querySelector("button[type=submit]").textContent = "Save";
+  $("#cancelEdit").hidden = false; $("#addTitle").textContent = `Editing ${m.symbol} in ${m.account}`;
+  toggleCD(); setMsg("#addMsg", "", true); f.qty.focus();
+}
+$("#addForm").onsubmit = async e => {
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target));
+  const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const r = editId ? await api("/api/manual/update", { ...fd, id: editId }) : await api("/api/manual", fd);
+    setMsg("#addMsg", `${editId ? "Saved" : "Added"} ${r.symbol} in ${r.account}.`, true);
+    resetForm();
+    await load(); renderManage();
+  } catch (err) { setMsg("#addMsg", err.message, false); }
+  btn.disabled = false; btn.textContent = editId ? "Save" : "Add";
+};
+window.addEventListener("resize", () => DATA && drawHistArea());
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
