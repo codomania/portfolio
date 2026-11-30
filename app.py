@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 39
+VERSION = 40
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1404,6 +1404,21 @@ def performance(excluded):
 # ----------------------------------------------------------------- notifications
 NOTIFIED_FILE = ROOT / "notified.json"
 
+def payout_alerts(ex, days=10):
+    """Matured bonds/CDs paid out in the last few days (from the trade history): the cash is waiting to be used."""
+    since = (date.today() - timedelta(days=days)).isoformat()
+    out = []
+    for x in db.activities(since=since):
+        if x["account"] in ex or (x["amount"] or 0) < 1000 or not re.search(r"REDEMPTION PAYOUT|MATURITY|MATURED", x["description"] or "", re.I):
+            continue
+        d = x["description"] or ""
+        what = "CD" if re.search(r"\bCD\b", d) else "Treasury" if re.search(r"TREAS", d, re.I) else "bond"
+        out.append(dict(id=f"payout:{x['account']}:{x['symbol']}:{x['date']}", level="medium", category="Calendar",
+                        title=f"{money_short(x['amount'])} from a matured {what} is sitting in cash",
+                        detail=f"Paid into {x['account']} on {x['date']}. Roll it into a new bond/CD (Portfolio → Bonds & CDs shows "
+                               f"today's Treasury yields) or put it to work toward your targets (Plan → New cash)."))
+    return out
+
 def is_ira(account):
     return not alerts_mod.is_taxable(account, [])
 
@@ -1772,6 +1787,10 @@ def build():
                                   title=f"Live prices unavailable for {len(failed)} holdings",
                                   detail="Values for those use the last export price (manual holdings show $0). "
                                          "Check your internet connection; it retries every minute."))
+    try:
+        alert_list += payout_alerts(ex)
+    except Exception as e:
+        print("payout alerts failed:", str(e)[:150])
     dismissed = settings.get("dismissed") or {}
     alerts_done = [dict(a, done_at=dismissed[a["id"]].get("at")) for a in alert_list if a["id"] in dismissed]
     alert_list = [a for a in alert_list if a["id"] not in dismissed]

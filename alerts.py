@@ -161,11 +161,22 @@ def compute(rows, cfg, *, excluded=(), price_stats=None, history=None, today=Non
         if not m:
             continue
         days = (m - today).days
+        what = "CD" if r["symbol"] == "CD" or " CD " in f" {r.get('desc', '')} " else "Treasury" if "TREAS" in (r.get("desc") or "").upper() else "Bond"
+        base = f"mature:{r['account']}:{r['symbol']}:{m.isoformat()}"
         if 0 <= days <= cfg["maturity_days"]:
-            what = "CD" if r["symbol"] == "CD" or " CD " in f" {r.get('desc', '')} " else "Treasury" if "TREAS" in (r.get("desc") or "").upper() else "Bond"
-            add(f"mature:{r['account']}:{r['symbol']}:{m.isoformat()}", "medium" if days <= 7 else "info", "Calendar",
-                f"{what} maturing {m.strftime('%b %-d')} ({days} days) – {money(r['value'])}",
-                f"In {r['account']}. Plan where the money goes so it doesn't sit idle.")
+            # escalates as the date gets closer; each step is a new alert (and a new notification)
+            stage, level = ("3d", "high") if days <= 3 else ("14d", "medium") if days <= 14 else ("far", "info")
+            when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days ({m.strftime('%b %-d')})"
+            add(f"{base}:{stage}", level, "Calendar", f"{what} matures {when} – {money(r['value'])}",
+                f"In {r['account']}. The money lands as cash – decide now: roll it into a new bond/CD, or use it to "
+                f"rebalance (Plan → New cash). See Portfolio → Bonds & CDs.")
+        elif -14 <= days < 0 and r.get("manual_id"):
+            add(f"{base}:update", "medium", "Calendar", f"{what} matured {m.strftime('%b %-d')} – update it",
+                f"{money(r['value'])} in {r['account']}. Renewed? Edit the maturity date and APY. Paid out? Remove it and "
+                f"add the cash where it went (Import / add).")
+        elif -10 <= days < 0:
+            add(f"{base}:paid", "info", "Calendar", f"{what} matured {m.strftime('%b %-d')} – payout pending",
+                f"{money(r['value'])} in {r['account']} should show up as cash within a few days.")
 
     # ---------------- tax & housekeeping
     taxable = {a: is_taxable(a, P) for a in {r["account"] for r in P}}
