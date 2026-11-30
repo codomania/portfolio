@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 45
+VERSION = 46
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -630,7 +630,72 @@ def realized_summary(settings, rows):
     s["missing"] = [a for a in taxable if a not in have]
     s["missing_terms"] = [f"{a} – {'long' if 'Short' in t_ else 'short'}-term file" for a, t_ in fid.items() if len(t_) == 1 and a not in summed]
     s["summaries"] = [dict(account=sm["account"], as_of=sm.get("as_of"), file=sm["file"]) for sm in summaries]
+    try:
+        s["since"] = sales_since(files, names, rows, int(t.get("year") or date.today().year))
+    except Exception as e:
+        s["since"] = []
+        print("sales-since check failed:", str(e)[:150])
     return s
+
+def sales_since(files, names, rows, year):
+    """Sales in taxable accounts (from the trade history) that came after the newest gain/loss file for that account,
+    with a rough gain: proceeds minus the average cost we saw before the sale. No short/long split – an estimate."""
+    cover, plan = {}, {}           # newest file date per account; stock-plan files (E*TRADE / Morgan Stanley) per symbol
+    for f in files:
+        k = f.get("key") or []
+        p = REALIZED_DIR / f["file"]
+        if k and k[0] == "sp" and p.exists():
+            for sym in (k[1] if len(k) > 1 and isinstance(k[1], (list, tuple)) else []):
+                plan[sym] = max(plan.get(sym, ""), date.fromtimestamp(p.stat().st_mtime).isoformat())
+            continue
+        lab = k[1] if len(k) > 1 and isinstance(k[1], str) else ""
+        m = re.search(r"…(\d{4})$", lab)
+        acct = names.get(m.group(1)) if m else None
+        p = REALIZED_DIR / f["file"]
+        if acct and p.exists():
+            cover[acct] = max(cover.get(acct, ""), date.fromtimestamp(p.stat().st_mtime).isoformat())
+    taxable = {r["account"] for r in rows if alerts_mod.is_taxable(r["account"], rows) and not r.get("bank")}
+    out = {}
+    with db.conn() as c:
+        for x in db.activities(since=f"{year}-01-01", types=SELL_TYPES):
+            a, sym = x["account"], (x["symbol"] or "").upper()
+            if a not in taxable or not sym or CASHLIKE.match(sym):
+                continue
+            since = cover.get(a)
+            if since and x["date"] < since:
+                continue                                  # already in a downloaded file
+            if not since and "TRADE" in a.upper() and sym in plan and x["date"] < plan[sym]:
+                continue                                  # RSU/ESPP shares sold from the stock plan: in its G&L file
+            units, amt = abs(x["units"] or 0), x["amount"] or 0
+            est = None
+            if units and TICKER_RE.match(sym):
+                snap = c.execute("SELECT qty, cost FROM snapshots WHERE account=? AND symbol=? AND date<? AND cost IS NOT NULL "
+                                 "ORDER BY date DESC LIMIT 1", (a, sym, x["date"])).fetchone()
+                if snap and snap[0]:
+                    est = amt - snap[1] / snap[0] * units
+            g = out.setdefault(a, dict(account=a, file_date=since, sales=[]))
+            g["sales"].append(dict(date=x["date"], symbol=sym, units=units, proceeds=amt, est_gain=est))
+    res = []
+    for g in out.values():
+        g["sales"].sort(key=lambda z: z["date"])
+        g["est_total"] = sum(z["est_gain"] for z in g["sales"] if z["est_gain"] is not None)
+        g["unknown"] = sum(1 for z in g["sales"] if z["est_gain"] is None)
+        g["proceeds"] = sum(z["proceeds"] for z in g["sales"])
+        res.append(g)
+    return sorted(res, key=lambda g: g["account"])
+
+def gains_file_alerts(gains):
+    out = []
+    for g in (gains or {}).get("since") or []:
+        n, last = len(g["sales"]), g["sales"][-1]["date"]
+        when = f"your {date.fromisoformat(g['file_date']).strftime('%b %-d')} gain/loss file" if g["file_date"] else "any gain/loss file"
+        est = (f"Rough estimate: {money_short(g['est_total'])} {'gain' if g['est_total'] >= 0 else 'loss'}"
+               + (f" ({g['unknown']} sale{'s' if g['unknown'] > 1 else ''} without a cost estimate)" if g["unknown"] else "") + ". ") if n > g["unknown"] else ""
+        out.append(dict(id=f"gainsfile:{g['account']}:{last}", level="medium" if g["file_date"] else "info", category="Tax",
+                        title=f"{n} sale{'s' if n > 1 else ''} in {g['account']} since {when}",
+                        detail=est + "Download the realized gain/loss (Fidelity: Accounts → Tax info → Realized Gain/Loss, or the Tax Summary) "
+                                     "and import it so the tax estimate on Tax year is exact."))
+    return out
 
 def alert_action(body):
     """Mark an alert as done (hidden until undone) or bring it back. Old marks are pruned after 120 days."""
@@ -1753,6 +1818,7 @@ def build():
         expo = dict(error=str(e)[:200])
     try:
         gains = realized_summary(settings, rows)
+        alert_list += gains_file_alerts(gains)
     except Exception as e:
         gains = dict(error=str(e))
     received = inc.get("received") if isinstance(inc, dict) else None

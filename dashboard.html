@@ -617,7 +617,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 45;
+const APP_VERSION = 46;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1385,6 +1385,17 @@ $("#miniTop").onclick = () => scrollTo({ top: 0, behavior: matchMedia("(prefers-
 document.getElementById("theme").onclick = () => { const d = document.documentElement.classList.toggle("dark"); try { localStorage.setItem("theme", d ? "dark" : "light"); } catch (e) {} if (DATA) render(); };
 
 let showLots = false;
+function sinceHtml(S) {
+  if (!S || !S.length) return "";
+  const est = S.reduce((t, g) => t + g.est_total, 0);
+  return `<div class="opcard" style="border-color:var(--c4)"><b class="t">Not in these totals yet: ${S.reduce((t, g) => t + g.sales.length, 0)} sales after your last gain/loss download
+      <span class="flat" style="font-weight:400">· rough estimate ${sgn(est)}</span></b>
+    <table class="list" style="font-size:12.5px;margin-top:4px"><tbody>${S.map(g => g.sales.map(z => `<tr><td style="text-align:left">${fmtDate(z.date)}</td><td style="text-align:left"><b>${esc(z.symbol)}</b>
+      <span class="flat">${shares(z.units)} sh</span></td><td style="text-align:left" class="flat">${esc(g.account)}${g.file_date ? ` · file from ${fmtDate(g.file_date)}` : " · no file yet"}</td>
+      <td class="r flat">${usd(z.proceeds)}</td><td class="r">${z.est_gain == null ? `<span class="flat">?</span>` : `<span class="${cls(z.est_gain)}">≈ ${sgn(z.est_gain)}</span>`}</td></tr>`).join("")).join("")}</tbody></table>
+    <div class="hint" style="margin:4px 0 0">From your trade history. The estimate uses the average cost we saw before each sale – your broker's file (which lots, short vs long term,
+      wash-sale adjustments) is the real number. Re-download and import it to make this box disappear.</div></div>`;
+}
 function renderGains() {
   const G = DATA.gains, el = $("#gains");
   if (!G || G.error) { el.innerHTML = `<h2>Gains &amp; tax</h2><div class="empty">${esc(G?.error || "No data yet.")}</div>`; return; }
@@ -1408,6 +1419,7 @@ function renderGains() {
     ${(G.summaries || []).length ? `<p class="hint">Totals for ${G.summaries.map(s => esc(s.account) + (s.as_of ? ` (as of ${fmtDate(s.as_of)})` : "")).join(", ")} match Fidelity's Tax Summary; sales without lot detail show as "other short/long-term sales".</p>` : ""}
     ${G.carryforward > 0 ? `<p class="hint">Net loss: ${usd(G.loss_deduction)} offsets income this year; ${usd(G.carryforward)} carries forward.</p>` : ""}
     ${G.missing.length || G.missing_terms.length ? `<p class="hint warnline">⚠ Not included yet: ${[...G.missing_terms, ...G.missing].map(esc).join(" · ")}. Import their realized gain/loss files for a complete number.</p>` : ""}
+    ${sinceHtml(G.since)}
     <h3 class="sub">By account</h3>
     <table class="list"><tbody>${G.by_account.map(a => `<tr><td>${esc(a.account)}</td><td class="r ${cls(a.st)}">ST ${sgn(a.st)}</td><td class="r ${cls(a.lt)}">LT ${sgn(a.lt)}</td><td class="r"><b class="${cls(a.st + a.lt)}">${sgn(a.st + a.lt)}</b></td></tr>`).join("")}</tbody></table>
     <h3 class="sub" style="margin-top:14px">By holding</h3>
