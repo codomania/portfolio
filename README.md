@@ -89,6 +89,7 @@ Only your own Tailscale devices can connect. Never turn on Tailscale Funnel for 
 ## Advanced
 
 - `./.venv/bin/python app.py --check` shows how each file was parsed.
+- Using an AI coding agent (Claude Code etc.)? It should read `CLAUDE.md` first: architecture, test commands, and the rules that keep your data out of git.
 - `--snaptrade-setup`, `--snaptrade-sync` and `--snaptrade-remove` do the same SnapTrade steps from Terminal.
 - `--set-pin` and `--clear-pin` reset a forgotten PIN.
 - **Always-on Linux server:** `install.sh` sets up an Ubuntu/Debian VM with a systemd service, Tailscale, a firewall and nightly backups.
