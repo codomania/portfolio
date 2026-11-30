@@ -52,7 +52,7 @@ PORTFOLIO_PORT=8801 …                          # second instance on another po
 
 | File | What it does |
 |---|---|
-| `app.py` | HTTP server, CSV parsers, quotes (yfinance), `build()` that assembles everything the page shows, settings, manual holdings, import/auto-import, SnapTrade glue, auth (PIN / Tailscale), CLI flags |
+| `app.py` | HTTP server, CSV parsers, quotes (yfinance), `build()` that assembles everything the page shows, settings, manual holdings, import, SnapTrade glue, auth (PIN / Tailscale), CLI flags |
 | `dashboard.html` | The whole UI: CSS, markup and JS in one file. Hash routes `#/overview`, `#/alerts`, `#/holdings`, `#/allocation` (exposure, location, crash card), `#/ladder` (bonds, CDs & cash), `#/performance` (+ scorecard, fees, income), `#/invest` (new cash + rebalance), `#/harvest`, `#/taxyear` (realized gains & tax), `#/setup`. Old route names redirect via `OLD` |
 | `db.py` | SQLite (`portfolio.db`): `account_daily`, `snapshots`, `exports`, `export_positions`, `changes`, `bench`, `activities` |
 | `alerts.py` | Pure `compute()` → alert list (risk, drift, calendar, tax, stale data). `DEFAULTS` = alert settings |
@@ -87,8 +87,7 @@ PORTFOLIO_PORT=8801 …                          # second instance on another po
 
 Add `parse_<broker>(rows, …)` next to the others in `app.py`, return the dict shape above (`cost` = total cost,
 cash/money-market lines as `symbol="CASH", cash=True`), add a detection rule in `_parse_rows()` **before** the
-generic fallback (and before E*TRADE if its header could match there), add the filename pattern to `WATCH_RE` for
-auto-import, and mention it in the Setup guide (`renderSetup()` in `dashboard.html`) and README. Test with a
+generic fallback (and before E*TRADE if its header could match there), and mention it in the Setup guide (`renderSetup()` in `dashboard.html`) and README. Test with a
 synthetic sample file – never commit a real export.
 
 ## Security model

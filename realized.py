@@ -1,6 +1,6 @@
 """Realized gains/losses from broker exports + a federal tax estimate.
 
-Supported files (put in data/realized/, or import / auto-import):
+Supported files (put in data/realized/, or use Import / add):
   * Fidelity   Realized_Gain_Loss_Account_<acct>_shortTerm.csv / _longTerm.csv
   * E*TRADE    GainsAndLosses*.csv  (brokerage "Gains & Losses" download)
   * Stock plan GL_Collapsed*.xlsx   (E*TRADE / Morgan Stanley at Work stock-plan G&L: RSU, ESPP)

@@ -501,7 +501,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <h3>Import broker export (CSV)</h3>
     <div class="drop" id="drop">Drop CSV files here, or <u>choose files</u><input type="file" id="file" accept=".csv,.xlsx" multiple hidden></div>
     <div class="hint">Fidelity: Accounts → Positions → Download. Schwab: Accounts → Positions → Export. Vanguard: Balances &amp; holdings → Download (CSV). E*TRADE: Portfolios → Download. Any other broker: a CSV with columns <code>account,symbol,quantity,cost_basis</code>. See the <a href="#/setup">Setup guide</a> for details. Importing a newer export for an account replaces the older one automatically.
-      With <b>auto-import</b> on (Alert settings), just download – new exports in your Downloads folder are picked up within ~20 seconds.</div>
+      Nothing is picked up by itself: only files you import here are used.</div>
     <div class="msg" id="importMsg"></div>
 
     <h3><span id="addTitle">Add a holding manually</span> <button type="button" class="link" id="cancelEdit" hidden>Cancel edit</button></h3>
@@ -538,7 +538,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
       <label>Your capital-gains tax rate (%)<input name="tax_rate" inputmode="decimal"></label>
       <label>Harvest minimum loss (% of position)<input name="tlh_min_pct" inputmode="decimal"></label>
       <label style="display:flex;align-items:center;gap:8px;margin-top:16px"><input type="checkbox" name="notify" style="width:auto"> Mac notifications</label>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:16px"><input type="checkbox" name="auto_import" style="width:auto"> Auto-import exports from Downloads</label>
       <label style="display:flex;align-items:center;gap:8px;margin-top:16px"><input type="checkbox" name="estimate_unlisted" style="width:auto"> Estimate 529 / 401(k) prices between exports</label>
       <label style="display:flex;align-items:center;gap:8px;margin-top:16px"><input type="checkbox" name="phone_access" style="width:auto"> Remote access via Tailscale (phone, other computers) – restart the app after changing</label>
       <label style="grid-column: span 2">Push notifications – ntfy topic URL<input name="ntfy_url" placeholder="https://ntfy.sh/portfolio-…(long secret)"></label>
@@ -614,7 +613,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 53;
+const APP_VERSION = 54;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -778,8 +777,7 @@ function render() {
   $("#expandAll").hidden = groupMode !== "account";
 
   const f = DATA.files.map(x => `${esc(x.file)} (${x.positions})`).join(", ");
-  const imp = (DATA.imports || []).slice(-1)[0];
-  $("#footer").innerHTML = `${imp ? `<span class="up">Auto-imported ${esc(imp.file)} (${imp.accounts} account${imp.accounts === 1 ? "" : "s"}) at ${new Date(imp.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</span> ` : ""}${$("#refresh").title.split(" · ")[0]}. Positions from: ${f || "no CSV files found"}. Quotes: Yahoo Finance, refreshed every 60s.` +
+  $("#footer").innerHTML = `${$("#refresh").title.split(" · ")[0]}. Positions from: ${f || "no CSV files found"}. Quotes: Yahoo Finance, refreshed every 60s.` +
     (DATA.failed.length ? ` <span class="warn">No live quote for ${DATA.failed.map(esc).join(", ")} — using CSV price.</span>` : "") +
     (DATA.errors.length ? `<br><span class="warn">${DATA.errors.map(esc).join("<br>")}</span>` : "");
 }
@@ -1894,7 +1892,7 @@ function renderSetup() {
       <div class="drop" id="suDrop" style="margin-top:6px">Drop CSV files here, or <u>choose files</u><input type="file" id="suFile" accept=".csv,.xlsx" multiple hidden></div>
       <div class="msg" id="suImportMsg"></div>
       <p class="hint">Re-download every week or two, or after you trade – a newer file for an account replaces the older one, so nothing is double counted.
-        Files are copied into this app's <code>data</code> folder. With auto-import on (Import / add → settings), exports you save to Downloads are picked up by themselves.</p>
+        Files are copied into this app's <code>data</code> folder. Only files you import are used – nothing is read from Downloads by itself.</p>
     </div>`;
   const snapPanel = SN.configured ? `<div class="su-box"><b>SnapTrade is connected</b>
       <p class="hint">${(SN.accounts || []).length} accounts sync automatically (checked every ${SN.every_hours || 3} h; brokerages refresh SnapTrade about once a day).
@@ -1996,7 +1994,7 @@ $("#manage").onclick = () => { renderManage(); phoneInfo(); $("#dlg").showModal(
 $("#ntfyTest").onclick = async () => { try { await api("/api/ntfy_test", {}); setMsg("#alertMsg", "Test notification sent – check your phone.", true); } catch (e) { setMsg("#alertMsg", e.message, false); } };
 $("#alertForm").onsubmit = async e => {
   e.preventDefault();
-  const body = Object.fromEntries(new FormData(e.target)); body.notify = e.target.notify.checked; body.auto_import = e.target.auto_import.checked;
+  const body = Object.fromEntries(new FormData(e.target)); body.notify = e.target.notify.checked;
   body.phone_access = e.target.phone_access.checked; body.estimate_unlisted = e.target.estimate_unlisted.checked;
   try { await api("/api/settings", body); setMsg("#alertMsg", "Saved – alerts updated.", true); phoneInfo(); await load(); }
   catch (err) { setMsg("#alertMsg", err.message, false); }

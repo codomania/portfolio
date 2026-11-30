@@ -58,8 +58,6 @@ Then stop the dashboard and start it again. Your data isn't touched by updates.
 ## Day to day
 
 - **Import / add & settings** (sidebar): import files, add or edit holdings, alert limits, app lock (PIN), and phone access.
-- **Auto-import:** with this on (the default), exports you save to Downloads are picked up within about 20 seconds.
-  macOS asks once to let Terminal read Downloads; click Allow.
 - **Privacy mode:** the eye button hides every dollar amount.
 
 ## Pages

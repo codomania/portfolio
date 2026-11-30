@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 53
+VERSION = 54
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1603,81 +1603,6 @@ def notify_new(alerts, enabled):
         NOTIFIED_FILE.write_text(json.dumps(seen, indent=1))
     return fresh
 
-# ----------------------------------------------------------------- auto-import from Downloads
-WATCH_DIR = Path(os.environ.get("PORTFOLIO_WATCH", str(Path.home() / "Downloads")))
-WATCH_RE = re.compile(r"^(Portfolio_Positions_.*|PortfolioDownload.*|.*-Positions-\d{4}-.*|OfxDownload.*)\.csv$|^(Realized_Gain_Loss_.*|GainsAndLoss.*|Tax_Summary_.*)\.csv$|^GL_Collapsed.*\.xlsx$", re.I)
-SEEN_FILE = ROOT / "auto_import_seen.json"
-_imports = []   # recent auto-imports, shown in the UI
-
-def auto_import_once():
-    """Copy new broker exports from Downloads into data/ (keeps their timestamps)."""
-    if not WATCH_DIR.is_dir():
-        return []
-    try:
-        seen = json.loads(SEEN_FILE.read_text())
-    except Exception:
-        seen = {}
-    done = []
-    cutoff = time.time() - 14 * 86400          # ignore old downloads
-    try:
-        candidates = [p for p in WATCH_DIR.iterdir() if WATCH_RE.match(p.name)]
-    except PermissionError:
-        print(f"Auto-import: no permission to read {WATCH_DIR} - allow Terminal access to Downloads in System Settings")
-        return []
-    for p in sorted(candidates, key=lambda p: p.stat().st_mtime):
-        st = p.stat()
-        key = f"{p.name}|{int(st.st_mtime)}|{st.st_size}"
-        if key in seen or st.st_mtime < cutoff or time.time() - st.st_mtime < 3:   # still downloading?
-            continue
-        seen[key] = datetime.now().isoformat(timespec="seconds")
-        r = try_realized(p.name, p.read_bytes(), st.st_mtime)
-        if r:
-            if not r["duplicate"]:
-                info = dict(file=r["file"], accounts=len(r["accounts"]), positions=0, realized=True,
-                            at=datetime.now().isoformat(timespec="minutes"))
-                _imports.append(info)
-                done.append(info)
-                print(f"Auto-imported realized gains {p.name}: {r['lots']} lots")
-            continue
-        try:
-            got = parse_file(p)
-            if not got:
-                continue
-        except Exception:
-            continue          # not a positions export
-        d = ROOT / "data"
-        d.mkdir(exist_ok=True)
-        dest = d / p.name
-        body = p.read_bytes()
-        if any(f.stat().st_size == len(body) and f.read_bytes() == body for f in d.glob("*.csv")):
-            continue          # identical file already imported (maybe under another name)
-        if dest.exists():
-            i = 2
-            while (d / f"{p.stem} ({i}).csv").exists():
-                i += 1
-            dest = d / f"{p.stem} ({i}).csv"
-        shutil.copy2(p, dest)
-        accts = sorted({x["account"] for x in got})
-        info = dict(file=dest.name, accounts=len(accts), positions=len(got), at=datetime.now().isoformat(timespec="minutes"))
-        _imports.append(info)
-        done.append(info)
-        print(f"Auto-imported {p.name}: {len(got)} positions in {len(accts)} account(s)")
-    SEEN_FILE.write_text(json.dumps(seen, indent=1))
-    if done and sys.platform == "darwin" and not MOCK:
-        msg = "; ".join(f"{i['file']} ({i['accounts']} accounts)" for i in done)[:180]
-        subprocess.run(["osascript", "-e", f"display notification {json.dumps(msg)} with title \"Portfolio\" subtitle \"Imported new export\""],
-                       capture_output=True, timeout=10)
-    return done
-
-def watcher():
-    while True:
-        try:
-            if load_settings()["alerts"].get("auto_import", True):
-                auto_import_once()
-        except Exception as e:
-            print("auto-import failed:", str(e)[:150])
-        time.sleep(20)
-
 # ----------------------------------------------------------------- build
 def build():
     positions, files, errors = load_positions()
@@ -1906,7 +1831,7 @@ def build():
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
                 positions=rows, market=market, history=history, files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
-                location=loc, ladder=lad, fees=fee_info, scorecard=sc, account_types=account_types,  imports=_imports[-5:], today=date.today().isoformat(),
+                location=loc, ladder=lad, fees=fee_info, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
 DB_FILE = ROOT / "portfolio.db"
@@ -2372,7 +2297,6 @@ def main():
             except Exception as e:
                 print("background check failed:", str(e)[:150])
     threading.Thread(target=background, daemon=True).start()
-    threading.Thread(target=watcher, daemon=True).start()
     threading.Thread(target=snaptrade_loop, daemon=True).start()
     class DualStack(ThreadingHTTPServer):
         address_family = socket.AF_INET6

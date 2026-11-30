@@ -22,7 +22,6 @@ DEFAULTS = dict(
     cash_yield=3.5,
     tax_rate=18.8,         # your long-term capital-gains rate incl. 3.8% NIIT, for "tax saved" estimates
     tlh_min_pct=3,         # harvest only losses of at least this % of the position        # assumed money-market yield for the income estimate
-    auto_import=True,      # import new Fidelity/E*TRADE exports from Downloads automatically
     phone_access=False,    # allow your Tailscale devices (phone, Mac) to open the dashboard ("Remote access")
     estimate_unlisted=True,  # estimate 529 / 401(k) fund prices between exports from similar index funds
     ntfy_url="",           # push notifications: https://ntfy.sh/<your-secret-topic> (or self-hosted)
