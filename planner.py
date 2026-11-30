@@ -171,24 +171,37 @@ def rebalance(rows, cfg, excluded=(), harvest_symbols=()):
 COUPON = re.compile(r"(\d+\.\d+)\s*%")
 
 
+def bond_face(r):
+    """Face value of a bond/CD row. Exports give quantity in face dollars (value = qty × price/100); SnapTrade
+    gives $100 units (value = qty × price). Whichever matches the value wins."""
+    q, p, v = r.get("qty") or 0, r.get("price") or 0, r.get("value") or 0
+    if q and p > 2 and v and abs(q * p - v) <= 0.05 * v:      # price per $100 and value = qty × price: $100 units
+        return q * 100
+    return q
+
+
+def row_income(r, cash_yield):
+    """Estimated yearly income of one holding: (dollars or None, how it was estimated)."""
+    if r["cash"]:
+        return r["value"] * cash_yield / 100, f"cash at ~{cash_yield:g}%"
+    if r["symbol"] == "CD" and r.get("apy") is not None:
+        return r["value"] * r["apy"] / 100, f"{r['apy']:g}% APY"
+    if r.get("fixed"):
+        m = COUPON.search(r.get("desc") or "")
+        return (bond_face(r) * float(m.group(1)) / 100, f"{float(m.group(1)):g}% coupon") if m else (None, "")
+    if r.get("div_rate") is not None and r.get("live"):
+        return r["qty"] * r["div_rate"], f"${r['div_rate']:.2f}/sh" if r["div_rate"] else "no dividend"
+    if r.get("yield"):
+        return r["value"] * r["yield"], f"{r['yield'] * 100:.2f}% yield"
+    return None, ""
+
+
 def income(rows, cfg, excluded=()):
     P = [r for r in rows if r["account"] not in set(excluded)]
     items, unknown = [], []
     cash_yield = cfg.get("cash_yield", 3.5)
     for r in P:
-        inc, how = None, ""
-        if r["cash"]:
-            inc, how = r["value"] * cash_yield / 100, f"cash at ~{cash_yield:g}%"
-        elif r["symbol"] == "CD" and r.get("apy") is not None:
-            inc, how = r["value"] * r["apy"] / 100, f"{r['apy']:g}% APY"
-        elif r.get("fixed"):
-            m = COUPON.search(r.get("desc") or "")
-            if m:
-                inc, how = r["qty"] * float(m.group(1)) / 100, f"{float(m.group(1)):g}% coupon"
-        elif r.get("div_rate") is not None and r.get("live"):
-            inc, how = r["qty"] * r["div_rate"], f"${r['div_rate']:.2f}/sh" if r["div_rate"] else "no dividend"
-        elif r.get("yield"):
-            inc, how = r["value"] * r["yield"], f"{r['yield'] * 100:.2f}% yield"
+        inc, how = row_income(r, cash_yield)
         if inc is None:
             if r["value"] > 1000:
                 unknown.append(r)
@@ -236,3 +249,309 @@ def tax_buckets(rows, excluded=()):
                 stocks += r["value"]
     out["stock_pct"] = stocks / total * 100 if total else 70
     return out
+
+
+# ----------------------------------------------------------------- account types & tax rates
+LOCATION_FIT = {      # how well each asset suits each kind of account (1 = ideal); drives new-cash suggestions
+    "taxable": {"US stocks": 1.0, "International": 1.0, "Bonds": 0.5},   # qualified dividends; foreign tax credit
+    "deferred": {"US stocks": 0.8, "International": 0.9, "Bonds": 1.0},  # bond interest is shielded here
+    "taxfree": {"US stocks": 1.0, "International": 1.0, "Bonds": 0.4},   # tax-free growth is best used on stocks
+}
+TYPE_LABEL = {"taxable": "Taxable", "deferred": "Tax-deferred (IRA / 401k)", "taxfree": "Tax-free (Roth / HSA)",
+              "edu": "Education (529)", "bank": "Bank"}
+BUCKETS = ("US stocks", "International", "Bonds", "Cash")
+DEFAULT_FUND = {"US stocks": "VTI", "International": "VXUS", "Bonds": "BND"}
+ALT_FUND = {"VTI": "ITOT", "VXUS": "IXUS", "BND": "AGG"}
+
+
+def account_type(account, rows):
+    rs = [r for r in rows if r["account"] == account]
+    held = [r for r in rs if not r["cash"]]
+    if re.search(r"\b529\b", account) or (held and all(re.match(r"^NH[A-Z0-9]{5,}$", r["symbol"]) for r in held)):
+        return "edu"
+    if rs and all(r.get("bank") for r in rs):
+        return "bank"
+    if re.search(r"ROTH|HSA|HEALTH SAVINGS", account, re.I):
+        return "taxfree"
+    if re.search(r"\b(IRA|401\(?K\)?|403\(?B\)?|457|SEP|PENSION|KEOGH)\b", account, re.I):
+        return "deferred"
+    return "taxable"
+
+
+def marginal_rates(cfg):
+    """(ordinary, qualified/LTCG) federal marginal rates incl. NIIT, from the tax settings. None if income unknown."""
+    import realized
+    status = cfg.get("filing", "mfj")
+    inc = cfg.get("other_income")
+    if not inc:
+        return None
+    ti = max(0.0, inc - (cfg.get("deduction") or realized.STD_DEDUCTION[status]))
+    ordinary = next(r for top, r in realized.BRACKETS[status] if ti <= top)
+    qual = next(r for top, r in realized.LTCG[status] if ti <= top)
+    niit = 0.038 if inc > realized.NIIT_THRESHOLD[status] else 0.0
+    state = (cfg.get("state_rate") or 0) / 100
+    return ordinary + niit + state, qual + niit + state
+
+
+def _buckets_of(rows):
+    out = dict.fromkeys(BUCKETS, 0.0)
+    for r in rows:
+        for b, w in bucket_split(r).items():
+            out[b] += r["value"] * w
+    return out
+
+
+# ----------------------------------------------------------------- "where should new cash go?"
+def new_cash(rows, cfg, account, amount, new_money=False, excluded=(), harvest_symbols=()):
+    P = [r for r in rows if r["account"] not in set(excluded)]
+    if amount is None or amount <= 0:
+        raise ValueError("Enter an amount.")
+    if account not in {r["account"] for r in P}:
+        raise ValueError("Pick an account.")
+    acct_cash = sum(r["value"] for r in P if r["account"] == account and r["cash"])
+    if not new_money and amount > acct_cash + 1:
+        raise ValueError(f"{account} has {money(acct_cash)} in cash. Lower the amount, or tick “new money” if you're adding it.")
+    T = sum(r["value"] for r in P)
+    cur = _buckets_of(P)
+    T2 = T + amount if new_money else T
+    if not new_money:
+        cur["Cash"] -= amount
+    stock_t = T2 * cfg["stock_pct"] / 100
+    tgt = {"International": stock_t * cfg["intl_pct"] / 100}
+    tgt["US stocks"] = stock_t - tgt["International"]
+    tgt["Cash"] = cur["Cash"]                                  # keep the rest of your cash as it is
+    tgt["Bonds"] = max(0.0, T2 - stock_t - tgt["Cash"])
+    gap = {b: tgt[b] - cur[b] for b in ("US stocks", "International", "Bonds")}
+    atype = account_type(account, P)
+    fit = LOCATION_FIT.get(atype, LOCATION_FIT["taxable"])
+
+    # fill the underweight buckets, leaning toward what suits this kind of account; spill over by target weight
+    alloc, left = dict.fromkeys(gap, 0.0), amount
+    for _ in range(5):
+        need = {b: gap[b] - alloc[b] for b in gap if gap[b] - alloc[b] > 1}
+        if left < 1 or not need:
+            break
+        score = {b: need[b] * fit[b] for b in need}
+        tot = sum(score.values())
+        step = left
+        for b in need:
+            x = min(need[b], step * score[b] / tot)
+            alloc[b] += x
+            left -= x
+    if left >= 1:
+        w = {b: max(tgt[b], 0) * fit[b] for b in gap}
+        tw = sum(w.values()) or 1
+        for b in gap:
+            alloc[b] += left * w[b] / tw
+        left = 0
+
+    held = [r for r in P if r["account"] == account and r.get("live") and r.get("qtype") in ("ETF", "MUTUALFUND")]
+    buys, notes = [], []
+    for b in ("US stocks", "International", "Bonds"):
+        x = round(alloc[b] / 100) * 100
+        if x < 100:
+            continue
+        mine = sorted([r for r in held if bucket_split(r).get(b) == 1.0 and r["symbol"] not in harvest_symbols],
+                      key=lambda r: -r["value"])
+        if mine:
+            sym, existing = mine[0]["symbol"], True
+        else:
+            sym, existing = DEFAULT_FUND[b], False
+            if sym in harvest_symbols:
+                notes.append(f"Using {ALT_FUND[sym]} instead of {sym}: {sym} has a harvestable loss or an open wash-sale "
+                             f"window, so buying it could undo the loss.")
+                sym = ALT_FUND[sym]
+        buys.append(dict(bucket=b, symbol=sym, amount=x, existing=existing))
+    spent = sum(x["amount"] for x in buys)
+
+    after = dict(cur)
+    for x in buys:
+        after[x["bucket"]] += x["amount"]
+    after["Cash"] += amount - spent
+    pct = lambda d: {b: d[b] / T2 * 100 if T2 else 0 for b in BUCKETS}
+    before = _buckets_of(P)
+    if atype == "taxable" and any(x["bucket"] == "Bonds" for x in buys):
+        notes.append("Bonds pay interest taxed at your full rate. If an IRA has room, holding bonds there and stocks here "
+                     "is usually more tax-efficient – see Portfolio → Location.")
+    if atype == "taxfree" and any(x["bucket"] == "Bonds" for x in buys):
+        notes.append("Roth / HSA growth is never taxed, so it's usually best spent on stocks; bonds fit better in a "
+                     "traditional IRA if you have one.")
+    if atype == "taxable" and any(x["bucket"] == "International" for x in buys):
+        notes.append("International funds in a taxable account let you claim the foreign tax credit – a good fit.")
+    if atype in ("edu", "bank"):
+        notes.append("This kind of account usually can't buy these funds – the split still shows what your overall "
+                     "portfolio needs.")
+    return dict(account=account, type=atype, type_label=TYPE_LABEL[atype], amount=amount, new_money=new_money,
+                cash_in_account=acct_cash, buys=buys, leftover=amount - spent, before={b: before[b] / T * 100 for b in BUCKETS},
+                after=pct(after), target=pct(tgt), notes=notes)
+
+
+# ----------------------------------------------------------------- asset location
+def location(rows, cfg, excluded=()):
+    P = [r for r in rows if r["account"] not in set(excluded)]
+    T = sum(r["value"] for r in P)
+    if not T:
+        return None
+    accts = []
+    for a in sorted({r["account"] for r in P}):
+        rs = [r for r in P if r["account"] == a]
+        v = sum(r["value"] for r in rs)
+        if v < 1:
+            continue
+        accts.append(dict(account=a, type=account_type(a, P), value=v, buckets=_buckets_of(rs),
+                          reit=sum(r["value"] for r in rs if r["sector"] == "Real estate")))
+    by_type = {}
+    for x in accts:
+        t = by_type.setdefault(x["type"], dict(type=x["type"], label=TYPE_LABEL[x["type"]], value=0.0, buckets=dict.fromkeys(BUCKETS, 0.0)))
+        t["value"] += x["value"]
+        for b in BUCKETS:
+            t["buckets"][b] += x["buckets"][b]
+    rates = marginal_rates(cfg)
+    t_ord, t_q = rates or (0.35, 0.188)
+    bond_inc = [(row_income(r, 0)[0], r["value"]) for r in P if bucket_split(r).get("Bonds")]
+    bond_inc = [(i, v) for i, v in bond_inc if i is not None]
+    bond_yield = sum(i for i, _ in bond_inc) / (sum(v for _, v in bond_inc) or 1)
+    bond_yield = bond_yield if 0.01 < bond_yield < 0.08 else 0.04
+    stock_yield = 0.015
+
+    def acct_bucket(types, bucket, only_tradable=False):
+        return sum(x["buckets"][bucket] for x in accts if x["type"] in types
+                   and not (only_tradable and NOT_TRADABLE.search(x["account"])))
+
+    ops = []
+    taxable_bonds = [r for r in P if account_type(r["account"], P) == "taxable" and bucket_split(r).get("Bonds")]
+    munis = [r for r in taxable_bonds if is_muni(r)]           # tax-exempt interest: already in the right place
+    muni_tx = sum(r["value"] for r in munis)
+    bonds_tx = acct_bucket(("taxable",), "Bonds") - muni_tx
+    ira_stocks = acct_bucket(("deferred",), "US stocks", True) + acct_bucket(("deferred",), "International", True)
+    swap = min(bonds_tx, ira_stocks)
+    if swap >= 5000:
+        save = swap * (bond_yield * t_ord - stock_yield * t_q)
+        funds_tx = sum(r["value"] for r in taxable_bonds if not r.get("fixed") and r["symbol"] != "CD" and not is_muni(r))
+        held_to_maturity = bonds_tx - funds_tx
+        ops.append(dict(kind="bonds_taxable", amount=swap, save=save,
+                        title=f"{money(bonds_tx)} of bonds sit in taxable accounts while IRAs hold {money(ira_stocks)} of stocks",
+                        detail=(f"Bond interest (about {bond_yield * 100:.1f}%) is taxed at your full rate (~{t_ord * 100:.0f}%), "
+                                f"stock dividends at ~{t_q * 100:.0f}%. Swapping {money(swap)} – bonds into the IRA, stocks into "
+                                f"taxable – keeps the same overall mix and saves roughly {money(save)} a year in tax"
+                                + ("" if rates else " (rates assumed – set your income in Setup guide for a better estimate)") + ". "
+                                + (f"Bond funds ({money(funds_tx)}) can be swapped any time (usually little gain to realize). " if funds_tx > 1000 else "")
+                                + (f"Individual Treasuries/CDs ({money(held_to_maturity)}) are easiest to move as they mature – "
+                                   f"see Bonds & CDs. " if held_to_maturity > 1000 else "")
+                                + (f"Muni bond funds ({money(muni_tx)}) pay tax-free interest, so they already belong in taxable – not counted." if muni_tx > 1000 else ""))))
+    bonds_tf = acct_bucket(("taxfree",), "Bonds")
+    if bonds_tf >= 2000:
+        ops.append(dict(kind="bonds_taxfree", amount=bonds_tf, save=None,
+                        title=f"{money(bonds_tf)} of bonds in Roth / HSA",
+                        detail="Roth and HSA growth is never taxed, so it's worth most on your highest-growth assets. "
+                               "Swap: sell the bonds here for stocks, and buy the same amount of bonds in a traditional IRA "
+                               "in place of stocks – no tax inside either account."))
+    intl_sh = acct_bucket(("deferred", "taxfree"), "International")
+    if intl_sh >= 10000:
+        lost = intl_sh * 0.03 * 0.07
+        ops.append(dict(kind="intl_sheltered", amount=intl_sh, save=lost, minor=True,
+                        title=f"{money(intl_sh)} of international stocks in IRAs / Roth / HSA",
+                        detail=f"Foreign taxes withheld on those dividends (~{money(lost)}/yr) can't be claimed as a credit "
+                               f"inside these accounts. Minor – but when adding international, a taxable account is the better home."))
+    reit_tx = sum(x["reit"] for x in accts if x["type"] == "taxable")
+    if reit_tx >= 5000:
+        ops.append(dict(kind="reit_taxable", amount=reit_tx, save=None,
+                        title=f"{money(reit_tx)} of REITs in taxable accounts",
+                        detail="REIT dividends are mostly taxed as ordinary income – they fit better in an IRA."))
+    for x in accts:
+        c = x["buckets"]["Cash"]
+        if x["type"] in ("deferred", "taxfree") and c >= max(2000, 0.03 * x["value"]) and not NOT_TRADABLE.search(x["account"]):
+            ops.append(dict(kind="idle_cash", amount=c, save=None, account=x["account"],
+                            title=f"{money(c)} cash idle in {x['account']}",
+                            detail="Cash inside an IRA/Roth/HSA earns money-market interest but gives up tax-sheltered growth. "
+                                   "See Plan → New cash for what to buy."))
+    return dict(total=T, accounts=sorted(accts, key=lambda x: (list(TYPE_LABEL).index(x["type"]), -x["value"])),
+                by_type=[by_type[t] for t in TYPE_LABEL if t in by_type], opportunities=ops,
+                rates=dict(ordinary=t_ord, qualified=t_q, assumed=rates is None), bond_yield=bond_yield)
+
+
+MUNI_SYMS = {"MUB", "SUB", "VTEB", "TFI", "SHM", "HYD", "FMB", "SMB", "VWIUX", "VWITX", "FTABX", "PZA"}
+MUNI = re.compile(r"\bMUNI|TAX[- ]?EXEMPT|MUNICIPAL|TAX[- ]?FREE", re.I)
+
+
+def is_muni(r):
+    return r["symbol"] in MUNI_SYMS or bool(MUNI.search(f"{r.get('name') or ''} {r.get('desc') or ''}"))
+
+
+# ----------------------------------------------------------------- bond & CD ladder
+TREAS = re.compile(r"UNITED STATES TREAS|US TREAS|TREASURY", re.I)
+
+
+def ladder(rows, excluded=(), today=None, rates=None):
+    from datetime import date
+    from alerts import maturity
+    today = today or date.today()
+    P = [r for r in rows if r["account"] not in set(excluded)]
+    items, undated = [], []
+    for r in P:
+        if not (r.get("fixed") or r["symbol"] == "CD"):
+            continue
+        m = maturity(r)
+        desc = r.get("desc") or r["symbol"]
+        rate = r.get("apy")
+        if rate is None:
+            c = COUPON.search(desc)
+            rate = float(c.group(1)) if c else None
+        kind = "CD" if r["symbol"] == "CD" or re.search(r"\bCD\b", desc) else "Treasury" if TREAS.search(desc) else "Bond"
+        issuer = ("" if kind == "Treasury" else r["account"].split(" …")[0][:28] if r["symbol"] == "CD"
+                  else re.sub(r"\s+(CD|NATL ASSN|BK|BANK).*$", "", desc.split(" CD")[0]).title()[:28])
+        it = dict(account=r["account"], symbol=r["symbol"], kind=kind, issuer=issuer, value=r["value"], rate=rate,
+                  matures=m.isoformat() if m else None, days=(m - today).days if m else None)
+        (items if m else undated).append(it)
+    items.sort(key=lambda x: x["matures"])
+    years = {}
+    for it in items:
+        y = years.setdefault(it["matures"][:4], dict(year=it["matures"][:4], value=0.0, n=0))
+        y["value"] += it["value"]
+        y["n"] += 1
+    tv = sum(i["value"] for i in items)
+    wrate = sum(i["value"] * i["rate"] for i in items if i["rate"] is not None) / (sum(i["value"] for i in items if i["rate"] is not None) or 1)
+    wdays = sum(i["value"] * i["days"] for i in items) / tv if tv else 0
+    funds = sum(r["value"] for r in P if bucket_split(r).get("Bonds") and not r.get("fixed") and r["symbol"] != "CD")
+    return dict(items=items, undated=undated, years=sorted(years.values(), key=lambda y: y["year"]), total=tv,
+                avg_rate=wrate, avg_years=wdays / 365, next90=sum(i["value"] for i in items if i["days"] <= 90),
+                next365=sum(i["value"] for i in items if i["days"] <= 365), bond_funds=funds, rates=rates or {})
+
+
+# ----------------------------------------------------------------- fees
+CHEAP = {"US stocks": ("VTI", 0.0003), "International": ("VXUS", 0.0005), "Bonds": ("BND", 0.0003)}
+
+
+def fees(rows, fund_data, received=None, excluded=()):
+    P = [r for r in rows if r["account"] not in set(excluded)]
+    by_fund, unknown = {}, {}
+    for r in P:
+        if r["cash"] or r.get("fixed") or r["symbol"] == "CD":
+            continue
+        is_fund = r.get("qtype") in ("ETF", "MUTUALFUND") or (not r.get("live") and r.get("qtype") != "EQUITY")
+        if not is_fund:
+            continue
+        er = (fund_data.get(r["symbol"]) or {}).get("er")
+        if er is None:
+            u = unknown.setdefault(r["symbol"], dict(symbol=r["symbol"], name=r.get("name") or r["symbol"], value=0.0))
+            u["value"] += r["value"]
+            continue
+        f = by_fund.setdefault(r["symbol"], dict(symbol=r["symbol"], name=r.get("name") or r["symbol"], er=er, value=0.0,
+                                                 cost=0.0, accounts=set(), bucket=max(bucket_split(r), key=bucket_split(r).get)))
+        f["value"] += r["value"]
+        f["cost"] += r["value"] * er
+        f["accounts"].add(r["account"])
+    funds = sorted(by_fund.values(), key=lambda f: -f["cost"])
+    for f in funds:
+        f["accounts"] = sorted(f["accounts"])
+        alt = CHEAP.get(f["bucket"])
+        if alt and f["er"] > 0.002 and f["symbol"] != alt[0]:
+            f["alt"], f["alt_er"], f["alt_save"] = alt[0], alt[1], f["value"] * (f["er"] - alt[1])
+    fund_cost = sum(f["cost"] for f in funds)
+    fund_value = sum(f["value"] for f in funds)
+    adv = (received or {}).get("advisory_12m") or 0.0
+    adv_by = (received or {}).get("fee_accounts") or {}
+    invested = sum(r["value"] for r in P if not r["cash"])
+    return dict(funds=funds, unknown=sorted(unknown.values(), key=lambda u: -u["value"]), fund_cost=fund_cost,
+                fund_value=fund_value, weighted_er=fund_cost / fund_value if fund_value else 0, advisory_12m=adv,
+                advisory_ytd_by_account=adv_by, total=fund_cost + adv, pct_invested=(fund_cost + adv) / invested if invested else 0)

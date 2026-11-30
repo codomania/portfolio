@@ -53,10 +53,11 @@ PORTFOLIO_PORT=8801 …                          # second instance on another po
 | File | What it does |
 |---|---|
 | `app.py` | HTTP server, CSV parsers, quotes (yfinance), `build()` that assembles everything the page shows, settings, manual holdings, import/auto-import, SnapTrade glue, auth (PIN / Tailscale), CLI flags |
-| `dashboard.html` | The whole UI: CSS, markup and JS in one file. Hash routes `#/overview`, `#/alerts`, `#/accounts`, `#/holdings`, `#/exposure`, `#/performance`, `#/rebalance`, `#/projection`, `#/stress`, `#/income`, `#/harvest`, `#/gains`, `#/yearend`, `#/setup` |
+| `dashboard.html` | The whole UI: CSS, markup and JS in one file. Hash routes `#/overview`, `#/alerts`, `#/accounts`, `#/holdings`, `#/exposure`, `#/location`, `#/ladder`, `#/performance` (+ scorecard, fees), `#/rebalance`, `#/newcash`, `#/projection`, `#/stress`, `#/income`, `#/harvest`, `#/gains`, `#/yearend`, `#/setup` |
 | `db.py` | SQLite (`portfolio.db`): `account_daily`, `snapshots`, `exports`, `export_positions`, `changes`, `bench`, `activities` |
 | `alerts.py` | Pure `compute()` → alert list (risk, drift, calendar, tax, stale data). `DEFAULTS` = alert settings |
-| `planner.py` | Rebalance plan (tax-aware: IRA/HSA cash and swaps first) and income estimate. Pure functions |
+| `planner.py` | Pure functions: rebalance plan (tax-aware), income estimate, account types, new-cash suggestion, asset-location grid + opportunities, bond/CD ladder, fees |
+| `scorecard.py` | Managed vs self-managed returns after fees vs a same-mix index benchmark: rebuilds past account values from trade history + Yahoo closes (Modified Dietz), background thread, cached in `scorecard_cache.json` |
 | `harvest.py` | Tax-loss-harvest candidates, replacement pairs, wash-sale checks |
 | `realized.py` | Realized gain/loss + tax-summary parsers, federal tax estimate (brackets by year/filing status) |
 | `exposure.py` | Look-through of funds (Yahoo top holdings/sectors, cached weekly in `fund_data.json`) |
@@ -112,4 +113,6 @@ synthetic sample file – never commit a real export.
   `alerts.stock_pct` (% of everything in stocks) and `alerts.intl_pct` (% of stocks that is international).
 - Tax-advantaged detection (`is_ira` in app.py, `is_taxable` in alerts.py) is by account-name keywords (IRA, Roth, 401(k),
   HSA, 529…). Wash-sale logic must treat IRA purchases as permanent disallowance.
+- Bonds/CDs: quantities come in mixed units (face dollars vs $100 units) – use `planner.bond_face()` / `scorecard.face()`, never `qty` directly.
+- Wash-sale safety: anything that suggests buys must avoid `harvest_syms` (harvestable losses, recorded harvests and loss sales found in the trade history within 30 days).
 - IRS limits/brackets are per tax year (`realized.py`, `LIMITS` in dashboard.html) – update them each January.

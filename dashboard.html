@@ -319,6 +319,27 @@ body { --side: 228px; }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
 .warn { color: var(--down); }
+/* location / ladder / new cash / scorecard */
+.lg { width: 100%; font-size: 13px; }
+.lg td, .lg th { padding: 7px 8px; text-align: right; }
+.lg td:first-child, .lg th:first-child { text-align: left; }
+.lg .tyrow td { font-weight: 600; border-top: 1px solid var(--axis); }
+.lg .acrow td:first-child { padding-left: 20px; color: var(--ink2); }
+.cell { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; min-width: 92px; }
+.cell i { display: inline-block; height: 8px; border-radius: 2px; background: var(--s1); opacity: .75; }
+.fitgood { color: var(--up); } .fitbad { color: var(--down); }
+.opcard { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
+.opcard b.t { display: block; margin-bottom: 4px; } .opcard .save { float: right; font-weight: 600; color: var(--up); }
+.opcard.minor { opacity: .8; }
+.kpis4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 12px 0 16px; }
+.kpis4 .v { font-size: 20px; font-weight: 600; }
+.alloc3 { display: grid; grid-template-columns: 110px 1fr 70px; gap: 6px 10px; align-items: center; font-size: 13px; }
+.stack { display: flex; height: 14px; border-radius: 4px; overflow: hidden; background: var(--mid); }
+.stack > i { display: block; height: 100%; }
+.legend3 { display: flex; gap: 14px; font-size: 12px; color: var(--ink2); margin: 6px 0 10px; flex-wrap: wrap; }
+.legend3 span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+.ybars { display: grid; grid-template-columns: 50px 1fr 110px; gap: 6px 10px; align-items: center; font-size: 13px; }
+@media (max-width: 700px) { .kpis4 { grid-template-columns: repeat(2, 1fr); } .lg .hide-sm { display: none; } }
 /* setup guide */
 .su-intro { display: flex; gap: 14px; align-items: flex-start; }
 .su-intro p { margin: 4px 0 0; color: var(--ink2); max-width: 70ch; }
@@ -356,9 +377,12 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
   <a href="#/accounts" data-nav="accounts"><i>▤</i>Accounts</a>
   <a href="#/holdings" data-nav="holdings"><i>≡</i>Holdings</a>
   <a href="#/exposure" data-nav="exposure"><i>◎</i>Exposure</a>
+  <a href="#/location" data-nav="location"><i>⊞</i>Location</a>
+  <a href="#/ladder" data-nav="ladder"><i>▥</i>Bonds &amp; CDs</a>
   <a href="#/performance" data-nav="performance"><i>↗</i>Performance</a>
   <div class="grp">Plan</div>
   <a href="#/rebalance" data-nav="rebalance"><i>⚖</i>Rebalance</a>
+  <a href="#/newcash" data-nav="newcash"><i>+</i>New cash</a>
   <a href="#/projection" data-nav="projection"><i>⌁</i>Projection</a>
   <a href="#/stress" data-nav="stress"><i>↯</i>Stress test</a>
   <a href="#/income" data-nav="income"><i>$</i>Income</a>
@@ -455,6 +479,11 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
     <section id="expo" class="pane" data-view="exposure" hidden></section>
     <section id="yearend" class="pane" data-view="yearend" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
+    <section id="loc" class="pane" data-view="location" hidden></section>
+    <section id="ladder" class="pane" data-view="ladder" hidden></section>
+    <section id="newcash" class="pane" data-view="newcash" hidden></section>
+    <section id="score" class="pane" data-view="performance" hidden></section>
+    <section id="feespane" class="pane" data-view="performance" hidden></section>
     <section id="proj" class="pane" data-view="projection" hidden>
       <h2>Projection <span class="meta">today's dollars (after inflation) · 4,000 simulated market paths</span></h2>
       <form id="projForm" class="proj-grid">
@@ -470,7 +499,7 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
       <div id="projOut"></div>
       <div class="histwrap"><svg id="projChart" style="width:100%;height:220px;display:block"></svg><div class="tip" id="projTip"></div></div>
       <p class="hint">Assumes stocks earn ~6.5% and bonds ~2.2% a year above inflation on average (with realistic ups and downs), yearly rebalancing,
-      and savings that rise with inflation. Before taxes; excludes Social Security and home equity. Single-stock risk (AAPL/AMD) makes real outcomes wider. Not financial advice.</p>
+      and savings that rise with inflation. Before taxes; excludes Social Security and home equity. Large single-stock positions make real outcomes wider. Not financial advice.</p>
     </section>
     <section id="histpane" class="pane" data-view="performance" hidden>
       <h2>History <span class="meta" id="dbStats"></span></h2>
@@ -623,7 +652,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 38;
+const APP_VERSION = 39;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -771,6 +800,11 @@ function render() {
   renderGains();
   renderExposure();
   renderYearEnd();
+  renderLocation();
+  renderLadder();
+  renderScorecard();
+  renderFees();
+  if (VIEW === "newcash" && !$("#newcash").contains(document.activeElement)) renderNewCash();
   renderHistTab();
   if (!$("#proj").hidden) runProjection();
   drawHistArea();
@@ -947,6 +981,156 @@ function renderIncome() {
   hoverTips(el);
 }
 
+// ---- Location, Bonds & CDs, New cash, Scorecard, Fees
+const BCOL = { "US stocks": "var(--c1)", "International": "var(--c2)", "Bonds": "var(--c3)", "Cash": "var(--c4)" };
+const IDEAL = { taxable: "International, US stocks", deferred: "Bonds", taxfree: "US stocks (highest growth)", edu: "—", bank: "Cash" };
+const stackBar = b => { const t = BUCKETS.reduce((s, k) => s + Math.max(0, b[k] || 0), 0) || 1;
+  return `<div class="stack">${BUCKETS.map(k => `<i style="width:${Math.max(0, b[k] || 0) / t * 100}%;background:${BCOL[k]}" title="${k}: ${((b[k] || 0) / t * 100).toFixed(0)}%"></i>`).join("")}</div>`; };
+const legend3 = () => `<div class="legend3">${BUCKETS.map(k => `<span style="--c:${BCOL[k]}">${k}</span>`).join("")}</div>`;
+const pc1 = (v, t) => t ? (v / t * 100).toFixed(0) + "%" : "–";
+
+function renderLocation() {
+  const L = DATA.location, el = $("#loc");
+  if (!L || L.error) { el.innerHTML = `<h2>Asset location</h2><div class="empty">${esc(L?.error || "No data yet.")}</div>`; return; }
+  const row = (cls, name, v, b, ideal) => `<tr class="${cls}"><td>${name}</td><td>${usd(v)}</td><td style="width:34%">${stackBar(b)}</td>
+    ${BUCKETS.map(k => `<td class="hide-sm">${pc1(b[k], v)}</td>`).join("")}<td class="hide-sm flat" style="text-align:left">${ideal || ""}</td></tr>`;
+  const body = L.by_type.map(t => row("tyrow", esc(t.label), t.value, t.buckets, IDEAL[t.type]) +
+    L.accounts.filter(a => a.type === t.type).map(a => row("acrow", esc(a.account), a.value, a.buckets, "")).join("")).join("");
+  const ops = L.opportunities.map(o => `<div class="opcard${o.minor ? " minor" : ""}">${o.save ? `<span class="save">~${usd(o.save)}/yr</span>` : ""}
+    <b class="t">${esc(o.title)}</b><div class="hint" style="margin:0">${esc(o.detail)}</div></div>`).join("");
+  el.innerHTML = `<h2>Asset location <span class="meta">which kind of account holds what – same mix, less tax</span></h2>
+    ${legend3()}
+    <table class="lg"><thead><tr><th>Account</th><th>Value</th><th>Mix</th>${BUCKETS.map(k => `<th class="hide-sm">${k}</th>`).join("")}<th class="hide-sm" style="text-align:left">Usually best here</th></tr></thead><tbody>${body}</tbody></table>
+    <h3 class="sub" style="margin-top:18px">Opportunities ${L.opportunities.length ? "" : "– none, nicely placed"}</h3>${ops}
+    <p class="hint">Rule of thumb: bonds (interest taxed as income) in tax-deferred accounts, highest-growth stocks in Roth/HSA, and
+      international + broad stock funds in taxable (qualified dividends, foreign tax credit). Moving things only pays when it doesn't trigger
+      big gains – swaps inside IRAs are free; in taxable, use new money, maturing bonds and losses. Tax rates used:
+      ${(L.rates.ordinary * 100).toFixed(0)}% on interest, ${(L.rates.qualified * 100).toFixed(0)}% on qualified dividends${L.rates.assumed ? " (assumed – add your household income in the Setup guide)" : ""}. Estimates, not tax advice.</p>`;
+}
+
+function renderLadder() {
+  const L = DATA.ladder, el = $("#ladder");
+  if (!L || L.error) { el.innerHTML = `<h2>Bonds &amp; CDs</h2><div class="empty">${esc(L?.error || "No data yet.")}</div>`; return; }
+  if (!L.items.length && !L.undated.length) { el.innerHTML = `<h2>Bonds &amp; CDs</h2><div class="empty">No individual bonds, Treasuries or CDs.${L.bond_funds ? ` Bond funds: ${usd(L.bond_funds)} (no maturity date).` : ""}</div>`; return; }
+  const ymax = Math.max(1, ...L.years.map(y => y.value));
+  const rates = Object.entries(L.rates || {}).filter(([, v]) => v > 0 && v < 20);
+  const day = d => new Date(d + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+  el.innerHTML = `<h2>Bonds &amp; CDs <span class="meta">your maturity ladder</span></h2>
+    <div class="kpis4">
+      <div><div class="lbl">Held to maturity</div><div class="v">${usd(L.total)}</div><div class="flat">${L.items.length} bonds / CDs</div></div>
+      <div><div class="lbl">Average rate</div><div class="v">${L.avg_rate.toFixed(2)}%</div><div class="flat">coupon / APY, value-weighted</div></div>
+      <div><div class="lbl">Average time left</div><div class="v">${L.avg_years.toFixed(1)} yrs</div></div>
+      <div><div class="lbl">Maturing in 90 days</div><div class="v">${usd(L.next90)}</div><div class="flat">${usd(L.next365)} within a year</div></div>
+    </div>
+    ${rates.length ? `<p class="hint" style="margin-top:-6px">Treasury yields today: ${rates.map(([k, v]) => `${k} <b>${v.toFixed(2)}%</b>`).join(" · ")} – what maturing money could earn if you roll it.</p>` : ""}
+    <h3 class="sub">By year</h3>
+    <div class="ybars">${L.years.map(y => `<div><b>${y.year}</b></div><div><div class="hbar" style="width:${y.value / ymax * 100}%;background:var(--c3)"></div></div><div class="num">${usd(y.value)} <span class="flat">· ${y.n}</span></div>`).join("")}</div>
+    <h3 class="sub" style="margin-top:16px">Each holding</h3>
+    <table class="list"><thead><tr><th style="text-align:left">Matures</th><th style="text-align:left">What</th><th class="hide-sm" style="text-align:left">Account</th><th>Rate</th><th>Value</th></tr></thead><tbody>
+      ${L.items.map(i => `<tr><td style="text-align:left">${day(i.matures)} <span class="flat">${i.days <= 90 ? `· <b>${i.days} d</b>` : ""}</span></td>
+        <td style="text-align:left">${i.kind}${i.issuer ? " · " + esc(i.issuer) : ""} <span class="flat">${esc(i.symbol)}</span></td>
+        <td class="hide-sm flat" style="text-align:left">${esc(i.account)}</td><td class="r">${i.rate != null ? i.rate.toFixed(2) + "%" : "–"}</td><td class="r">${usd(i.value)}</td></tr>`).join("")}
+      ${L.undated.map(i => `<tr><td style="text-align:left" class="flat">date unknown</td><td style="text-align:left">${i.kind} <span class="flat">${esc(i.symbol)}</span></td><td class="hide-sm flat" style="text-align:left">${esc(i.account)}</td><td class="r">${i.rate != null ? i.rate.toFixed(2) + "%" : "–"}</td><td class="r">${usd(i.value)}</td></tr>`).join("")}
+    </tbody></table>
+    <p class="hint">When something matures the cash lands in the same account. If bonds are at or above target, that's a natural moment to
+      rebalance into stocks; if not, roll it into a new rung (Treasuries are exempt from state tax; CDs aren't).
+      ${L.bond_funds ? `Bond funds (${usd(L.bond_funds)}) have no maturity date and aren't shown here.` : ""} Values are today's market value.</p>`;
+}
+
+let NC = { account: null, amount: null, new_money: false, result: null };
+function renderNewCash() {
+  const el = $("#newcash"), T = DATA.account_types || {};
+  const cashBy = {};
+  DATA.positions.forEach(p => { if (p.cash) cashBy[p.account] = (cashBy[p.account] || 0) + p.value; });
+  const accts = Object.keys(T).filter(a => !["edu", "bank"].includes(T[a]) && !/\b(401\(?K\)?|403\(?B\)?|457)\b/i.test(a))
+    .sort((a, b) => (cashBy[b] || 0) - (cashBy[a] || 0));
+  if (!accts.length) { el.innerHTML = `<h2>New cash</h2><div class="empty">No investment accounts yet.</div>`; return; }
+  if (!NC.account || !accts.includes(NC.account)) NC.account = accts[0];
+  if (NC.amount == null) NC.amount = Math.floor(Math.max(0, (cashBy[NC.account] || 0) - 500) / 100) * 100 || 1000;
+  const R = NC.result;
+  const tl = { taxable: "taxable", deferred: "tax-deferred", taxfree: "tax-free" };
+  el.innerHTML = `<h2>Where should new cash go? <span class="meta">fills what you're short of, in the fund that suits the account</span></h2>
+    <form class="su-form" id="ncForm">
+      <label>Account<select name="account" style="width:300px">${accts.map(a => `<option value="${esc(a)}"${a === NC.account ? " selected" : ""}>${esc(a)}${cashBy[a] > 1 ? ` – ${usd(cashBy[a])} cash` : ""}</option>`).join("")}</select></label>
+      <label>Amount<input name="amount" inputmode="decimal" value="${NC.amount}"></label>
+      <label style="flex-direction:row;align-items:center;gap:6px;margin-bottom:8px"><input type="checkbox" name="new_money" style="width:auto"${NC.new_money ? " checked" : ""}> new money (not already in the account)</label>
+      <button class="primary" type="submit">Suggest</button></form>
+    <div class="msg" id="ncMsg"></div>
+    ${R ? `<h3 class="sub" style="margin-top:14px">Buy in ${esc(R.account)} <span class="meta">${esc(R.type_label)}</span></h3>
+      ${R.buys.length ? `<div class="rb-acct">${R.buys.map(b => `<div class="rb-t"><span class="tag buy">Buy</span><b>${esc(b.symbol)}</b><span class="num">${usd(b.amount)}</span>
+        <span class="d">${b.bucket}${b.existing ? " – adds to what you already hold" : ""}</span></div>`).join("")}</div>` : `<div class="empty">Nothing needed – you're at your targets.</div>`}
+      ${R.leftover >= 100 ? `<p class="hint">${usd(R.leftover)} left as cash (rounding).</p>` : ""}
+      <h3 class="sub" style="margin-top:14px">Your whole portfolio</h3>${legend3()}
+      <div class="alloc3"><div>Now</div>${stackBar(R.before)}<div class="num flat">${R.before.International.toFixed(1)}% intl</div>
+        <div><b>After</b></div>${stackBar(R.after)}<div class="num"><b>${R.after.International.toFixed(1)}% intl</b></div>
+        <div class="flat">Target</div>${stackBar(R.target)}<div class="num flat">${R.target.International.toFixed(1)}% intl</div></div>
+      <table class="list" style="margin-top:10px"><thead><tr><th style="text-align:left">Bucket</th><th>Now</th><th>After</th><th>Target</th></tr></thead><tbody>
+        ${BUCKETS.map(b => `<tr><td style="text-align:left">${b}</td><td class="r">${R.before[b].toFixed(1)}%</td><td class="r"><b>${R.after[b].toFixed(1)}%</b></td><td class="r flat">${R.target[b].toFixed(1)}%</td></tr>`).join("")}</tbody></table>
+      ${R.notes.map(n => `<p class="hint">• ${esc(n)}</p>`).join("")}` : ""}
+    <p class="hint">Uses your targets (${DATA.settings.alerts.stock_pct}% stocks, ${DATA.settings.alerts.intl_pct}% of stocks international) and steers around
+      funds with a harvestable loss or an open wash-sale window. A ${tl[T[NC.account]] || ""} account leans toward
+      ${T[NC.account] === "deferred" ? "bonds" : T[NC.account] === "taxfree" ? "stocks" : "stock funds"} when several buckets are short. Not investment advice – check before trading.</p>`;
+  const f = $("#ncForm");
+  f.account.onchange = () => { NC.account = f.account.value; NC.amount = null; NC.result = null; renderNewCash(); };
+  f.onsubmit = async e => { e.preventDefault();
+    NC.amount = f.amount.value; NC.new_money = f.new_money.checked;
+    try { NC.result = await api("/api/newcash", { account: NC.account, amount: NC.amount, new_money: NC.new_money }); renderNewCash(); }
+    catch (err) { NC.result = null; setMsg("#ncMsg", err.message, false); } };
+}
+
+let SC_P = "1Y";
+function renderScorecard() {
+  const S = DATA.scorecard, el = $("#score");
+  const head = `<h2>Scorecard <span class="meta">managed vs self-managed, after fees, vs an index mix with the same risk</span></h2>`;
+  if (!S) { el.innerHTML = head + `<div class="empty">Calculating in the background (one download of price history) – check back in a minute.</div>`; return; }
+  if (S.error) { el.innerHTML = head + `<div class="empty">Couldn't calculate: ${esc(S.error)}</div>`; return; }
+  if (!S.accounts.length) { el.innerHTML = head + `<div class="empty">Needs trade history – connect your brokerage with SnapTrade (Setup guide). CSV exports don't include it.</div>`; return; }
+  const pf = v => v == null ? "–" : `<span class="${cls(v)}">${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%</span>`;
+  const line = (name, P, extra, value) => { const p = P[SC_P]; if (!p) return "";
+    return `<tr><td style="text-align:left">${name}${extra || ""}</td><td class="hide-sm">${value != null ? usd(value) : ""}</td><td>${pf(p.ret)}</td><td class="flat">${pf(p.bench)}</td><td><b>${pf(p.diff)}</b></td>
+      <td class="hide-sm">${p.fees ? usd(p.fees) + ` <span class="flat">${(p.fee_pct * 100).toFixed(2)}%</span>` : "–"}</td></tr>`; };
+  const groups = S.groups.map(g => line(`<b>${g.name}</b> <span class="flat">(${g.accounts.length})</span>`, g.periods, "", g.value)).join("");
+  const managed = new Set(S.accounts.filter(a => a.managed).map(a => a.account));
+  const accts = S.accounts.map(a => { const p = a.periods[SC_P] || {}, warn = [];
+    if (p.coverage != null && p.coverage < 0.97) warn.push(`${(100 - p.coverage * 100).toFixed(0)}% of the start value couldn't be priced`);
+    if (a.check && Math.abs(a.check.err) > 0.02) warn.push(`rebuilt value off by ${(a.check.err * 100).toFixed(1)}% on ${a.check.date}`);
+    return line(`<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mg="${esc(a.account)}"${a.managed ? " checked" : ""} title="Run by an advisor" style="width:auto">${esc(a.account)}</label>`,
+      a.periods, warn.length ? ` <span class="tag est" title="${esc(warn.join("; "))}">approx</span>` : "", a.value); }).join("");
+  el.innerHTML = head + `<div class="seg" id="scSeg" style="margin:8px 0">${S.periods.map(p => `<button data-p="${p}" class="${p === SC_P ? "on" : ""}">${p}</button>`).join("")}</div>
+    <table class="list"><thead><tr><th style="text-align:left"></th><th class="hide-sm">Value</th><th>Return</th><th>Index mix</th><th>Difference</th><th class="hide-sm">Advisory fees</th></tr></thead>
+      <tbody>${groups}<tr><td colspan="6" class="flat" style="text-align:left;padding-top:12px">Accounts – tick the ones an advisor runs</td></tr>${accts}</tbody></table>
+    <p class="hint">Returns are after all fees (advisory fees, fund costs, withholding), with deposits and withdrawals taken out (Modified Dietz).
+      “Index mix” is ${Object.entries(S.bench).map(([k, v]) => `${v} for ${k.toLowerCase()}`).join(", ")} and cash, weighted like each account's own mix today –
+      so a managed account is compared with doing the same thing yourself with index funds. Rebuilt from your trade history and Yahoo prices; accounts that
+      opened during the period are measured from their first deposit. Updated ${S.mock ? "with sample numbers" : "daily"} (as of ${esc(S.as_of || "")})
+      · <button class="link" id="scRefresh">recalculate</button></p>`;
+  el.querySelectorAll("#scSeg button").forEach(b => b.onclick = () => { SC_P = b.dataset.p; renderScorecard(); });
+  el.querySelectorAll("[data-mg]").forEach(c => c.onchange = async () => {
+    const m = new Set(managed); c.checked ? m.add(c.dataset.mg) : m.delete(c.dataset.mg);
+    try { await api("/api/managed", { accounts: [...m] }); el.querySelector(".hint").insertAdjacentHTML("afterbegin", "<b>Recalculating… </b>"); } catch (err) { alertMsg(err); } });
+  $("#scRefresh").onclick = async () => { try { await api("/api/scorecard/refresh", {}); $("#scRefresh").textContent = "recalculating – refresh in a minute"; } catch (err) { alertMsg(err); } };
+}
+
+function renderFees() {
+  const F = DATA.fees, el = $("#feespane");
+  if (!F || F.error) { el.innerHTML = `<h2>What you pay</h2><div class="empty">${esc(F?.error || "No data yet.")}</div>`; return; }
+  const alts = F.funds.filter(f => f.alt);
+  el.innerHTML = `<h2>What you pay <span class="meta">fund expense ratios + advisory fees, per year</span></h2>
+    <div class="kpis4">
+      <div><div class="lbl">Total per year</div><div class="v">${usd(F.total)}</div><div class="flat">${(F.pct_invested * 100).toFixed(2)}% of invested</div></div>
+      <div><div class="lbl">Fund expenses</div><div class="v">${usd(F.fund_cost)}</div><div class="flat">avg ${(F.weighted_er * 100).toFixed(2)}% on ${usd(F.fund_value)}</div></div>
+      <div><div class="lbl">Advisory fees</div><div class="v">${usd(F.advisory_12m)}</div><div class="flat">last 12 months</div></div>
+      <div><div class="lbl">Cheaper-fund savings</div><div class="v">${usd(alts.reduce((s, f) => s + f.alt_save, 0))}</div><div class="flat">if the pricier funds were index funds</div></div>
+    </div>
+    <table class="list"><thead><tr><th style="text-align:left">Fund</th><th>Expense ratio</th><th class="hide-sm">Value</th><th>Cost / yr</th><th style="text-align:left">Cheaper similar fund</th></tr></thead><tbody>
+      ${F.funds.slice(0, 15).map(f => `<tr><td style="text-align:left"><b>${esc(f.symbol)}</b> <span class="flat hide-sm">${esc((f.name || "").slice(0, 34))}</span></td>
+        <td class="r">${(f.er * 100).toFixed(2)}%</td><td class="r hide-sm">${usd(f.value)}</td><td class="r"><b>${usd(f.cost)}</b></td>
+        <td style="text-align:left">${f.alt ? `${f.alt} ${(f.alt_er * 100).toFixed(2)}% <span class="up">saves ${usd(f.alt_save)}/yr</span>` : `<span class="flat">–</span>`}</td></tr>`).join("")}</tbody></table>
+    <p class="hint">Expense ratios come from Yahoo (refreshed weekly) and are taken out of the fund's price – you never see a bill, but they lower your return.
+      Switching funds in a taxable account can realize gains that cost more than years of fees; inside IRAs/Roth/HSA it's free.
+      ${F.unknown.length ? `No expense ratio for ${usd(F.unknown.reduce((s, u) => s + u.value, 0))} (${F.unknown.slice(0, 5).map(u => esc(u.symbol)).join(", ")}${F.unknown.length > 5 ? "…" : ""}) – usually 529 / 401(k) funds; check the plan's fee page.` : ""}</p>`;
+}
+
 function receivedHtml(R) {
   if (!R) return "";
   if (R.error) return `<p class="hint warnline">Couldn't read trade history: ${esc(R.error)}</p>`;
@@ -1038,7 +1222,7 @@ function renderTLH() {
     <p class="hint">1. Sell with <b>“Specific shares”</b> and pick only lots at a loss. 2. Buy the replacement the same day to stay invested.
     3. For 30 days don't buy the sold fund in <b>any</b> account (IRAs, your spouse's) – turn off its dividend reinvestment.
     4. After the window, switch back or keep the replacement. Click “Mark as harvested” and the dashboard tracks the window for you.
-    Losses offset capital gains (e.g. trimming AAPL/AMD), then up to $3,000/yr of income; the rest carries forward.
+    Losses offset capital gains (e.g. from trimming a concentrated stock), then up to $3,000/yr of income; the rest carries forward.
     Replacement pairs are common practice, not IRS-approved lists – confirm with your tax advisor.</p>`;
   el.querySelectorAll("[data-rec]").forEach(b => b.onclick = async () => {
     const w = (H.wash || []).find(x => x.harvest.id === b.dataset.rec); if (!w) return;
@@ -1756,9 +1940,9 @@ function drawHistory(hist) {
 $("#refresh").onclick = load;
 
 // ---- navigation (hash routes: #overview, #holdings, #yearend …)
-const VIEWS = ["overview", "alerts", "accounts", "holdings", "exposure", "performance", "rebalance", "projection", "stress", "income", "harvest", "gains", "yearend", "setup"];
+const VIEWS = ["overview", "alerts", "accounts", "holdings", "exposure", "performance", "rebalance", "projection", "stress", "income", "harvest", "gains", "yearend", "setup", "location", "ladder", "newcash"];
 const OLD = { rebal: "rebalance", tlh: "harvest", proj: "projection", histpane: "performance", expo: "exposure" };
-const GROUPS = { Portfolio: ["accounts", "holdings", "exposure", "performance"], Plan: ["rebalance", "projection", "stress", "income"], Taxes: ["harvest", "gains", "yearend"] };
+const GROUPS = { Portfolio: ["accounts", "holdings", "exposure", "location", "ladder", "performance"], Plan: ["rebalance", "newcash", "projection", "stress", "income"], Taxes: ["harvest", "gains", "yearend"] };
 let VIEW = "overview";
 function openDrawer(pane) { location.hash = "/" + (OLD[pane] || pane); }
 const route = () => location.hash.replace(/^#\/?/, "");      // older links inside panes

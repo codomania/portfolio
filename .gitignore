@@ -13,6 +13,7 @@ history.json
 auto_import_seen.json
 # caches
 fund_data.json
+scorecard_cache.json
 sectors.json
 *.tmp
 .venv/

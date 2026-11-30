@@ -14,6 +14,7 @@ import realized as realized_mod
 import harvest as harvest_mod
 import exposure as exposure_mod
 import snaptrade as snaptrade_mod
+import scorecard as scorecard_mod
 from db import DB
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -31,6 +32,7 @@ MOCK = os.environ.get("PORTFOLIO_MOCK") == "1"
 QUOTE_TTL = 30  # seconds
 MARKET_SYMBOLS = [("ES=F", "S&P 500 fut"), ("NQ=F", "Nasdaq fut"), ("YM=F", "Dow fut"), ("^VIX", "VIX")]
 INDEX_SYMBOLS = [("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq"), ("^DJI", "Dow"), ("^VIX", "VIX")]   # shown while the market is open
+RATE_SYMBOLS = [("^IRX", "3-month"), ("^FVX", "5-year"), ("^TNX", "10-year")]   # Treasury yields (%), for the ladder
 
 # ----------------------------------------------------------------- parsing
 def num(s):
@@ -52,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 38
+VERSION = 39
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1246,6 +1248,33 @@ def snaptrade_alerts():
 
 # ----------------------------------------------------------------- look-through exposure
 FUNDS = exposure_mod.Funds(ROOT / "fund_data.json", mock=MOCK)
+SCORE = scorecard_mod.Scorecard(ROOT / "scorecard_cache.json", mock=MOCK)
+_last = {}      # rows etc. from the latest build, for on-demand calculations (New cash)
+
+def scorecard_args(rows, settings, ex, received):
+    """Inputs for the scorecard – built lazily in its background thread."""
+    def make():
+        cov = db.activity_coverage()
+        types = {a: planner.account_type(a, rows) for a in {r["account"] for r in rows}}
+        accts = sorted(a for a in cov if a in types and a not in ex and types[a] in ("taxable", "deferred", "taxfree")
+                       and not planner.NOT_TRADABLE.search(a))
+        chosen = load_settings().get("managed_accounts")       # your own pick wins; else accounts that pay advisory fees
+        managed = set(chosen) if chosen is not None else set((received or {}).get("fee_accounts") or {})
+        since = (date.today() - timedelta(days=400)).isoformat()
+        acts = {}
+        for x in db.activities(since=since, accounts=accts):
+            acts.setdefault(x["account"], []).append(x)
+        mix = {}
+        for a in accts:
+            b = planner._buckets_of([r for r in rows if r["account"] == a])
+            t = sum(b.values()) or 1
+            mix[a] = {k: v / t for k, v in b.items()}
+        with db.conn() as c:
+            rec = {}
+            for d, a, v in c.execute("SELECT date, account, value FROM account_daily"):
+                rec.setdefault(a, {})[d] = v
+        return (rows, accts, managed & set(accts), acts, mix, rec, settings["alerts"].get("cash_yield", 3.5), yahoo_symbol)
+    return make
 
 def lookthrough(rows, ex):
     funds = sorted({r["symbol"] for r in rows if r.get("live") and r.get("qtype") in exposure_mod.FUND_TYPES} | set(PROXIES))
@@ -1556,7 +1585,7 @@ def build():
             oldest = min(p["data_date"] for p in positions if id(p) in est_mix)
             _bench["need_from"] = min(oldest, _bench.get("need_from") or oldest)
             refresh_bench(oldest)
-    quotes = get_quotes(tickers + sorted({m[0] for m in MARKET_SYMBOLS + INDEX_SYMBOLS}) + (list(PROXIES) if est_mix else []))
+    quotes = get_quotes(tickers + sorted({m[0] for m in MARKET_SYMBOLS + INDEX_SYMBOLS + RATE_SYMBOLS}) + (list(PROXIES) if est_mix else []))
     states = [quotes[t]["state"] for t in tickers if t in quotes and quotes[t].get("ok")]
     state = max(set(states), key=states.count) if states else "UNKNOWN"
 
@@ -1657,6 +1686,14 @@ def build():
         alert_list += harvest_mod.window_alerts(settings["harvests"], rows)
         is_tax = lambda a: alerts_mod.is_taxable(a, rows)
         found = auto_harvests(is_tax, settings["harvests"])
+        # loss sales found in the trade history open a wash-sale window too: don't suggest buying them anywhere
+        recent = {f["symbol"] for f in found if harvest_mod.window_end(date.fromisoformat(f["date"])) > date.today()}
+        if recent - harvest_syms:
+            harvest_syms |= recent
+            try:
+                plan = planner.rebalance(rows, settings["alerts"], excluded=ex, harvest_symbols=harvest_syms)
+            except Exception as e:
+                plan = dict(error=str(e))
         wash = harvest_mod.wash_check(settings["harvests"] + found, trade_changes(db.changes(5000)), is_ira, held_qty(rows))
         npos = {}
         for r in rows:
@@ -1691,6 +1728,27 @@ def build():
         gains = realized_summary(settings, rows)
     except Exception as e:
         gains = dict(error=str(e))
+    received = inc.get("received") if isinstance(inc, dict) else None
+    try:
+        loc = planner.location(rows, settings["tax"], excluded=ex)
+    except Exception as e:
+        loc = dict(error=str(e)[:200])
+    try:
+        rates = {lbl: quotes[s]["price"] for s, lbl in RATE_SYMBOLS if quotes.get(s, {}).get("ok")}
+        lad = planner.ladder(rows, ex, rates=rates)
+    except Exception as e:
+        lad = dict(error=str(e)[:200])
+    try:
+        fee_info = planner.fees(rows, FUNDS.load(), received, ex)
+    except Exception as e:
+        fee_info = dict(error=str(e)[:200])
+    sc_args = scorecard_args(rows, settings, ex, received)
+    try:
+        sc = SCORE.get(sc_args)
+    except Exception as e:
+        sc = dict(error=str(e)[:200])
+    _last.update(rows=rows, ex=ex, harvest_syms=harvest_syms, sc_args=sc_args)
+    account_types = {a: planner.account_type(a, rows) for a in {r["account"] for r in rows}}
     est_rows = [r for r in rows if r.get("est") and r["account"] not in ex]
     if est_rows:
         accts = sorted({r["account"] for r in est_rows})
@@ -1720,7 +1778,8 @@ def build():
     with _notify_lock:
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
-                positions=rows, market=market, history=history, files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc, imports=_imports[-5:], today=date.today().isoformat(),
+                positions=rows, market=market, history=history, files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
+                location=loc, ladder=lad, fees=fee_info, scorecard=sc, account_types=account_types,  imports=_imports[-5:], today=date.today().isoformat(),
                 failed=failed)
 
 DB_FILE = ROOT / "portfolio.db"
@@ -2073,6 +2132,24 @@ def _post(self):
             res = snaptrade_sync()
             if not res.get("ok") and res.get("error") != "not configured":
                 raise ValueError(res.get("error"))
+        elif u.path == "/api/newcash":
+            b = json.loads(_json_body(self) or b"{}")
+            if not _last:
+                build()
+            res = planner.new_cash(_last["rows"], load_settings()["alerts"], b.get("account"), num(b.get("amount")),
+                                   bool(b.get("new_money")), excluded=_last["ex"], harvest_symbols=_last["harvest_syms"])
+        elif u.path == "/api/scorecard/refresh":
+            if not _last:
+                build()
+            SCORE.refresh(_last["sc_args"]); res = {"ok": True}
+        elif u.path == "/api/managed":
+            b = json.loads(_json_body(self) or b"{}")
+            s = load_settings()
+            s["managed_accounts"] = sorted({str(a) for a in b.get("accounts") or []})
+            save_settings(s)
+            if _last:
+                SCORE.refresh(_last["sc_args"])
+            res = {"ok": True}
         elif u.path == "/api/setup":
             res = set_setup(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/demo":

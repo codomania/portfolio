@@ -42,7 +42,8 @@ class Funds:
     def ensure(self, symbols, yahoo_symbol=lambda s: s):
         """Return cached data now; fetch missing/old funds in the background."""
         data, now = self.load(), time.time()
-        todo = [s for s in symbols if now - data.get(s, {}).get("at", 0) > REFRESH]
+        todo = [s for s in symbols if now - data.get(s, {}).get("at", 0) > REFRESH
+                or ("er" not in data.get(s, {}) and not data.get(s, {}).get("error"))]   # older cache: no expense ratio yet
         if todo and not self.busy:
             self.busy = True
             threading.Thread(target=self._fetch, args=(todo, yahoo_symbol), daemon=True).start()
@@ -70,7 +71,14 @@ class Funds:
         th = fd.top_holdings
         top = [[str(i).upper(), str(r.get("Name") or i), float(r.get("Holding Percent") or 0)] for i, r in th.iterrows()]
         ac = fd.asset_classes or {}
-        return dict(at=time.time(), top=top, sectors={k: float(v) for k, v in (fd.sector_weightings or {}).items() if v},
+        er = None
+        try:      # expense ratio, e.g. 0.0003 for 0.03%
+            fo = fd.fund_operations
+            v = fo.loc["Annual Report Expense Ratio"].iloc[0] if "Annual Report Expense Ratio" in fo.index else None
+            er = float(v) if v is not None and v == v else None
+        except Exception:
+            pass
+        return dict(at=time.time(), top=top, er=er, sectors={k: float(v) for k, v in (fd.sector_weightings or {}).items() if v},
                     stock=float(ac.get("stockPosition") or 0), bond=float(ac.get("bondPosition") or 0),
                     cash=float(ac.get("cashPosition") or 0))
 
@@ -87,7 +95,8 @@ class Funds:
         keys = list(SECTOR_NAMES)
         w = [rnd.random() * (4 if k == "technology" else 1) for k in keys]
         sectors = {} if bond else {k: x / sum(w) for k, x in zip(keys, w)}
-        return dict(at=time.time(), top=top, sectors=sectors, stock=0 if bond else 0.99, bond=0.99 if bond else 0, cash=0.01)
+        er = {"VTI": 0.0003, "VOO": 0.0003, "VXUS": 0.0005, "BND": 0.0003, "QQQ": 0.002, "AVUV": 0.0025}.get(sym, 0.0065)
+        return dict(at=time.time(), top=top, sectors=sectors, stock=0 if bond else 0.99, bond=0.99 if bond else 0, cash=0.01, er=er)
 
 
 def compute(rows, ex, fund_data, stock_sectors, mix_for):
