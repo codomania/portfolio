@@ -616,7 +616,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 43;
+const APP_VERSION = 44;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -653,7 +653,7 @@ function render() {
   $("#state").innerHTML = `<b>${STATE[st] || st}</b>${DATA.mock ? " · sample quotes" : ""}`;
   $("#refresh").title = "Updated " + new Date(DATA.as_of).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " · click to refresh now";
   $("#market").innerHTML = DATA.market.map(m =>
-    `<span class="pill">${esc(m.label)} <b class="${m.label === "VIX" ? "flat" : cls(m.pct)}">${pct(m.pct)}</b></span>`).join("");
+    `<span class="pill"${m.fut != null ? ` title="${esc(m.label)}: ${pct(m.pct)} ${m.session === "today" ? "today" : "at the last close"} · futures ${pct(m.fut)} vs their previous settle (so they include the day's move)"` : ""}>${esc(m.label)} <b class="${m.label === "VIX" ? "flat" : cls(m.pct)}">${pct(m.pct)}</b>${m.fut != null ? ` <span class="flat">· fut</span> <b class="${cls(m.fut)}">${pct(m.fut)}</b>` : ""}</span>`).join("");
 
   const kpi = (label, value, sub, hero, tip) => `<div class="card kpi${hero ? " hero" : ""}${tip ? " has-tip" : ""}"${tip ? ` data-tip="${esc(tip)}" tabindex="0"` : ""}><div class="label">${label}${tip ? ' <span class="tip-i" aria-hidden="true">ⓘ</span>' : ""}</div><div class="value">${value}</div><div class="sub">${sub || "&nbsp;"}</div></div>`;
   $("#lockBtn").hidden = !lockOn();

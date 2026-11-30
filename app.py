@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 43
+VERSION = 44
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1643,13 +1643,25 @@ def build():
                         div_rate=q.get("div_rate") if live else None, **{"yield": q.get("yld") if live else None},
                         apy=p.get("apy"), exdiv=q.get("exdiv") if live else None)
 
-    market = []
-    for sym, label in (INDEX_SYMBOLS if state == "REGULAR" else MARKET_SYMBOLS):   # futures only outside regular hours
+    def move(sym):
         q = quotes.get(sym)
-        if q and q.get("ok"):
-            last = q["ext_price"] if q.get("ext_price") and sym.startswith("^") else q["price"]
-            ref = q["prev_close"] or last
-            market.append(dict(symbol=sym, label=label, price=last, pct=(last / ref - 1) * 100 if ref else 0))
+        if not (q and q.get("ok")):
+            return None
+        last = q["ext_price"] if q.get("ext_price") and sym == "^VIX" else q["price"]
+        ref = q["prev_close"] or last
+        return last, (last / ref - 1) * 100 if ref else 0
+    market = []
+    futs = {i: f for (i, _), (f, _) in zip(INDEX_SYMBOLS, MARKET_SYMBOLS) if i != "^VIX"}   # ^GSPC -> ES=F …
+    for sym, label in INDEX_SYMBOLS:
+        m = move(sym)
+        if not m:
+            continue
+        item = dict(symbol=sym, label=label, price=m[0], pct=m[1])
+        if state != "REGULAR" and sym in futs:     # outside regular hours: the day's close move plus where futures are now
+            f = move(futs[sym])
+            if f:
+                item.update(fut=f[1], fut_price=f[0], session="last close" if state in ("PRE", "PREPRE") else "today")
+        market.append(item)
 
     total = sum(r["value"] for r in rows)
     failed = [t for t in tickers if not quotes.get(t, {}).get("ok")]
