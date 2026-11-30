@@ -41,8 +41,8 @@ PORTFOLIO_PORT=8801 …                          # second instance on another po
 
 ## Versioning & deploy
 
-- Bump **both** `VERSION` in `app.py` and `APP_VERSION` in `dashboard.html` on every user-visible change. The page
-  shows a "restart the app" banner when they differ.
+- Bump **both** `VERSION` in `app.py` and `APP_VERSION` in `dashboard.html` on every user-visible change. An open tab
+  reloads itself once when the server is newer; if the server is older than the page it shows a "restart the app" banner.
 - After changing Python code the server must be restarted (`Ctrl+C` + `./start.command`, or
   `sudo systemctl restart portfolio` on a Linux VM installed with `install.sh`). `dashboard.html` is re-read per request.
 - Users update with `git pull`; data files are untouched by updates. Keep file formats backward compatible (new

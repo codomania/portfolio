@@ -613,7 +613,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 47;
+const APP_VERSION = 48;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -627,7 +627,13 @@ async function load() {
     const r = await fetch("/api/data");
     DATA = await r.json();
     if (DATA.error) throw new Error(DATA.error);
-    banner(DATA.version === APP_VERSION ? "" : "<b>The app was updated but the old version is still running.</b> Close the Terminal window running the dashboard and double-click <b>start.command</b> again.");
+    if (DATA.version > APP_VERSION) {          // the server was updated after this tab loaded: just load the new page
+      let tried = null; try { tried = sessionStorage.getItem("reloadedFor"); } catch (e) {}
+      if (tried !== String(DATA.version)) { try { sessionStorage.setItem("reloadedFor", DATA.version); } catch (e) {} location.reload(); return; }
+    }
+    banner(DATA.version === APP_VERSION ? "" : DATA.version > APP_VERSION
+      ? "<b>A newer version is available.</b> Refresh this page to load it."
+      : "<b>The app files were updated but the old version is still running.</b> Restart it: close the Terminal window and run <b>start.command</b> again (on a server: <code>sudo systemctl restart portfolio</code>).");
     const fresh = !DATA.setup?.done && !DATA.positions.length && !DATA.files.length && !(DATA.manual || []).length;
     if (fresh && !SETUP_SEEN && (route() === "" || route() === "overview")) { SETUP_SEEN = true; location.hash = "/setup"; }
     render();
