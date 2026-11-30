@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 42
+VERSION = 43
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1415,8 +1415,8 @@ def payout_alerts(ex, days=10):
         what = "CD" if re.search(r"\bCD\b", d) else "Treasury" if re.search(r"TREAS", d, re.I) else "bond"
         out.append(dict(id=f"payout:{x['account']}:{x['symbol']}:{x['date']}", level="medium", category="Calendar",
                         title=f"{money_short(x['amount'])} from a matured {what} is sitting in cash",
-                        detail=f"Paid into {x['account']} on {x['date']}. Roll it into a new bond/CD (Portfolio → Bonds & CDs shows "
-                               f"today's Treasury yields) or put it to work toward your targets (Plan → New cash)."))
+                        detail=f"Paid into {x['account']} on {x['date']}. Roll it into a new bond/CD (Bonds, CDs & Cash shows "
+                               f"today's Treasury yields) or put it to work toward your targets (Invest)."))
     return out
 
 def is_ira(account):

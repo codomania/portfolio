@@ -372,7 +372,7 @@ def new_cash(rows, cfg, account, amount, new_money=False, excluded=(), harvest_s
     before = _buckets_of(P)
     if atype == "taxable" and any(x["bucket"] == "Bonds" for x in buys):
         notes.append("Bonds pay interest taxed at your full rate. If an IRA has room, holding bonds there and stocks here "
-                     "is usually more tax-efficient – see Portfolio → Location.")
+                     "is usually more tax-efficient – see Allocation.")
     if atype == "taxfree" and any(x["bucket"] == "Bonds" for x in buys):
         notes.append("Roth / HSA growth is never taxed, so it's usually best spent on stocks; bonds fit better in a "
                      "traditional IRA if you have one.")
@@ -437,7 +437,7 @@ def location(rows, cfg, excluded=()):
                                 + ("" if rates else " (rates assumed – set your income in Setup guide for a better estimate)") + ". "
                                 + (f"Bond funds ({money(funds_tx)}) can be swapped any time (usually little gain to realize). " if funds_tx > 1000 else "")
                                 + (f"Individual Treasuries/CDs ({money(held_to_maturity)}) are easiest to move as they mature – "
-                                   f"see Bonds & CDs. " if held_to_maturity > 1000 else "")
+                                   f"see Bonds, CDs & Cash. " if held_to_maturity > 1000 else "")
                                 + (f"Muni bond funds ({money(muni_tx)}) pay tax-free interest, so they already belong in taxable – not counted." if muni_tx > 1000 else ""))))
     bonds_tf = acct_bucket(("taxfree",), "Bonds")
     if bonds_tf >= 2000:
@@ -464,7 +464,7 @@ def location(rows, cfg, excluded=()):
             ops.append(dict(kind="idle_cash", amount=c, save=None, account=x["account"],
                             title=f"{money(c)} cash idle in {x['account']}",
                             detail="Cash inside an IRA/Roth/HSA earns money-market interest but gives up tax-sheltered growth. "
-                                   "See Plan → New cash for what to buy."))
+                                   "See Invest for what to buy."))
     return dict(total=T, accounts=sorted(accts, key=lambda x: (list(TYPE_LABEL).index(x["type"]), -x["value"])),
                 by_type=[by_type[t] for t in TYPE_LABEL if t in by_type], opportunities=ops,
                 rates=dict(ordinary=t_ord, qualified=t_q, assumed=rates is None), bond_yield=bond_yield)

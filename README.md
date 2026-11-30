@@ -65,21 +65,17 @@ Then stop the dashboard and start it again. Your data isn't touched by updates.
 ## Pages
 
 - **Overview:** net worth, today's and after-hours moves, movers, allocation vs your targets, holdings map.
-- **Alerts:** concentration, drift from targets, drawdowns, earnings dates, maturities, tax-loss candidates, wash-sale conflicts, stale data.
-- **Accounts / Holdings / Exposure / Performance:**
-  - per-account and combined views;
-  - look-through of your funds (real US/international split, biggest companies);
-  - time-weighted return vs the S&P 500.
-- **Rebalance:** tax-aware trades to reach your targets. It uses cash and swaps inside IRAs/HSAs first.
-- **New cash:** enter an amount and an account; it suggests which funds to buy to move you toward your targets, steering around wash sales.
-- **Location:** which kind of account (taxable / IRA / Roth) holds what, and swaps that keep the same mix with less tax.
-- **Bonds & CDs:** your maturity ladder, what's coming due, and today's Treasury yields.
-- **Performance → Scorecard / What you pay:** managed vs self-managed returns after fees against an index mix (needs SnapTrade trade history), fund expense ratios and advisory fees.
-- **Projection / Stress test / Income:** Monte Carlo projection, 2008/COVID/AI-bust scenarios, estimated dividends and interest.
-- **Tax harvest / Gains & tax / Year-end:**
-  - loss candidates with replacement funds and a 31-day wash-sale tracker;
-  - realized gains from your broker's gain/loss export with an estimated federal tax;
-  - a year-end checklist against this year's IRS limits.
+- **Alerts:** concentration, drift from targets, drawdowns, earnings dates, bond/CD maturities, tax-loss candidates,
+  wash-sale conflicts, stale data. Mark any alert done.
+- **Holdings:** every account (sync status, include/exclude) and every holding, combined or grouped by account.
+- **Allocation:** what you really own once funds are opened up, which kind of account holds what (taxable / IRA / Roth)
+  with swaps that cut tax, and what a 2008 / COVID / tech-bust crash would do today.
+- **Bonds, CDs & Cash:** all your safe money, cash split by what it's for, and when each bond or CD matures.
+- **Performance:** net worth over time, a scorecard of managed vs self-managed returns after fees against an index mix
+  (needs SnapTrade trade history), what you pay in fees, and dividend/interest income.
+- **Invest:** where new cash should go (wash-sale aware) and a full tax-aware rebalance plan.
+- **Tax harvest:** loss candidates with replacement funds and a 31-day wash-sale tracker.
+- **Tax year:** year-end checklist against this year's IRS limits, plus realized gains with an estimated federal tax.
 
 ## Phone access (optional, Tailscale)
 

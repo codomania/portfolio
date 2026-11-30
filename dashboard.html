@@ -388,22 +388,15 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
   <a href="#/overview" data-nav="overview"><i>⌂</i>Overview</a>
   <a href="#/alerts" data-nav="alerts"><i>!</i>Alerts<span class="badge" id="alertBadge" hidden></span></a>
   <div class="grp">Portfolio</div>
-  <a href="#/accounts" data-nav="accounts"><i>▤</i>Accounts</a>
   <a href="#/holdings" data-nav="holdings"><i>≡</i>Holdings</a>
-  <a href="#/exposure" data-nav="exposure"><i>◎</i>Exposure</a>
-  <a href="#/location" data-nav="location"><i>⊞</i>Location</a>
+  <a href="#/allocation" data-nav="allocation"><i>◎</i>Allocation</a>
   <a href="#/ladder" data-nav="ladder"><i>▥</i>Bonds, CDs &amp; Cash</a>
   <a href="#/performance" data-nav="performance"><i>↗</i>Performance</a>
   <div class="grp">Plan</div>
-  <a href="#/rebalance" data-nav="rebalance"><i>⚖</i>Rebalance</a>
-  <a href="#/newcash" data-nav="newcash"><i>+</i>New cash</a>
-  <a href="#/projection" data-nav="projection"><i>⌁</i>Projection</a>
-  <a href="#/stress" data-nav="stress"><i>↯</i>Stress test</a>
-  <a href="#/income" data-nav="income"><i>$</i>Income</a>
+  <a href="#/invest" data-nav="invest"><i>+</i>Invest</a>
   <div class="grp">Taxes</div>
   <a href="#/harvest" data-nav="harvest"><i>✂</i>Tax harvest</a>
-  <a href="#/gains" data-nav="gains"><i>%</i>Gains &amp; tax</a>
-  <a href="#/yearend" data-nav="yearend"><i>✓</i>Year-end</a>
+  <a href="#/taxyear" data-nav="taxyear"><i>✓</i>Tax year</a>
   <div class="sp"></div>
   <a href="#/setup" data-nav="setup"><i>?</i>Setup guide</a>
   <a href="#" id="sideManage"><i>⤓</i>Import / add &amp; settings</a>
@@ -411,7 +404,7 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
 <nav id="tabbar" aria-label="Sections">
   <button data-tab="overview"><b>⌂</b>Home</button>
   <button data-sheet="Portfolio"><b>≡</b>Portfolio</button>
-  <button data-sheet="Plan"><b>⌁</b>Plan</button>
+  <button data-tab="invest"><b>+</b>Invest</button>
   <button data-sheet="Taxes"><b>%</b>Taxes</button>
   <button data-tab="alerts"><b>!</b>Alerts<span class="badge" id="tabBadge" hidden></span></button>
 </nav>
@@ -460,7 +453,7 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
 
 
 
-  <section class="card" id="accounts" data-view="accounts" style="margin-bottom:12px"></section>
+  <section class="card" id="accounts" data-view="holdings" style="margin-bottom:12px"></section>
 
   <section class="card" data-view="performance" style="margin-bottom:12px">
     <div class="stress-head" style="margin-bottom:10px">
@@ -486,62 +479,19 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
 
     <section class="pane" data-view="alerts" hidden><h2>Coming up <span class="meta">next 45 days</span></h2><div class="calstrip" id="calstrip" aria-label="Upcoming events" style="margin:8px 0 0"></div></section>
     <section id="alerts" class="pane" data-view="alerts" hidden></section>
-    <section id="rebal" class="pane" data-view="rebalance" hidden></section>
-    <section id="income" class="pane" data-view="income" hidden></section>
+    <section id="newcash" class="pane" data-view="invest" hidden></section>
+    <section id="rebal" class="pane" data-view="invest" hidden></section>
     <section id="tlh" class="pane" data-view="harvest" hidden></section>
-    <section id="gains" class="pane" data-view="gains" hidden></section>
-    <section id="expo" class="pane" data-view="exposure" hidden></section>
-    <section id="yearend" class="pane" data-view="yearend" hidden></section>
+    <section id="yearend" class="pane" data-view="taxyear" hidden></section>
+    <section id="gains" class="pane" data-view="taxyear" hidden></section>
+    <section id="expo" class="pane" data-view="allocation" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
-    <section id="loc" class="pane" data-view="location" hidden></section>
+    <section id="loc" class="pane" data-view="allocation" hidden></section>
+    <section id="stresscard" class="pane" data-view="allocation" hidden></section>
     <section id="ladder" class="pane" data-view="ladder" hidden></section>
-    <section id="newcash" class="pane" data-view="newcash" hidden></section>
     <section id="score" class="pane" data-view="performance" hidden></section>
     <section id="feespane" class="pane" data-view="performance" hidden></section>
-    <section id="proj" class="pane" data-view="projection" hidden>
-      <h2>Projection <span class="meta">today's dollars (after inflation) · 4,000 simulated market paths</span></h2>
-      <form id="projForm" class="proj-grid">
-        <label>Age now<input name="age" type="number" min="18" max="90"></label>
-        <label>Years to project <b id="pyv"></b><input name="years" type="range" min="5" max="30"></label>
-        <label>Stocks % <b id="psv"></b><input name="stock" type="range" min="20" max="100" step="5"></label>
-        <label>Pre-tax 401(k) per year<input name="pretax" inputmode="decimal"></label>
-        <label>Roth / after-tax 401(k) per year<input name="roth" inputmode="decimal"></label>
-        <label>Taxable per year<input name="taxable" inputmode="decimal"></label>
-        <label>Crash in year 1<select name="crash"><option value="">None</option><option value="-20">Stocks −20%</option><option value="-35">AI bust – stocks −35%</option><option value="-50">Severe – stocks −50%</option></select></label>
-        <label class="chk"><input type="checkbox" name="edu"> Include 529s</label>
-      </form>
-      <div id="projOut"></div>
-      <div class="histwrap"><svg id="projChart" style="width:100%;height:220px;display:block"></svg><div class="tip" id="projTip"></div></div>
-      <p class="hint">Assumes stocks earn ~6.5% and bonds ~2.2% a year above inflation on average (with realistic ups and downs), yearly rebalancing,
-      and savings that rise with inflation. Before taxes; excludes Social Security and home equity. Large single-stock positions make real outcomes wider. Not financial advice.</p>
-    </section>
-    <section id="histpane" class="pane" data-view="performance" hidden>
-      <h2>History <span class="meta" id="dbStats"></span></h2>
-      <h3 class="sub" style="margin-top:12px">A holding over time</h3>
-      <div style="display:flex;gap:8px;align-items:center"><select id="symPick"></select><span class="hint" id="symNote"></span></div>
-      <div class="histwrap"><svg id="symChart" style="width:100%;height:180px;display:block"></svg><div class="tip" id="symTip"></div></div>
-      <h3 class="sub" style="margin-top:16px">Changes between your exports</h3>
-      <div id="changeLog"></div>
-    </section>
-  <section id="stress" class="pane" data-view="stress" hidden>
-    <div class="stress-head">
-      <h2>Stress test <span class="meta">today's holdings in a crash</span></h2>
-      <div class="seg" role="tablist">
-        <button data-sc="gfc" class="on">2008 crash</button><button data-sc="covid">COVID crash</button><button data-sc="ai">AI bust</button><button data-sc="custom">Custom</button>
-      </div>
-    </div>
-    <div class="custom" id="customCtl" hidden>
-      <label>Stock market drop <b id="sxv">−30%</b><input type="range" id="sx" min="0" max="70" value="30"></label>
-      <label>Bond move <b id="byv">0%</b><input type="range" id="by" min="-15" max="15" value="0"></label>
-      <span class="hint">Each stock or fund falls in proportion to how hard it fell in 2008 relative to the market (e.g. a volatile chip stock ×1.5, an aggressive 529 portfolio ×0.9).</span>
-    </div>
-    <div class="stress-body">
-      <div class="stress-kpis" id="stressKpis"></div>
-      <div><h3 class="sub">By holding group</h3><div id="stressGroups"></div></div>
-      <div><h3 class="sub">Hardest-hit accounts</h3><div id="stressAccts"></div></div>
-    </div>
-  </section>
-
+    <section id="income" class="pane" data-view="performance" hidden></section>
   <footer id="footer"></footer>
 </div>
 
@@ -666,7 +616,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -806,7 +756,7 @@ function render() {
 
   renderRing(total);
   renderTreemap(P, total, extLbl === "Pre-market" ? extLbl : null);
-  renderStress(P, total);
+  renderStressCard(P, total);
   renderAlerts();
   renderRebal();
   renderIncome();
@@ -818,9 +768,7 @@ function render() {
   renderLadder();
   renderScorecard();
   renderFees();
-  if (VIEW === "newcash" && !$("#newcash").contains(document.activeElement)) renderNewCash();
-  renderHistTab();
-  if (!$("#proj").hidden) runProjection();
+  if (VIEW === "invest" && !$("#newcash").contains(document.activeElement)) renderNewCash();
   drawHistArea();
   if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
   $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a row to see the split";
@@ -1055,7 +1003,7 @@ function renderLadder() {
       ${L.undated.map(i => `<tr><td style="text-align:left" class="flat">date unknown</td><td style="text-align:left">${i.kind} <span class="flat">${esc(i.symbol)}</span></td><td class="hide-sm flat" style="text-align:left">${esc(i.account)}</td><td class="r">${i.rate != null ? i.rate.toFixed(2) + "%" : "–"}</td><td class="r">${usd(i.value)}</td></tr>`).join("")}
     </tbody></table>
     <p class="hint">Alerts remind you ${DATA.settings.alerts.maturity_days} days ahead, again 2 weeks before and 3 days before, and when the payout lands as cash.
-      When something matures the cash stays in the same account: roll it into a new rung (Treasuries are exempt from state tax; CDs aren't) or use it to rebalance (Plan → New cash).
+      When something matures the cash stays in the same account: roll it into a new rung (Treasuries are exempt from state tax; CDs aren't) or use it to rebalance (Invest).
       ${L.bond_funds ? `Bond funds (${usd(L.bond_funds)}) have no maturity date and aren't shown.` : ""} Values are today's market value.</p>`;
   hoverTips(el);
 }
@@ -1080,7 +1028,7 @@ function safeHtml(S) {
     ${grp("Cash you can invest", ["cash_taxable", "cash_sheltered"])}
     ${grp("Bank cash", ["cash_bank"])}
     <p class="hint" style="margin-top:8px">Hover a slice or row to see the accounts. Cash inside IRAs/Roth/HSA can't be spent without tax and penalties,
-      so it only earns money-market interest until you invest it – see Plan → New cash.</p></div></div>`;
+      so it only earns money-market interest until you invest it – see Invest.</p></div></div>`;
 }
 let NC = { account: null, amount: null, new_money: false, result: null };
 function renderNewCash() {
@@ -1649,135 +1597,6 @@ function renderExposure() {
   hoverTips(el);
 }
 
-let symSel = null;
-function renderHistTab() {
-  const s = DATA.db || {};
-  $("#dbStats").textContent = s.first ? `saved in portfolio.db · since ${fmtDate(s.first)} · ${s.days} days · ${s.exports} exports · ${s.size_kb} KB` : "";
-  const EX = new Set(DATA.settings?.excluded || []), agg = {};
-  DATA.positions.filter(p => !p.cash && !EX.has(p.account)).forEach(p => agg[p.symbol] = (agg[p.symbol] || 0) + p.value);
-  const syms = Object.keys(agg).sort((a, b) => agg[b] - agg[a]);
-  if (!symSel || !agg[symSel]) symSel = syms[0];
-  const pick = $("#symPick");
-  if (pick.dataset.n !== String(syms.length)) {
-    pick.innerHTML = syms.map(x => `<option value="${esc(x)}">${esc(x)} – ${usd(agg[x])}</option>`).join("");
-    pick.dataset.n = syms.length;
-  }
-  pick.value = symSel;
-  pick.onchange = () => { symSel = pick.value; drawSymbol(); };
-  const kindLbl = { buy: "Bought", sell: "Sold", new: "New", closed: "Closed" };
-  const byDate = {};
-  (DATA.changes || []).forEach(c => (byDate[c.date] ??= []).push(c));
-  $("#changeLog").innerHTML = Object.keys(byDate).length ? Object.entries(byDate).map(([d, cs]) => `<div class="rb-acct">
-      <div class="rb-name">${fmtDate(d)}</div>` + cs.map(c => `<div class="rb-t" style="grid-template-columns:62px 80px 1fr 90px">
-        <span class="tag ${c.qty_delta > 0 ? "buy" : "sell"}">${kindLbl[c.kind] || c.kind}</span><b>${esc(c.symbol)}</b>
-        <span class="d">${Math.abs(c.qty_delta).toLocaleString("en-US", { maximumFractionDigits: 3 })} sh · ${esc(c.account)}</span>
-        <span class="num">≈ ${usd(Math.abs(c.approx_value))}</span></div>`).join("") + `</div>`).join("")
-    : `<div class="hint">No changes yet. Each time you import a newer export, buys and sells since the previous one show up here.</div>`;
-  if (!$("#histpane").hidden) drawSymbol();
-}
-async function drawSymbol() {
-  const svg = $("#symChart"), tip = $("#symTip");
-  const pts = (await (await fetch("/api/symbol?symbol=" + encodeURIComponent(symSel))).json()).map(p => ({ ...p, d: new Date(p.date + "T12:00:00") }));
-  $("#symNote").textContent = pts.length ? `${pts.length} day${pts.length === 1 ? "" : "s"} recorded` : "";
-  const W = svg.clientWidth || 560, Hh = 180, m = { l: 60, r: 12, t: 10, b: 22 };
-  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
-  if (pts.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${Hh / 2}" text-anchor="middle" fill="var(--muted)" font-size="13">Fills in as days are recorded (${pts.length} so far).</text>`; svg.onmousemove = null; tip.style.display = "none"; return; }
-  const t0 = pts[0].d, t1 = pts[pts.length - 1].d;
-  let lo = Math.min(...pts.map(p => p.value)), hi = Math.max(...pts.map(p => p.value));
-  const pad = (hi - lo) * 0.1 || hi * 0.02 || 1; lo -= pad; hi += pad;
-  const X = d => m.l + (d - t0) / (t1 - t0) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (Hh - m.t - m.b);
-  let g = "";
-  for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3, y = Y(v);
-    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${y + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${usd(v)}</text>`; }
-  g += `<text x="${m.l}" y="${Hh - 4}" fill="var(--muted)" font-size="11">${fmtDate(pts[0].date)}</text><text x="${W - m.r}" y="${Hh - 4}" text-anchor="end" fill="var(--muted)" font-size="11">${fmtDate(pts[pts.length - 1].date)}</text>`;
-  g += `<path d="${pts.map((p, i) => (i ? "L" : "M") + X(p.d).toFixed(1) + "," + Y(p.value).toFixed(1)).join("")}" fill="none" stroke="var(--s1)" stroke-width="2"/>`;
-  g += `<circle id="sdot" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" style="display:none"/>`;
-  svg.innerHTML = g;
-  svg.onmousemove = e => {
-    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width;
-    let b = pts[0]; for (const p of pts) if (Math.abs(X(p.d) - x) < Math.abs(X(b.d) - x)) b = p;
-    const dot = svg.querySelector("#sdot"); dot.setAttribute("cx", X(b.d)); dot.setAttribute("cy", Y(b.value)); dot.style.display = "";
-    tip.innerHTML = `<b>${usd(b.value)}</b><br><span class="flat">${fmtDate(b.date)} · ${b.qty.toLocaleString("en-US", { maximumFractionDigits: 3 })} sh${b.price ? " @ " + usd(b.price, 2) : ""}</span>`;
-    tip.style.display = "block"; tip.style.left = Math.min(X(b.d) * r.width / W + 10, r.width - tip.offsetWidth) + "px"; tip.style.top = (Y(b.value) * r.height / Hh - 44) + "px";
-  };
-  svg.onmouseleave = () => { tip.style.display = "none"; svg.querySelector("#sdot").style.display = "none"; };
-}
-
-// ---------------- projection (Monte Carlo, real terms)
-const PROJ_DEFAULT = { age: 47, years: 15, pretax: 35500, roth: 36500, taxable: 50000, crash: "", edu: false };
-let projInit = false;
-function projInputs() {
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem("proj") || "{}"); } catch (e) {}
-  return { ...PROJ_DEFAULT, stock: Math.round((DATA.buckets?.stock_pct || 75) / 5) * 5, ...saved };
-}
-function initProjForm() {
-  if (projInit || !DATA) return; projInit = true;
-  const f = $("#projForm"), v = projInputs();
-  for (const k of Object.keys(v)) if (f[k]) { if (f[k].type === "checkbox") f[k].checked = !!v[k]; else f[k].value = v[k]; }
-  f.oninput = f.onchange = () => {
-    const o = Object.fromEntries(new FormData(f)); o.edu = f.edu.checked;
-    try { localStorage.setItem("proj", JSON.stringify(o)); } catch (e) {}
-    runProjection();
-  };
-}
-function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function runProjection() {
-  if (!DATA || !DATA.buckets || DATA.buckets.error) return;
-  const f = $("#projForm"), num = x => +String(x || 0).replace(/[$,\s]/g, "") || 0;
-  const age = num(f.age.value) || 47, Y = num(f.years.value) || 15, S = num(f.stock.value) / 100;
-  const add = [num(f.pretax.value), num(f.roth.value), num(f.taxable.value)], crash = f.crash.value === "" ? null : num(f.crash.value) / 100;
-  $("#pyv").textContent = `${Y} (to age ${age + Y})`; $("#psv").textContent = `${Math.round(S * 100)}%`;
-  const B = DATA.buckets, start = [B.pretax, B.roth, B.taxable + (f.edu.checked ? B.edu : 0)];
-  const s0 = start[0] + start[1] + start[2];
-  const w = [S, Math.max(0, 1 - S - 0.03), Math.min(0.03, 1 - S)], mu = [0.065, 0.022, 0.005], sd = [0.165, 0.06, 0.01];
-  const L = [[1, 0, 0], [0.1, Math.sqrt(1 - 0.01), 0], [0, 0.2 / Math.sqrt(0.99), 0]]; L[2][2] = Math.sqrt(1 - L[2][0] ** 2 - L[2][1] ** 2);
-  const N = 4000, r = rng(42), gauss = () => { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); };
-  const paths = Array.from({ length: Y + 1 }, () => new Float64Array(N)), fin = [new Float64Array(N), new Float64Array(N), new Float64Array(N)];
-  for (let i = 0; i < N; i++) {
-    let b = start.slice(); paths[0][i] = s0;
-    for (let y = 0; y < Y; y++) {
-      const z = [gauss(), gauss(), gauss()], ret = [0, 1, 2].map(k => mu[k] + sd[k] * (L[k][0] * z[0] + L[k][1] * z[1] + L[k][2] * z[2]));
-      if (y === 0 && crash !== null) { ret[0] = crash; ret[1] = 0.03; ret[2] = 0; }
-      const g = 1 + w[0] * ret[0] + w[1] * ret[1] + w[2] * ret[2];
-      b = b.map((x, k) => x * g + add[k]);
-      paths[y + 1][i] = b[0] + b[1] + b[2];
-    }
-    fin[0][i] = b[0]; fin[1][i] = b[1]; fin[2][i] = b[2];
-  }
-  const q = (arr, p) => { const s = Float64Array.from(arr).sort(); return s[Math.floor(p * (s.length - 1))]; };
-  const band = paths.map((a, y) => ({ y, p10: q(a, .1), p25: q(a, .25), p50: q(a, .5), p75: q(a, .75), p90: q(a, .9) }));
-  const end = band[Y], below = Array.from(paths[Y]).filter(x => x < s0).length / N * 100;
-  const M = v => mny("$" + (v / 1e6).toFixed(v >= 1e7 ? 1 : 2) + "M");
-  $("#projOut").innerHTML = `<div class="proj-kpis">
-      <div><div class="lbl">Median at ${age + Y}</div><div class="big" style="font-size:24px">${M(end.p50)}</div><div class="flat">from ${M(s0)} today</div></div>
-      <div><div class="lbl">Bad case (10th pct)</div><div style="font-size:20px;font-weight:600">${M(end.p10)}</div><div class="flat">good case ${M(end.p90)}</div></div>
-      <div><div class="lbl">Spending at 4%</div><div style="font-size:20px;font-weight:600">$${Math.round(end.p50 * 0.04 / 1000)}K/yr</div><div class="flat">bad case $${Math.round(end.p10 * 0.04 / 1000)}K/yr</div></div>
-      <div><div class="lbl">Chance below today</div><div style="font-size:20px;font-weight:600">${below.toFixed(0)}%</div><div class="flat">saving ${usd(add[0] + add[1] + add[2])}/yr</div></div>
-    </div>
-    <div class="hint" style="margin-bottom:6px">Median by tax type at ${age + Y}: pre-tax <b>${M(q(fin[0], .5))}</b> · Roth/HSA (tax-free) <b>${M(q(fin[1], .5))}</b> · taxable${f.edu.checked ? " + 529" : ""} <b>${M(q(fin[2], .5))}</b></div>`;
-  drawFan(band, age);
-}
-function drawFan(band, age) {
-  const svg = $("#projChart"), tip = $("#projTip"), W = svg.clientWidth || 560, Hh = 220, m = { l: 56, r: 12, t: 10, b: 22 };
-  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
-  const Y = band.length - 1, hi = band[Y].p90 * 1.05, X = y => m.l + y / Y * (W - m.l - m.r), V = v => m.t + (1 - v / hi) * (Hh - m.t - m.b);
-  const area = (a, b) => band.map((p, i) => (i ? "L" : "M") + X(p.y) + "," + V(p[a])).join("") + band.slice().reverse().map(p => "L" + X(p.y) + "," + V(p[b])).join("") + "Z";
-  let g = "";
-  for (let i = 0; i <= 4; i++) { const v = hi * i / 4; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${V(v)}" y2="${V(v)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${V(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${mny("$" + (v / 1e6).toFixed(0) + "M")}</text>`; }
-  for (let y = 0; y <= Y; y += Y > 20 ? 5 : Y > 10 ? 3 : 1) g += `<text x="${X(y)}" y="${Hh - 6}" text-anchor="middle" fill="var(--muted)" font-size="11">${age + y}</text>`;
-  g += `<path d="${area("p90", "p10")}" fill="var(--s1)" opacity=".12"/><path d="${area("p75", "p25")}" fill="var(--s1)" opacity=".22"/>`;
-  g += `<path d="${band.map((p, i) => (i ? "L" : "M") + X(p.y) + "," + V(p.p50)).join("")}" fill="none" stroke="var(--s1)" stroke-width="2"/>`;
-  g += `<line id="pxh" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--axis)" style="display:none"/>`;
-  svg.innerHTML = g;
-  svg.onmousemove = e => {
-    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width, y = Math.max(0, Math.min(Y, Math.round((x - m.l) / (W - m.l - m.r) * Y))), p = band[y];
-    const xh = svg.querySelector("#pxh"); xh.setAttribute("x1", X(y)); xh.setAttribute("x2", X(y)); xh.style.display = "";
-    tip.innerHTML = `<b>Age ${age + y}</b><br>median ${mny("$" + (p.p50 / 1e6).toFixed(2) + "M")}<br><span class="flat">10th–90th: ${mny("$" + (p.p10 / 1e6).toFixed(1) + "M")} – ${mny("$" + (p.p90 / 1e6).toFixed(1) + "M")}</span>`;
-    tip.style.display = "block"; tip.style.left = Math.min(X(y) * r.width / W + 10, r.width - tip.offsetWidth) + "px"; tip.style.top = "10px";
-  };
-  svg.onmouseleave = () => { tip.style.display = "none"; svg.querySelector("#pxh").style.display = "none"; };
-}
-
 let showAllAlerts = false;
 const AL_ICON = { high: "▲", medium: "●", info: "ℹ" }, AL_WORD = { high: "Important", medium: "Warning", info: "FYI" };
 function renderAlertLine() {
@@ -1824,63 +1643,21 @@ function renderAlerts() {
 }
 let showDone = false;
 
-let scenario = "gfc";
-const SC_INFO = {
-  gfc: { name: "2008 crash", note: "Oct 2007 → Mar 2009. The S&P 500 took about 5 years to get back to its old price (about 4 with dividends)." },
-  covid: { name: "COVID crash", note: "19 Feb → 23 Mar 2020. Markets were back to the old high in about 5 months." },
-  ai: { name: "AI bust", note: "Hypothetical tech-led bear market: AI/chip leaders −55–65%, big tech −40–50%, total US market about −32%, international −22%, bonds slightly up – similar to 2000–02. Then the broad market took ~7 years to recover; the Nasdaq ~15." },
-  custom: { name: "Custom", note: "Your own scenario: stocks move with their 2008 sensitivity to the market; bonds by the bond slider." },
-};
-function shockPct(s) {
-  if (scenario === "gfc") return s.gfc;
-  if (scenario === "covid") return s.covid;
-  if (scenario === "ai") return s.ai ?? s.gfc;
-  const X = +$("#sx").value, Y = +$("#by").value;
-  return s.kind === "stock" ? -X * s.beta : s.kind === "bond" ? Y : 0;
+function renderStressCard(P, total) {
+  const el = $("#stresscard");
+  if (!P.length || !total) { el.innerHTML = ""; return; }
+  const SC = [["gfc", "2008-style crash", "Oct 2007 – Mar 2009. Stocks took about 4 years to recover, with dividends."],
+              ["covid", "COVID crash", "Feb – Mar 2020. Back to the old high in about 5 months."],
+              ["ai", "AI / tech bust", "Hypothetical: chip and big-tech leaders −40–65%, the whole US market about −32%, similar to 2000–02."]];
+  const shock = (p, k) => k === "ai" ? (p.stress.ai ?? p.stress.gfc) : p.stress[k];
+  const safe = sum(P.filter(p => p.stress.kind !== "stock"), p => p.value);
+  el.innerHTML = `<h2>If markets crash <span class="meta">today's holdings, using how each kind of holding fell in past crashes</span></h2>
+    <table class="list"><tbody>${SC.map(([k, name, note]) => { const d = sum(P, p => p.value * shock(p, k) / 100);
+      return `<tr><td style="text-align:left"><b>${name}</b><div class="hint" style="margin:2px 0 0">${note}</div></td>
+        <td class="r"><b class="${cls(d)}">${sgn(d)}</b><div class="${cls(d)}">${pct(d / total * 100)}</div></td>
+        <td class="r flat hide-sm">${usd(total + d)} at the bottom</td></tr>`; }).join("")}</tbody></table>
+    <p class="hint">${usd(safe)} (${(safe / total * 100).toFixed(0)}%) is in bonds, CDs and cash – money you wouldn't have to sell stocks to get at. Estimates, not predictions.</p>`;
 }
-function renderStress(P, total) {
-  if (!P.length) return;
-  const G = {}, AC = {}, bySym = {};
-  let loss = 0;
-  for (const p of P) if (p.qtype === "EQUITY") bySym[p.symbol] = (bySym[p.symbol] || 0) + p.value;
-  for (const p of P) {
-    const d = p.value * shockPct(p.stress) / 100;
-    loss += d;
-    const key = p.qtype === "EQUITY" && bySym[p.symbol] >= 0.03 * total ? p.symbol : p.stress.group;   // big single stocks get their own bar
-    const g = (G[key] ??= { v: 0, d: 0 }); g.v += p.value; g.d += d;
-    const a = (AC[p.account] ??= { v: 0, d: 0 }); a.v += p.value; a.d += d;
-  }
-  const safe = P.filter(p => p.stress.kind !== "stock").reduce((t, p) => t + p.value, 0);
-  $("#stressKpis").innerHTML = `
-    <div class="row"><div class="lbl">Estimated change</div><div class="big ${cls(loss)}">${sgn(loss)}</div><div class="${cls(loss)}">${pct(loss / total * 100)}</div></div>
-    <div class="row"><div class="lbl">Portfolio at the bottom</div><div style="font-size:20px;font-weight:600">${usd(total + loss)}</div><div class="flat">from ${usd(total)} today</div></div>
-    <div class="row"><div class="lbl">Bonds, CDs & cash (don't need selling)</div><div style="font-weight:600">${usd(safe)} <span class="flat">· ${(safe / total * 100).toFixed(0)}%</span></div></div>
-    <div class="hint">${SC_INFO[scenario].note}</div>`;
-  const gs = Object.entries(G).sort((a, b) => a[1].d - b[1].d), gmax = Math.max(1, ...gs.map(([, g]) => Math.abs(g.d)));
-  $("#stressGroups").innerHTML = `<div class="sbars">` + gs.map(([k, g]) => `
-    <div title="${usd(g.v)} today">${esc(k)}</div>
-    <div class="dbar" title="${esc(k)}: ${sgn(g.d)} (${pct(g.d / g.v * 100)}) on ${usd(g.v)}"><div class="${g.d >= 0 ? "pos" : "neg"}" style="width:calc(${Math.abs(g.d) / gmax * 50}% - 1px)"></div></div>
-    <div class="num"><span class="${cls(g.d)}">${sgn(g.d)}</span></div>`).join("") + `</div>`;
-  const as = Object.entries(AC).filter(([, a]) => a.v > 1).sort((a, b) => a[1].d / a[1].v - b[1].d / b[1].v).slice(0, 7);
-  $("#stressAccts").innerHTML = `<div class="sbars" style="grid-template-columns: 1fr 60px 90px">` + as.map(([k, a]) => `
-    <div>${esc(k)}</div><div class="num ${cls(a.d)}">${pct(a.d / a.v * 100)}</div><div class="num ${cls(a.d)}">${sgn(a.d)}</div>`).join("") + `</div>`;
-}
-function rerenderStress() {
-  const EX = new Set(DATA.settings?.excluded || []);
-  const P = DATA.positions.filter(p => !EX.has(p.account));
-  renderStress(P, sum(P, p => p.value));
-}
-document.querySelectorAll("#stress .seg button").forEach(b => b.onclick = () => {
-  scenario = b.dataset.sc;
-  document.querySelectorAll("#stress .seg button").forEach(x => x.classList.toggle("on", x === b));
-  $("#customCtl").hidden = scenario !== "custom";
-  if (DATA) rerenderStress();
-});
-["sx", "by"].forEach(id => $("#" + id).oninput = () => {
-  $("#sxv").textContent = "−" + $("#sx").value + "%";
-  $("#byv").textContent = (+$("#by").value > 0 ? "+" : "") + $("#by").value + "%";
-  if (DATA) rerenderStress();
-});
 
 function historyPoints() {
   const EX = new Set(DATA.settings?.excluded || []);
@@ -1985,13 +1762,16 @@ function drawHistory(hist) {
 $("#refresh").onclick = load;
 
 // ---- navigation (hash routes: #overview, #holdings, #yearend …)
-const VIEWS = ["overview", "alerts", "accounts", "holdings", "exposure", "performance", "rebalance", "projection", "stress", "income", "harvest", "gains", "yearend", "setup", "location", "ladder", "newcash"];
-const OLD = { rebal: "rebalance", tlh: "harvest", proj: "projection", histpane: "performance", expo: "exposure" };
-const GROUPS = { Portfolio: ["accounts", "holdings", "exposure", "location", "ladder", "performance"], Plan: ["rebalance", "newcash", "projection", "stress", "income"], Taxes: ["harvest", "gains", "yearend"] };
+const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "performance", "invest", "harvest", "taxyear", "setup"];
+const OLD = { rebal: "invest", tlh: "harvest", proj: "overview", histpane: "performance", expo: "allocation",      // old links & bookmarks
+  accounts: "holdings", exposure: "allocation", location: "allocation", stress: "allocation", rebalance: "invest", newcash: "invest",
+  projection: "overview", income: "performance", gains: "taxyear", yearend: "taxyear" };
+const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance"], Taxes: ["harvest", "gains", "yearend"] };
 let VIEW = "overview";
 function openDrawer(pane) { location.hash = "/" + (OLD[pane] || pane); }
 const route = () => location.hash.replace(/^#\/?/, "");      // older links inside panes
 function showView(v, scroll = true) {
+  v = OLD[v] || v;
   if (!VIEWS.includes(v)) v = "overview";
   VIEW = v;
   document.querySelectorAll("[data-view]").forEach(el => el.hidden = el.dataset.view !== v);
@@ -2006,8 +1786,6 @@ function showView(v, scroll = true) {
   if (scroll) scrollTo(0, 0);
   if (!DATA) return;
   render();
-  if (v === "projection") setTimeout(() => { initProjForm(); runProjection(); }, 0);
-  if (v === "performance") setTimeout(drawSymbol, 0);
   if (v === "setup") renderSetup();
 }
 addEventListener("hashchange", () => showView(route()));

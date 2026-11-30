@@ -169,7 +169,7 @@ def compute(rows, cfg, *, excluded=(), price_stats=None, history=None, today=Non
             when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days ({m.strftime('%b %-d')})"
             add(f"{base}:{stage}", level, "Calendar", f"{what} matures {when} – {money(r['value'])}",
                 f"In {r['account']}. The money lands as cash – decide now: roll it into a new bond/CD, or use it to "
-                f"rebalance (Plan → New cash). See Portfolio → Bonds & CDs.")
+                f"rebalance (Invest). See Bonds, CDs & Cash.")
         elif -14 <= days < 0 and r.get("manual_id"):
             add(f"{base}:update", "medium", "Calendar", f"{what} matured {m.strftime('%b %-d')} – update it",
                 f"{money(r['value'])} in {r['account']}. Renewed? Edit the maturity date and APY. Paid out? Remove it and "
