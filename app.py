@@ -30,6 +30,7 @@ PORT = int(os.environ.get("PORTFOLIO_PORT", "8765"))
 MOCK = os.environ.get("PORTFOLIO_MOCK") == "1"
 QUOTE_TTL = 30  # seconds
 MARKET_SYMBOLS = [("ES=F", "S&P 500 fut"), ("NQ=F", "Nasdaq fut"), ("YM=F", "Dow fut"), ("^VIX", "VIX")]
+INDEX_SYMBOLS = [("^GSPC", "S&P 500"), ("^IXIC", "Nasdaq"), ("^DJI", "Dow"), ("^VIX", "VIX")]   # shown while the market is open
 
 # ----------------------------------------------------------------- parsing
 def num(s):
@@ -51,7 +52,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 37
+VERSION = 38
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1555,7 +1556,7 @@ def build():
             oldest = min(p["data_date"] for p in positions if id(p) in est_mix)
             _bench["need_from"] = min(oldest, _bench.get("need_from") or oldest)
             refresh_bench(oldest)
-    quotes = get_quotes(tickers + [m[0] for m in MARKET_SYMBOLS] + (list(PROXIES) if est_mix else []))
+    quotes = get_quotes(tickers + sorted({m[0] for m in MARKET_SYMBOLS + INDEX_SYMBOLS}) + (list(PROXIES) if est_mix else []))
     states = [quotes[t]["state"] for t in tickers if t in quotes and quotes[t].get("ok")]
     state = max(set(states), key=states.count) if states else "UNKNOWN"
 
@@ -1599,7 +1600,7 @@ def build():
                         apy=p.get("apy"), exdiv=q.get("exdiv") if live else None)
 
     market = []
-    for sym, label in MARKET_SYMBOLS:
+    for sym, label in (INDEX_SYMBOLS if state == "REGULAR" else MARKET_SYMBOLS):   # futures only outside regular hours
         q = quotes.get(sym)
         if q and q.get("ok"):
             last = q["ext_price"] if q.get("ext_price") and sym.startswith("^") else q["price"]
