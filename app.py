@@ -638,7 +638,8 @@ def realized_summary(settings, rows):
     # with trade history we know which accounts really had uncovered sales; only flag those
     # (no sales this year, or RSU sales already in a stock-plan file -> nothing missing)
     cov, uncovered = db.activity_coverage(), {g["account"] for g in s["since"]}
-    s["missing"] = [a for a in s["missing"] if a not in cov or a in uncovered]
+    synced = {r["account"] for r in rows if r.get("synced")}     # SnapTrade sends their full history: none = no sales
+    s["missing"] = [a for a in s["missing"] if a in uncovered or (a not in cov and a not in synced)]
     return s
 
 def sales_since(files, names, rows, year):
