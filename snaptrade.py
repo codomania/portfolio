@@ -110,7 +110,24 @@ def last4(s):
     d = re.sub(r"\D", "", str(s or ""))
     return d[-4:] if len(d) >= 4 else ""
 
-KNOWN = [("fidelity", "Fidelity"), ("e*trade", "E*TRADE"), ("etrade", "E*TRADE"), ("bank of america", "Bank of America"),
+def acct_last4(a):
+    """Last 4 digits of an account number. Some brokers (E*TRADE) send a scrambled masked number like '****mUWQ'
+    and the real one only in institution_account_id, so use the first field that actually has digits."""
+    for f in ("masked_account_number", "institution_account_id", "number"):
+        v = last4(a.get(f))
+        if v:
+            return v
+    return ""
+
+def strip_broker(label, broker):
+    """'E*Trade Individual Brokerage' under broker 'E*TRADE' -> 'Individual Brokerage' (no 'E*TRADE E*Trade …')."""
+    want, words = re.sub(r"[^a-z]", "", broker.lower()), label.split()
+    for i in range(1, min(4, len(words) - 1) + 1):
+        if re.sub(r"[^a-z]", "", " ".join(words[:i]).lower()) == want:
+            return " ".join(words[i:])
+    return label
+
+KNOWN = [("fidelity", "Fidelity"), ("e*trade", "E*TRADE"), ("etrade", "E*TRADE"), ("e-trade", "E*TRADE"), ("e trade", "E*TRADE"), ("bank of america", "Bank of America"),
          ("merrill", "Merrill"), ("wells fargo", "Wells Fargo"), ("chase", "Chase"), ("schwab", "Schwab"),
          ("vanguard", "Vanguard"), ("robinhood", "Robinhood"), ("marcus", "Marcus"), ("ally", "Ally")]
 
@@ -362,15 +379,15 @@ class Sync:
             per_broker, out_accts, notes, cost_kinds, broker_mode = {}, [], [], set(), {}
             acts = {}
             skipped = []
-            snap4 = {last4(a.get("masked_account_number") or a.get("institution_account_id") or a.get("number")) for a in accts}
+            snap4 = {acct_last4(a) for a in accts}
             for a in accts:
                 kind = a.get("kind", "investment")
                 if a.get("status") in ("closed", "archived"):
                     continue
                 conn = conns.get(a.get("connection_id")) or {}
                 broker = _broker_label((conn.get("brokerage") or {}).get("name") if isinstance(conn.get("brokerage"), dict) else conn.get("name"))
-                l4 = last4(a.get("masked_account_number") or a.get("institution_account_id") or a.get("number"))
-                label = clean_label(a.get('display_name') or a.get('raw_type') or 'Account')
+                l4 = acct_last4(a)
+                label = strip_broker(clean_label(a.get('display_name') or a.get('raw_type') or 'Account'), broker)
                 if kind not in ("investment", "deposit"):
                     skipped.append(f"{broker} {label} …{l4} ({kind.replace('_', ' ')})")
                     continue
