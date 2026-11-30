@@ -351,8 +351,6 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
 .nu.soon { border-left-color: var(--c4); } .nu.now { border-left-color: var(--down); }
 .nu .cd { font-size: 22px; font-weight: 650; line-height: 1.1; } .nu .cd small { font-size: 12px; font-weight: 500; color: var(--ink2); }
 .nu .amt { font-weight: 600; margin-top: 4px; } .nu .wh { font-size: 12px; color: var(--ink2); }
-#ladTL { width: 100%; height: 320px; display: block; }
-#ladTL rect.b { cursor: default; } #ladTL rect.b:hover { opacity: .8; }
 @media (max-width: 700px) { .nextup { grid-template-columns: 1fr 1fr; } }
 .ybars { display: grid; grid-template-columns: 50px 1fr 110px; gap: 6px 10px; align-items: center; font-size: 13px; }
 @media (max-width: 700px) { .kpis4 { grid-template-columns: repeat(2, 1fr); } .lg .hide-sm { display: none; } }
@@ -668,7 +666,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 41;
+const APP_VERSION = 42;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1032,7 +1030,6 @@ function renderLadder() {
   const rates = Object.entries(L.rates || {}).filter(([, v]) => v > 0 && v < 20);
   const day = d => new Date(d + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
   const what = i => `${i.kind}${i.issuer ? " · " + esc(i.issuer) : ""}`;
-  const KC = { Treasury: "var(--c1)", CD: "var(--c3)", Bond: "var(--c2)" };
   const next = L.items.filter(i => i.days >= 0).slice(0, 4);
   const cards = next.map(i => `<div class="nu ${i.days <= 3 ? "now" : i.days <= 14 ? "soon" : ""}">
       <div class="cd">${i.days === 0 ? "Today" : i.days === 1 ? "Tomorrow" : i.days < 60 ? `${i.days} <small>days</small>` : `${(i.days / 30.4).toFixed(0)} <small>months</small>`}</div>
@@ -1049,9 +1046,6 @@ function renderLadder() {
       <div><div class="lbl">Average time left</div><div class="v">${L.avg_years.toFixed(1)} yrs</div></div>
     </div>
     <h3 class="sub">Next up</h3><div class="nextup">${cards || `<div class="empty">Nothing maturing.</div>`}</div>
-    <h3 class="sub">Timeline <span class="meta">each bar is one CD / Treasury, in the order they mature – height = amount</span></h3>
-    <div class="legend3">${Object.keys(KC).filter(k => L.items.some(i => i.kind === k)).map(k => `<span style="--c:${KC[k]}">${k === "Treasury" ? "Treasuries" : k + "s"}</span>`).join("")}</div>
-    <svg id="ladTL" role="img" aria-label="Maturity timeline"></svg>
     ${rates.length ? `<p class="hint">Treasury yields today: ${rates.map(([k, v]) => `${k} <b>${v.toFixed(2)}%</b>`).join(" · ")} – roughly what maturing money could earn if you roll it into a new rung.</p>` : ""}
     <h3 class="sub" style="margin-top:14px">Each holding</h3>
     <table class="list"><thead><tr><th style="text-align:left">Matures</th><th style="text-align:left">What</th><th class="hide-sm" style="text-align:left">Account</th><th>Rate</th><th>Value</th></tr></thead><tbody>
@@ -1063,7 +1057,6 @@ function renderLadder() {
     <p class="hint">Alerts remind you ${DATA.settings.alerts.maturity_days} days ahead, again 2 weeks before and 3 days before, and when the payout lands as cash.
       When something matures the cash stays in the same account: roll it into a new rung (Treasuries are exempt from state tax; CDs aren't) or use it to rebalance (Plan → New cash).
       ${L.bond_funds ? `Bond funds (${usd(L.bond_funds)}) have no maturity date and aren't shown.` : ""} Values are today's market value.</p>`;
-  drawLadder(L.items.filter(i => i.days >= 0), KC);
   hoverTips(el);
 }
 const SAFE_COL = { treasury: "var(--c1)", cd: "var(--c3)", bond: "var(--c2)", bondfund: "#8a6fd6",
@@ -1089,35 +1082,6 @@ function safeHtml(S) {
     <p class="hint" style="margin-top:8px">Hover a slice or row to see the accounts. Cash inside IRAs/Roth/HSA can't be spent without tax and penalties,
       so it only earns money-market interest until you invest it – see Plan → New cash.</p></div></div>`;
 }
-function drawLadder(items, KC) {
-  const svg = $("#ladTL"); if (!svg || !items.length) return;
-  const W = Math.max(320, svg.clientWidth || 900), H = 320, m = { l: 6, r: 6, t: 8, b: 46 };
-  const n = items.length, cw = (W - m.l - m.r) / n, bw = Math.max(10, Math.min(46, cw * 0.62));
-  const narrow = cw < 56, vmax = Math.max(...items.map(i => i.value)) || 1, maxH = narrow ? 90 : 120, base = H - m.b;
-  const short = v => mny(v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : "$" + Math.round(v / 1000) + "K");
-  const rate = i => i.rate != null && !narrow ? " " + i.rate.toFixed(2) + "%" : "";
-  const name = i => i.kind === "Treasury" ? `Treasury${rate(i)}` : `${i.issuer || i.kind}${i.kind === "CD" ? " CD" : ""}${rate(i)}`;
-  let g = `<line x1="${m.l}" x2="${W - m.r}" y1="${base}" y2="${base}" stroke="var(--axis)"/>`, prevY = null;
-  items.forEach((i, k) => {
-    const cx = m.l + k * cw + cw / 2, x = cx - bw / 2, h = Math.max(6, maxH * i.value / vmax), y = base - h;
-    const d = new Date(i.matures + "T12:00:00"), yr = d.getFullYear();
-    if (yr !== prevY) {      // year divider
-      if (prevY !== null) g += `<line x1="${m.l + k * cw}" x2="${m.l + k * cw}" y1="${m.t}" y2="${H - 4}" stroke="var(--grid)" stroke-dasharray="3 3"/>`;
-      g += `<text x="${m.l + k * cw + 3}" y="${H - 4}" font-size="11" font-weight="600" fill="var(--ink2)">${yr}</text>`;
-      prevY = yr;
-    }
-    const col = i.days <= 3 ? "var(--down)" : i.days <= 14 ? "var(--c4)" : KC[i.kind] || "var(--c2)";
-    const tip = `<b>${esc(name(i))}</b><br>${usd(i.value)} · matures ${d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })} (${i.days} days)<br>${esc(i.account)}`;
-    g += `<rect class="b" x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="${col}" data-tip="${esc(tip)}"/>`;
-    // the label stands up from the top of the bar: what it is · amount
-    g += `<text transform="translate(${cx + 4},${y - 6}) rotate(-90)" font-size="${cw < 34 ? 10 : 11.5}" fill="var(--ink)">${esc(name(i))} · <tspan font-weight="600">${short(i.value)}</tspan></text>`;
-    g += `<text x="${cx}" y="${base + 15}" text-anchor="middle" font-size="10.5" fill="var(--ink2)">${d.toLocaleDateString([], { month: "short", day: "numeric" })}</text>`;
-    g += `<text x="${cx}" y="${base + 28}" text-anchor="middle" font-size="10" fill="${i.days <= 14 ? col : "var(--muted)"}" font-weight="${i.days <= 14 ? 600 : 400}">${i.days === 0 ? "today" : i.days < 60 ? i.days + "d" : Math.round(i.days / 30.4) + "mo"}</text>`;
-  });
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  svg.innerHTML = g;
-}
-
 let NC = { account: null, amount: null, new_money: false, result: null };
 function renderNewCash() {
   const el = $("#newcash"), T = DATA.account_types || {};
