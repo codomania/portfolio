@@ -614,7 +614,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 50;
+const APP_VERSION = 51;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1408,14 +1408,15 @@ function renderGains() {
       (short- and long-term) or the Tax Summary CSV; E*TRADE → Gains &amp; Losses; stock plan → G&amp;L (GL_Collapsed.xlsx).</div>`;
     return;
   }
-  const k = (l, v, sub) => `<div><div class="lbl">${l}</div><div style="font-size:24px;font-weight:600">${v}</div>${sub ? `<div class="flat">${sub}</div>` : ""}</div>`;
+  const k = (l, v, sub) => `<div><div class="lbl">${l}</div><div class="v">${v}</div><div class="flat">${sub || "&nbsp;"}</div></div>`;
   const ltRate = Math.round((G.marginal_lt || 0) * 1000) / 10;
   const hold = G.by_symbol.slice().sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
   el.innerHTML = `<h2>Realized gains &amp; tax <span class="meta">${yr} so far · from your brokers' gain/loss files</span></h2>
-    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0 10px">
-      ${k("Net realized", `<span class="${cls(G.net)}">${sgn(G.net)}</span>`)}
-      ${k("Short-term · Long-term", `<span class="${cls(G.st)}">${sgn(G.st)}</span> <span class="flat" style="font-weight:400">·</span> <span class="${cls(G.lt)}">${sgn(G.lt)}</span>`)}
-      ${k("Estimated tax on it", usd(G.total_tax), `federal ${usd(G.federal)} + NIIT ${usd(G.niit)}${G.state ? ` + state ${usd(G.state)}` : ""}`)}
+    <div class="kpis4">
+      ${k("Net realized", `<span class="${cls(G.net)}">${sgn(G.net)}</span>`, `${G.lots.filter(l => !l.symbol.startsWith("(")).length} sales`)}
+      ${k("Short-term", `<span class="${cls(G.st)}">${sgn(G.st)}</span>`, "held a year or less")}
+      ${k("Long-term", `<span class="${cls(G.lt)}">${sgn(G.lt)}</span>`, "held over a year")}
+      ${k("Estimated tax", usd(G.total_tax), `federal ${usd(G.federal)} + NIIT ${usd(G.niit)}${G.state ? ` + state ${usd(G.state)}` : ""}`)}
     </div>
     ${G.carryforward > 0 ? `<p class="hint">Net loss: ${usd(G.loss_deduction)} offsets other income this year; ${usd(G.carryforward)} carries forward.</p>` : ""}
     ${G.missing.length || G.missing_terms.length ? `<p class="hint warnline">⚠ Not included yet: ${[...G.missing_terms, ...G.missing].map(esc).join(" · ")}. Import their gain/loss files for a complete number.</p>` : ""}
