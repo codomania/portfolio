@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 51
+VERSION = 52
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -635,6 +635,10 @@ def realized_summary(settings, rows):
     except Exception as e:
         s["since"] = []
         print("sales-since check failed:", str(e)[:150])
+    # with trade history we know which accounts really had uncovered sales; only flag those
+    # (no sales this year, or RSU sales already in a stock-plan file -> nothing missing)
+    cov, uncovered = db.activity_coverage(), {g["account"] for g in s["since"]}
+    s["missing"] = [a for a in s["missing"] if a not in cov or a in uncovered]
     return s
 
 def sales_since(files, names, rows, year):
