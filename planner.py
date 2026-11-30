@@ -478,6 +478,45 @@ def is_muni(r):
     return r["symbol"] in MUNI_SYMS or bool(MUNI.search(f"{r.get('name') or ''} {r.get('desc') or ''}"))
 
 
+# ----------------------------------------------------------------- safe money: bonds, CDs & cash
+BANKISH = re.compile(r"\b(BANK|CHECKING|SAVINGS|MARCUS|ALLY|CHASE|CREDIT UNION|SYNCHRONY|DISCOVER|CAPITAL ONE|AMEX|SOFI)\b", re.I)
+SAFE_CATS = [("treasury", "Treasuries", "held to maturity"), ("cd", "CDs", "held to maturity"),
+             ("bond", "Other bonds", "held to maturity"), ("bondfund", "Bond funds", "no maturity date"),
+             ("cash_taxable", "Cash in brokerage", "ready to invest – or spend"),
+             ("cash_sheltered", "Cash inside IRA / Roth / HSA", "can only be invested – idle until you do"),
+             ("cash_bank", "Bank cash", "spending & emergency money")]
+
+
+def safe_money(rows, excluded=()):
+    P = [r for r in rows if r["account"] not in set(excluded)]
+    cats = {k: dict(key=k, label=l, note=n, value=0.0, accounts={}) for k, l, n in SAFE_CATS}
+    for r in P:
+        t = account_type(r["account"], P)
+        if r["cash"]:
+            if t == "bank" or r.get("bank") or (t == "taxable" and BANKISH.search(r["account"])):
+                k = "cash_bank"
+            elif t in ("deferred", "taxfree", "edu"):
+                k = "cash_sheltered"
+            else:
+                k = "cash_taxable"
+        elif r.get("fixed") or r["symbol"] == "CD":
+            desc = r.get("desc") or ""
+            k = "cd" if r["symbol"] == "CD" or re.search(r"\bCD\b", desc) else "treasury" if TREAS.search(desc) else "bond"
+        elif bucket_split(r).get("Bonds") == 1.0:
+            k = "bondfund"
+        else:
+            continue
+        c = cats[k]
+        c["value"] += r["value"]
+        c["accounts"][r["account"]] = c["accounts"].get(r["account"], 0.0) + r["value"]
+    out = [dict(c, accounts=sorted(c["accounts"].items(), key=lambda x: -x[1])) for c in cats.values() if c["value"] >= 1]
+    total = sum(c["value"] for c in out)
+    port = sum(r["value"] for r in P)
+    return dict(cats=out, total=total, pct_of_portfolio=total / port if port else 0,
+                cash=sum(c["value"] for c in out if c["key"].startswith("cash")),
+                investable_cash=sum(c["value"] for c in out if c["key"] in ("cash_taxable", "cash_sheltered")))
+
+
 # ----------------------------------------------------------------- bond & CD ladder
 TREAS = re.compile(r"UNITED STATES TREAS|US TREAS|TREASURY", re.I)
 
@@ -513,7 +552,7 @@ def ladder(rows, excluded=(), today=None, rates=None):
     wrate = sum(i["value"] * i["rate"] for i in items if i["rate"] is not None) / (sum(i["value"] for i in items if i["rate"] is not None) or 1)
     wdays = sum(i["value"] * i["days"] for i in items) / tv if tv else 0
     funds = sum(r["value"] for r in P if bucket_split(r).get("Bonds") and not r.get("fixed") and r["symbol"] != "CD")
-    return dict(items=items, undated=undated, years=sorted(years.values(), key=lambda y: y["year"]), total=tv,
+    return dict(safe=safe_money(rows, excluded), items=items, undated=undated, years=sorted(years.values(), key=lambda y: y["year"]), total=tv,
                 avg_rate=wrate, avg_years=wdays / 365, next90=sum(i["value"] for i in items if i["days"] <= 90),
                 next365=sum(i["value"] for i in items if i["days"] <= 365), bond_funds=funds, rates=rates or {})
 

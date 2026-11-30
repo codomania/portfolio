@@ -338,6 +338,14 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
 .stack > i { display: block; height: 100%; }
 .legend3 { display: flex; gap: 14px; font-size: 12px; color: var(--ink2); margin: 6px 0 10px; flex-wrap: wrap; }
 .legend3 span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+.safe { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: center; margin: 6px 0 14px; }
+.safe svg { width: 230px; height: 230px; }
+.sl { display: grid; grid-template-columns: 14px 1fr auto 52px; gap: 2px 10px; align-items: baseline; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--grid); }
+.sl i { width: 11px; height: 11px; border-radius: 3px; display: block; transform: translateY(1px); }
+.sl small { grid-column: 2 / -1; color: var(--ink2); font-size: 12px; }
+.sl b { text-align: right; } .sl .p { text-align: right; color: var(--ink2); }
+.slg { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 10px 0 2px; }
+@media (max-width: 700px) { .safe { grid-template-columns: 1fr; justify-items: center; } .safe > div:last-child { width: 100%; } }
 .nextup { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0 14px; }
 .nu { border: 1px solid var(--border); border-left: 4px solid var(--c1); border-radius: 10px; padding: 10px 12px; }
 .nu.soon { border-left-color: var(--c4); } .nu.now { border-left-color: var(--down); }
@@ -386,7 +394,7 @@ footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
   <a href="#/holdings" data-nav="holdings"><i>≡</i>Holdings</a>
   <a href="#/exposure" data-nav="exposure"><i>◎</i>Exposure</a>
   <a href="#/location" data-nav="location"><i>⊞</i>Location</a>
-  <a href="#/ladder" data-nav="ladder"><i>▥</i>Bonds &amp; CDs</a>
+  <a href="#/ladder" data-nav="ladder"><i>▥</i>Bonds, CDs &amp; Cash</a>
   <a href="#/performance" data-nav="performance"><i>↗</i>Performance</a>
   <div class="grp">Plan</div>
   <a href="#/rebalance" data-nav="rebalance"><i>⚖</i>Rebalance</a>
@@ -660,7 +668,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 40;
+const APP_VERSION = 41;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1019,7 +1027,8 @@ function renderLocation() {
 function renderLadder() {
   const L = DATA.ladder, el = $("#ladder");
   if (!L || L.error) { el.innerHTML = `<h2>Bonds &amp; CDs</h2><div class="empty">${esc(L?.error || "No data yet.")}</div>`; return; }
-  if (!L.items.length && !L.undated.length) { el.innerHTML = `<h2>Bonds &amp; CDs</h2><div class="empty">No individual bonds, Treasuries or CDs.${L.bond_funds ? ` Bond funds: ${usd(L.bond_funds)} (no maturity date).` : ""}</div>`; return; }
+  const safe = safeHtml(L.safe);
+  if (!L.items.length && !L.undated.length) { el.innerHTML = `<h2>Bonds, CDs &amp; Cash</h2>${safe}<div class="empty">No individual bonds, Treasuries or CDs to ladder.</div>`; hoverTips(el); return; }
   const rates = Object.entries(L.rates || {}).filter(([, v]) => v > 0 && v < 20);
   const day = d => new Date(d + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
   const what = i => `${i.kind}${i.issuer ? " · " + esc(i.issuer) : ""}`;
@@ -1030,7 +1039,9 @@ function renderLadder() {
       <div class="wh">${day(i.matures)}</div>
       <div class="amt">${usd(i.value)} <span class="flat" style="font-weight:400">${i.rate != null ? "· " + i.rate.toFixed(2) + "%" : ""}</span></div>
       <div class="wh">${what(i)}${i.issuer === i.account.split(" …")[0] ? "" : " · " + esc(i.account.split(" …")[0].replace("Fidelity ", ""))}</div></div>`).join("");
-  el.innerHTML = `<h2>Bonds &amp; CDs <span class="meta">when your money comes back</span></h2>
+  el.innerHTML = `<h2>Bonds, CDs &amp; Cash <span class="meta">your safe money, and when bonds and CDs come back</span></h2>
+    ${safe}
+    <h3 class="sub" style="margin-top:6px">Maturities</h3>
     <div class="kpis4">
       <div><div class="lbl">Held to maturity</div><div class="v">${usd(L.total)}</div><div class="flat">${L.items.length} bonds / CDs · avg ${L.avg_rate.toFixed(2)}%</div></div>
       <div><div class="lbl">Next 90 days</div><div class="v">${usd(L.next90)}</div></div>
@@ -1054,6 +1065,29 @@ function renderLadder() {
       ${L.bond_funds ? `Bond funds (${usd(L.bond_funds)}) have no maturity date and aren't shown.` : ""} Values are today's market value.</p>`;
   drawLadder(L.items.filter(i => i.days >= 0), KC);
   hoverTips(el);
+}
+const SAFE_COL = { treasury: "var(--c1)", cd: "var(--c3)", bond: "var(--c2)", bondfund: "#8a6fd6",
+  cash_taxable: "var(--c4)", cash_sheltered: "color-mix(in srgb, var(--c4) 50%, var(--surface))", cash_bank: "#7d8996" };
+function safeHtml(S) {
+  if (!S || !S.cats.length) return "";
+  const T = S.total, cx = 115, cy = 115, r = 86, w = 30;
+  const arc = (a0, a1) => { const p = a => [cx + r * Math.sin(a), cy - r * Math.cos(a)]; const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0},${y0} A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1},${y1}`; };
+  const tipOf = c => `<b>${esc(c.label)}: ${usd(c.value)}</b><br>` + c.accounts.map(([a, v]) => `${esc(a)} · ${usd(v)}`).join("<br>");
+  let a = 0, g = "";
+  S.cats.forEach(c => { const f = c.value / T, a1 = a + f * 2 * Math.PI;
+    if (f > 0.003) g += `<path d="${arc(a + 0.01, a1 - 0.01)}" stroke="${SAFE_COL[c.key]}" stroke-width="${w}" fill="none" data-tip="${esc(tipOf(c))}"/>`; a = a1; });
+  g += `<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="22" font-weight="650" fill="var(--ink)">${mny(T >= 1e6 ? "$" + (T / 1e6).toFixed(2) + "M" : "$" + Math.round(T / 1000) + "K")}</text>
+        <text x="${cx}" y="${cy + 17}" text-anchor="middle" font-size="11.5" fill="var(--muted)">${(S.pct_of_portfolio * 100).toFixed(0)}% of net worth</text>`;
+  const row = c => `<div class="sl" data-tip="${esc(tipOf(c))}"><i style="background:${SAFE_COL[c.key]}"></i><span>${esc(c.label)}</span><b>${usd(c.value)}</b><span class="p">${(c.value / T * 100).toFixed(0)}%</span><small>${esc(c.note)}</small></div>`;
+  const grp = (title, keys) => { const cs = S.cats.filter(c => keys.includes(c.key)); if (!cs.length) return "";
+    return `<div class="slg">${title} · ${usd(cs.reduce((s, c) => s + c.value, 0))}</div>` + cs.map(row).join(""); };
+  return `<div class="safe"><svg viewBox="0 0 230 230" role="img" aria-label="Bonds, CDs and cash">${g}</svg><div>
+    ${grp("Bonds & CDs", ["treasury", "cd", "bond", "bondfund"])}
+    ${grp("Cash you can invest", ["cash_taxable", "cash_sheltered"])}
+    ${grp("Bank cash", ["cash_bank"])}
+    <p class="hint" style="margin-top:8px">Hover a slice or row to see the accounts. Cash inside IRAs/Roth/HSA can't be spent without tax and penalties,
+      so it only earns money-market interest until you invest it – see Plan → New cash.</p></div></div>`;
 }
 function drawLadder(items, KC) {
   const svg = $("#ladTL"); if (!svg || !items.length) return;
