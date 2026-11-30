@@ -614,7 +614,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 52;
+const APP_VERSION = 53;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1409,14 +1409,15 @@ function renderGains() {
     return;
   }
   const k = (l, v, sub) => `<div><div class="lbl">${l}</div><div class="v">${v}</div><div class="flat">${sub || "&nbsp;"}</div></div>`;
-  const ltRate = Math.round((G.marginal_lt || 0) * 1000) / 10;
+  const ltRate = Math.round((G.marginal_lt || 0) * 1000) / 10, noInc = !T.other_income;
   const hold = G.by_symbol.slice().sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
   el.innerHTML = `<h2>Realized gains &amp; tax <span class="meta">${yr} so far · from your brokers' gain/loss files</span></h2>
     <div class="kpis4">
       ${k("Net realized", `<span class="${cls(G.net)}">${sgn(G.net)}</span>`, `${G.lots.filter(l => !l.symbol.startsWith("(")).length} sales`)}
       ${k("Short-term", `<span class="${cls(G.st)}">${sgn(G.st)}</span>`, "held a year or less")}
       ${k("Long-term", `<span class="${cls(G.lt)}">${sgn(G.lt)}</span>`, "held over a year")}
-      ${k("Estimated tax", usd(G.total_tax), `federal ${usd(G.federal)} + NIIT ${usd(G.niit)}${G.state ? ` + state ${usd(G.state)}` : ""}`)}
+      ${noInc ? k("Estimated tax", `<span class="flat">—</span>`, `<button class="link" id="taxSet" style="padding:0">add your household income</button>`)
+        : k("Estimated tax", usd(G.total_tax), `federal ${usd(G.federal)} + NIIT ${usd(G.niit)}${G.state ? ` + state ${usd(G.state)}` : ""}`)}
     </div>
     ${G.carryforward > 0 ? `<p class="hint">Net loss: ${usd(G.loss_deduction)} offsets other income this year; ${usd(G.carryforward)} carries forward.</p>` : ""}
     ${G.missing.length || G.missing_terms.length ? `<p class="hint warnline">⚠ Not included yet: ${[...G.missing_terms, ...G.missing].map(esc).join(" · ")}. Import their gain/loss files for a complete number.</p>` : ""}
@@ -1442,16 +1443,18 @@ function renderGains() {
                 <td class="r ${cls(l.gain)}">${sgn(l.gain)}${l.wash ? ` <span class="tag" title="Loss disallowed by a wash sale – added to the replacement shares' basis">wash</span>` : ""}</td></tr>`; }).join("")}</tbody></table>
               ${new Set(lots.map(l => l.account)).size > 1 ? "" : `<div class="hint" style="margin:0 0 8px 18px">${esc(lots[0].account)}</div>`}</td></tr>`); }).join("")}</tbody></table>
     <p class="hint">Click a holding to see each sale: when it was bought and sold, at what price, and the gain.${G.lots.some(l => l.note === "RS") ? " RSU lots: the buy price is the share price on the vest date (that's your cost basis)." : ""} Hover a sale for its account.</p>
-    <p class="hint">Taxed as: long-term at about <b>${ltRate}%</b> (federal + 3.8% NIIT${G.state ? " + state" : ""}), short-term at your ordinary rate, losses netted against gains
+    ${noInc ? `<p class="hint warnline">To estimate the tax, add your household income (wages etc.) – it decides your bracket: long-term gains are taxed at 0%, 15% or 20% (+3.8% NIIT) depending on it.</p>` : ""}
+    <p class="hint"${noInc ? " hidden" : ""}>Taxed as: long-term at about <b>${ltRate}%</b> (federal + 3.8% NIIT${G.state ? " + state" : ""}), short-term at your ordinary rate, losses netted against gains
       (${T.filing === "single" ? "single" : "married filing jointly"}${T.other_income ? `, ~${usd(T.other_income)} other income` : ""}). Your wages only set the bracket – their tax is withheld at source and isn't counted here.
       <button class="link" id="taxEdit">change</button></p>
-    <form id="taxForm" class="su-form" hidden>
+    <form id="taxForm" class="su-form"${noInc ? "" : " hidden"}>
       <label>Filing<select name="filing"><option value="mfj">Married filing jointly</option><option value="single">Single</option></select></label>
       <label>Household income (excl. these gains)<input name="other_income" inputmode="decimal" value="${T.other_income ?? ""}"></label>
       <label>State tax on gains (%)<input name="state_rate" inputmode="decimal" value="${T.state_rate ?? 0}"></label>
       <button class="primary" type="submit">Update</button></form>`;
   const f = $("#taxForm"); f.filing.value = T.filing || "mfj";
   $("#taxEdit").onclick = () => { f.hidden = !f.hidden; };
+  if ($("#taxSet")) $("#taxSet").onclick = () => { f.hidden = false; f.other_income.focus(); };
   f.onsubmit = async e => { e.preventDefault(); try { await api("/api/tax", Object.fromEntries(new FormData(f))); load(); } catch (err) { alertMsg(err); } };
   el.querySelectorAll("tr[data-gl]").forEach(tr => tr.onclick = () => { const k = tr.dataset.gl; openGain.has(k) ? openGain.delete(k) : openGain.add(k); renderGains(); });
 }

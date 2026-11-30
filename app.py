@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 52
+VERSION = 53
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -537,12 +537,37 @@ DEMO = [  # account, symbol, description, quantity, cost_basis
     ("Demo 401(k) …3333", "BND", "Vanguard Total Bond Market ETF", 100, 7400),
     ("Demo HSA …4444", "VTI", "Vanguard Total Stock Market ETF", 20, 5000), ("Demo HSA …4444", "CASH", "Cash", 1500, 1500)]
 
+def demo_sales():
+    """A few made-up sales this year (Fidelity gain/loss format) so the Tax year page has something to show."""
+    today = date.today()
+    d = lambda days: max(date(today.year, 1, 2), today - timedelta(days=days)).strftime("%m/%d/%Y")
+    st = [("VXUS(922042775)", "VANGUARD TOTAL INTL STOCK ETF", 50, "02/03/" + str(today.year), d(40), 3400, 3650),
+          ("MSFT(594918104)", "MICROSOFT CORP", 5, "01/10/" + str(today.year), d(120), 2150, 1730)]
+    lt = [("AAPL(037833100)", "APPLE INC", 20, "03/15/2019", d(75), 4600, 1300),
+          ("VTI(922908769)", "VANGUARD TOTAL STOCK MARKET ETF", 30, "06/01/2018", d(200), 9000, 4200)]
+    def csv_text(term, lots):
+        import io
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["Symbol(CUSIP)", "Security Description", "Quantity", "Date Acquired", "Date Sold", "Proceeds", "Cost Basis", f"{term} Term Gain/Loss"])
+        for s, n, q, a, sd, p, c in lots:
+            g = p - c
+            w.writerow([s, n, q, a, sd, f"${p:,.2f}", f"${c:,.2f}", f"{'+' if g >= 0 else '-'}${abs(g):,.2f}"])
+        return buf.getvalue()
+    return {"Realized_Gain_Loss_Account_DEMO1111_shortTerm.csv": csv_text("Short", st),
+            "Realized_Gain_Loss_Account_DEMO1111_longTerm.csv": csv_text("Long", lt)}
+
 def set_demo(on):
     f = DEMO_DIR / "demo_positions.csv"
     if on:
         DEMO_DIR.mkdir(parents=True, exist_ok=True)
         f.write_text("account,symbol,description,quantity,cost_basis\n" + "".join(f"{a},{s},{d},{q},{c}\n" for a, s, d, q, c in DEMO))
+        REALIZED_DIR.mkdir(parents=True, exist_ok=True)
+        for name, text in demo_sales().items():
+            (REALIZED_DIR / name).write_text(text)
     else:
+        for x in REALIZED_DIR.glob("*DEMO1111*") if REALIZED_DIR.is_dir() else []:
+            x.unlink()
         files = list(DEMO_DIR.glob("*.csv")) if DEMO_DIR.is_dir() else []
         for x in files:
             x.unlink()
