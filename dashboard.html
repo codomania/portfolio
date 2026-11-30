@@ -320,6 +320,7 @@ body { --side: 228px; }
 footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
 .warn { color: var(--down); }
 /* location / ladder / new cash / scorecard */
+tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top: 4px; padding-bottom: 4px; }
 .lg { width: 100%; font-size: 13px; }
 .lg td, .lg th { padding: 7px 8px; text-align: right; }
 .lg td:first-child, .lg th:first-child { text-align: left; }
@@ -616,7 +617,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 44;
+const APP_VERSION = 45;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -791,6 +792,7 @@ $("#expandAll").onclick = () => {
   if (openAccts.size >= all.length) openAccts.clear(); else all.forEach(a => openAccts.add(a));
   render();
 };
+const openLots = new Set();
 function drawByAccount(P, total, extLbl, dayLbl) {
   const accts = {};
   for (const p of P) {
@@ -799,8 +801,8 @@ function drawByAccount(P, total, extLbl, dayLbl) {
     if (p.gain != null) { A.g += p.gain; A.c += p.cost; }
     const key = p.cash ? "CASH" : p.symbol;
     const it = (A.items[key] ??= { symbol: key, name: p.cash ? "Cash & money market" : p.name, qty: 0, value: 0, cost: 0, costKnown: !p.cash, day: 0, ext: 0,
-      price: p.price, prev: p.prev_close, ext_price: p.ext_price, live: p.live, est: p.est, cash: p.cash, synced: p.synced, data_date: p.data_date, broker: p.broker });
-    it.qty += p.qty; it.value += p.value; it.day += p.day; it.ext += p.ext_move || 0;
+      price: p.price, prev: p.prev_close, ext_price: p.ext_price, live: p.live, est: p.est, cash: p.cash, synced: p.synced, data_date: p.data_date, broker: p.broker, parts: [] });
+    it.qty += p.qty; it.value += p.value; it.day += p.day; it.ext += p.ext_move || 0; it.parts.push(p);
     if (p.cost == null || p.cash) it.costKnown = false; else it.cost += p.cost;
   }
   const list = Object.values(accts).sort((a, b) => b.v - a.v);
@@ -825,13 +827,22 @@ function drawByAccount(P, total, extLbl, dayLbl) {
     if (isOpen) {
       const lim = fullAccts.has(A.name) ? items.length : 25;
       for (const it of items.slice(0, lim)) {
-        const m = extLbl ? it.extPct : it.dayPct;
-        html += `<tr class="acct-row"><td class="symcell"><span class="caret"></span><b>${esc(it.symbol)}</b> <span>${esc(String(it.name).slice(0, 34))}</span></td>
-          <td>${it.cash ? "" : shares(it.qty)}</td>
-          <td>${it.cash ? "" : usd(it.price, 2)}${it.est ? ' <span class="tag est" title="Estimated since your last Fidelity export">est.</span>' : it.cash ? "" : priceTag(it)}</td>
+        const m = extLbl ? it.extPct : it.dayPct, lk = A.name + "|" + it.symbol, multi = it.parts.length > 1, lotsOpen = openLots.has(lk);
+        html += `<tr class="acct-row${multi ? " has-lots" : ""}"${multi ? ` data-lots="${esc(lk)}"` : ""}><td class="symcell"><span class="caret">${multi ? (lotsOpen ? "▾" : "▸") : ""}</span><b>${esc(it.symbol)}</b> <span>${multi ? `${it.parts.length} ${it.symbol === "CD" ? "CDs" : it.cash ? "balances" : "lots"}` : esc(String(it.name).slice(0, 34))}</span></td>
+          <td>${it.cash || it.symbol === "CD" ? "" : shares(it.qty)}</td>
+          <td>${it.cash || it.symbol === "CD" ? "" : usd(it.price, 2)}${it.est ? ' <span class="tag est" title="Estimated since your last Fidelity export">est.</span>' : it.cash || it.symbol === "CD" ? "" : priceTag(it)}</td>
           <td class="${cls(m)}">${m == null ? "—" : pct(m)}</td><td>${usd(it.value)}</td><td>${it.costKnown ? usd(it.cost) : "—"}</td>
           <td class="${cls(it.gain)}">${it.gain == null ? "—" : sgn(it.gain)}</td><td class="${cls(it.gainPct)}">${pct(it.gainPct)}</td>
           <td><span class="wt"><i style="width:${Math.min(60, it.w / 100 * 120)}px"></i>${it.w.toFixed(1)}%</span></td></tr>`;
+        if (multi && lotsOpen) html += it.parts.slice().sort((a, b) => (a.matures || "").localeCompare(b.matures || "") || b.value - a.value).map((q, i) => {
+          const g = q.cost != null && !q.cash ? q.value - q.cost : null;
+          const what = q.symbol === "CD" ? `${q.apy != null ? q.apy + "% APY" : "CD"}${q.matures ? " · matures " + new Date(q.matures + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : ""}`
+            : q.cash ? esc(String(q.name || q.desc || "Cash").slice(0, 40))
+            : `Lot ${i + 1}${q.cost != null && q.qty ? ` · cost ${usd(q.cost / q.qty, 2)}/sh` : ""}${q.manual_id ? "" : " · " + esc(q.data_date || "")}`;
+          return `<tr class="acct-row lot-row"><td class="symcell"><span class="caret"></span><span class="flat">↳ ${what}</span></td>
+            <td>${q.cash || q.symbol === "CD" ? "" : shares(q.qty)}</td><td></td><td></td><td>${usd(q.value)}</td><td>${q.cost != null && !q.cash ? usd(q.cost) : "—"}</td>
+            <td class="${cls(g)}">${g == null ? "—" : sgn(g)}</td><td class="${cls(g)}">${g == null || !q.cost ? "" : pct(g / q.cost * 100)}</td>
+            <td class="flat">${A.v ? (q.value / A.v * 100).toFixed(1) + "%" : ""}</td></tr>`; }).join("");
       }
       if (items.length > lim) html += `<tr class="acct-row"><td colspan="9"><button class="link" data-more="${esc(A.name)}">Show all ${items.length} holdings</button></td></tr>`;
     }
@@ -840,6 +851,7 @@ function drawByAccount(P, total, extLbl, dayLbl) {
   $("#holdings").innerHTML = html;
   $("#holdings").querySelectorAll("tr.acct-head").forEach(tr => tr.onclick = () => { const a = tr.dataset.acct; openAccts.has(a) ? openAccts.delete(a) : openAccts.add(a); render(); });
   $("#holdings").querySelectorAll("[data-more]").forEach(b => b.onclick = e => { e.stopPropagation(); fullAccts.add(b.dataset.more); render(); });
+  $("#holdings").querySelectorAll("tr[data-lots]").forEach(tr => tr.onclick = () => { const k = tr.dataset.lots; openLots.has(k) ? openLots.delete(k) : openLots.add(k); render(); });
   $("#holdings").querySelectorAll("th[data-k]").forEach(th => th.onclick = () => { const k = th.dataset.k; if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = k === "symbol"; } render(); });
   $("#expandAll").textContent = openAccts.size >= list.length ? "Collapse all" : "Expand all";
 }
