@@ -614,7 +614,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 49;
+const APP_VERSION = 50;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1431,12 +1431,16 @@ function renderGains() {
           ? lots.map(l => `<tr class="lot-row"><td colspan="5" style="text-align:left" class="flat">↳ ${esc(l.account)}: <b class="${cls(l.gain)}">${sgn(l.gain)}</b> – total only, from Fidelity's Tax Summary.
               For each sale with its cost basis, download Fidelity → Accounts → Tax info → Realized Gain/Loss → <b>${b.term === "Long" ? "long" : "short"}-term</b> for this account and import it.</td></tr>`).join("")
           : `<tr class="lot-row"><td colspan="5" style="padding:0"><table class="list" style="font-size:12px;margin:0 0 6px 18px;width:calc(100% - 18px)">
-              <thead><tr><th style="text-align:left">Sold</th><th style="text-align:left" class="hide-sm">Account</th><th>Shares</th><th style="text-align:left">Acquired</th><th class="hide-sm">Proceeds</th><th>Cost basis</th><th>Gain / loss</th></tr></thead><tbody>
-              ${lots.map(l => `<tr><td style="text-align:left">${l.sold ? fmtDate(l.sold) : "—"}</td><td style="text-align:left" class="flat hide-sm">${esc(l.account)}</td>
-                <td class="r">${(l.qty || 0).toLocaleString("en-US", { maximumFractionDigits: 3 })}</td><td style="text-align:left" class="flat">${l.acquired ? esc(l.acquired) : "—"}</td>
-                <td class="r hide-sm">${usd(l.proceeds)}</td><td class="r">${usd(l.cost)}${l.qty && l.cost ? ` <span class="flat">(${usd(l.cost / l.qty, 2)}/sh)</span>` : ""}</td>
-                <td class="r ${cls(l.gain)}">${sgn(l.gain)}${l.wash ? ` <span class="tag" title="Loss disallowed by a wash sale – added to the replacement shares' basis">wash</span>` : ""}</td></tr>`).join("")}</tbody></table></td></tr>`); }).join("")}</tbody></table>
-    <p class="hint">Click a holding to see each sale with its cost basis.${G.lots.some(l => l.note === "RS") ? " RSU lots: cost basis is the value on the vest date." : ""}</p>
+              <thead><tr><th style="text-align:left">Bought</th><th>Buy price</th><th style="text-align:left">Sold</th><th>Sell price</th><th>Shares</th>
+                <th class="hide-sm">Cost basis</th><th class="hide-sm">Proceeds</th><th>Gain / loss</th></tr></thead><tbody>
+              ${lots.map(l => { const bp = l.qty && l.cost != null ? l.cost / l.qty : null, sp = l.qty && l.proceeds ? l.proceeds / l.qty : null;
+                return `<tr title="${esc(l.account)}"><td style="text-align:left" class="flat">${l.acquired ? esc(l.acquired) : "—"}</td><td class="r">${bp == null ? "—" : usd(bp, 2)}</td>
+                <td style="text-align:left">${l.sold ? new Date(l.sold + "T12:00:00").toLocaleDateString([], { month: "2-digit", day: "2-digit", year: "numeric" }) : "—"}</td><td class="r">${sp == null ? "—" : usd(sp, 2)}</td>
+                <td class="r">${(l.qty || 0).toLocaleString("en-US", { maximumFractionDigits: 3 })}</td>
+                <td class="r hide-sm flat">${usd(l.cost)}</td><td class="r hide-sm flat">${usd(l.proceeds)}</td>
+                <td class="r ${cls(l.gain)}">${sgn(l.gain)}${l.wash ? ` <span class="tag" title="Loss disallowed by a wash sale – added to the replacement shares' basis">wash</span>` : ""}</td></tr>`; }).join("")}</tbody></table>
+              ${new Set(lots.map(l => l.account)).size > 1 ? "" : `<div class="hint" style="margin:0 0 8px 18px">${esc(lots[0].account)}</div>`}</td></tr>`); }).join("")}</tbody></table>
+    <p class="hint">Click a holding to see each sale: when it was bought and sold, at what price, and the gain.${G.lots.some(l => l.note === "RS") ? " RSU lots: the buy price is the share price on the vest date (that's your cost basis)." : ""} Hover a sale for its account.</p>
     <p class="hint">Taxed as: long-term at about <b>${ltRate}%</b> (federal + 3.8% NIIT${G.state ? " + state" : ""}), short-term at your ordinary rate, losses netted against gains
       (${T.filing === "single" ? "single" : "married filing jointly"}${T.other_income ? `, ~${usd(T.other_income)} other income` : ""}). Your wages only set the bracket – their tax is withheld at source and isn't counted here.
       <button class="link" id="taxEdit">change</button></p>
