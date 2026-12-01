@@ -622,7 +622,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 58;
+const APP_VERSION = 60;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1062,49 +1062,62 @@ function renderConc() {
   if (C.error) { el.innerHTML = `<h2>Reduce concentration</h2><div class="empty">Couldn't work this out: ${esc(C.error)}</div>`; return; }
   const I = C.inputs || {}, P = v => `${(v * 100).toFixed(1).replace(/\.0$/, "")}%`;
   const sh = n => n >= 1 ? Math.round(n).toLocaleString() : n.toFixed(3);
-  const tRows = C.targets.map(t => {
-    const scale = Math.max(t.now, t.limit) * 1.25 || 1;
-    return `<div class="cc-row"><div class="cc-name"><b>${esc(t.kind === "company" ? t.key : t.name)}</b> <span class="flat">${esc(t.kind === "company" ? t.name : "industry: " + t.members.slice(0, 5).join(", ") + (t.members.length > 5 ? "…" : ""))}</span></div>
-      <div class="cc-bar" title="now ${t.now.toFixed(1)}% · after plan ${t.after.toFixed(1)}% · limit ${t.limit}%">
-        <i class="now" style="width:${t.now / scale * 100}%"></i><i class="aft" style="width:${t.after / scale * 100}%"></i><s style="left:${t.limit / scale * 100}%"></s></div>
-      <div class="num"><b class="down">${t.now.toFixed(1)}%</b> → ${t.after.toFixed(1)}% <span class="flat">limit ${t.limit}%</span></div></div>
-      ${t.short > 1 ? `<div class="hint" style="margin:-2px 0 6px">${usd(t.short)} more would need selling from accounts this plan can't trade (managed or retirement-plan accounts) or from funds.</div>` : ""}`;
-  }).join("");
-  const yr = y => {
-    const title = y.year == null ? "Later" : y.year == DATA.today.slice(0, 4) ? `${y.year} – this year` : String(y.year);
-    return `<div class="rb-acct"><h3 class="sub" style="margin:0 0 6px">${title} <span class="meta">sell ${usd(y.proceeds)} · gain ${usd(y.gain)} · tax ≈ ${usd(y.tax)}</span></h3>
-      <div style="overflow-x:auto"><table class="list"><thead><tr><th style="text-align:left">Sell</th><th style="text-align:left">Account · lot</th><th>Shares</th><th>Proceeds</th><th>Gain</th><th>Tax</th></tr></thead><tbody>
-      ${y.sales.map(s => `<tr><td style="text-align:left"><b>${esc(s.symbol)}</b></td>
-        <td style="text-align:left">${esc(s.account)}<br><span class="flat">${s.per == null ? "cost unknown" : s.manual ? `lot bought at $${s.per.toFixed(2)}/sh` : `avg cost $${s.per.toFixed(2)}/sh – sell the highest-cost lots`}${s.sheltered ? " · no tax in this account" : ""}</span></td>
-        <td class="r">${sh(s.shares)}</td><td class="r">${usd(s.proceeds)}</td><td class="r">${s.gain == null ? "—" : usd(s.gain)}</td>
-        <td class="r">${usd(s.tax)}${s.tax ? ` <span class="flat">${P(s.rate)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
-  };
   const thisYear = +DATA.today.slice(0, 4);
-  const hasNow = C.years.some(y => y.year === thisYear);
-  const big = (C.industries || []).slice(0, 3).map(g => `${esc(g.name)} ${g.pct.toFixed(1)}% <span class="flat">(${esc(g.members.slice(0, 4).join(", "))})</span>`).join(" · ");
-  el.innerHTML = `<h2>Reduce concentration <span class="meta">single companies or industries above your limits – what to sell, which lots and when</span></h2>
-    ${tRows || `<div class="empty" style="padding:8px 0">Nothing above your limits: no company over ${C.single_max}% and no industry over ${C.industry_max}% of net worth.</div>`}
-    ${big ? `<p class="hint">Biggest industries: ${big}</p>` : ""}
-    <form class="su-form" id="ccForm" style="margin-top:10px">
-      <label>Max in one industry (%)<input name="industry_max" inputmode="decimal" value="${I.industry_max ?? C.industry_max}" style="width:90px"></label>
-      <label>Next year's household income<input name="next_income" inputmode="decimal" value="${I.next_income ?? ""}" placeholder="${C.income0 ? Math.round(C.income0) : "e.g. 250000"}" style="width:170px"></label>
-      <button type="submit">Update plan</button></form>
-    <div class="msg" id="ccMsg"></div>
-    <p class="hint">One-company limit: ${C.single_max}% (Setup guide → targets). Both limits count what you hold directly and inside funds (their top holdings); an industry is checked once it has two or more companies.
-      Next year's income sets how much gain fits in the cheaper tax tier; blank uses this year's.</p>
-    ${C.years.length ? `<p class="hint"><b>Tax:</b> ${C.income0 ? `more long-term gains this year cost <b>${P(C.rate0)}</b>` : "set your income in Tax year for exact rates"}${C.income1 ? `; next year, with ${usd(C.income1)} income, the first <b>${C.room == null ? "any amount" : usd(C.room)}</b> of gains cost <b>${P(C.base_rate)}</b>` : ""}.
-      ${!hasNow ? `So nothing is sold this year – waiting until January is cheaper.` : ""}</p>
-      ${C.years.map(yr).join("")}
-      ${C.years.filter(y => y.year !== thisYear).length > 1 && C.all_next > C.spread + 100 ? `<p class="hint">Doing it all next year instead would cost about ${usd(C.all_next)} in tax instead of ${usd(C.spread)} spread out (${usd(C.all_next - C.spread)} more) – worth it if you'd rather cut the risk sooner.</p>` : ""}` : ""}
+  const lastYear = Math.max(thisYear, ...C.years.map(y => y.year));
+  const PH = { trim: `over ${C.single_max}%`, ease: `easing to ${C.ease_to}%`, industry: "industry" };
+  const bar = (now, after, ticks, scale) => `<div class="cc-bar" title="now ${now.toFixed(1)}% · after plan ${after.toFixed(1)}%">
+      <i class="now" style="width:${now / scale * 100}%"></i><i class="aft" style="width:${after / scale * 100}%"></i>${ticks.map((t, i) => `<s style="left:${t / scale * 100}%${i ? ";opacity:.45" : ""}"></s>`).join("")}</div>`;
+  const tRows = C.targets.map(t => {
+    if (t.kind === "company") {
+      const sc = Math.max(t.now, t.limit) * 1.2;
+      const what = t.now > t.limit + 0.05 ? `trim to ${t.limit}% within a year, then ease to ${t.ease_to}%` : `ease to ${t.ease_to}% within 3 years`;
+      return `<div class="cc-row"><div class="cc-name"><b>${esc(t.key)}</b> <span class="flat">${esc(t.name)}</span><div class="flat" style="font-size:12px">${what}</div></div>
+        ${bar(t.now, t.after, [t.limit, t.ease_to], sc)}
+        <div class="num"><b class="${t.now > t.limit + 0.05 ? "down" : ""}">${t.now.toFixed(1)}%</b> → ${t.after.toFixed(1)}% <span class="flat">of portfolio</span></div></div>
+        ${t.short > T_MIN ? `<div class="hint" style="margin:-2px 0 6px">${usd(t.short)} of it is in funds or accounts this plan can't trade (managed, 401(k)).</div>` : ""}`;
+    }
+    const sc = Math.max(t.now, t.limit) * 1.2;
+    return `<div class="cc-row"><div class="cc-name"><b>${esc(t.name)}</b> <span class="flat">${esc(t.members.slice(0, 5).join(", "))}</span>
+        <div class="flat" style="font-size:12px">${t.market ? `market ≈ ${t.market.toFixed(1)}% of stocks – ` : ""}limit ${t.limit.toFixed(0)}%, eased within 3 years</div></div>
+      ${bar(t.now, t.after, [t.limit], sc)}
+      <div class="num"><b>${t.now.toFixed(1)}%</b> → ${t.after.toFixed(1)}% <span class="flat">of stocks</span></div></div>
+      ${t.short > T_MIN ? `<div class="hint" style="margin:-2px 0 6px">${usd(t.short)} more sits in funds or accounts this plan can't trade.</div>` : ""}`;
+  }).join("");
+  const yr = y => `<div class="rb-acct"><h3 class="sub" style="margin:0 0 6px">${y.year === thisYear ? `${y.year} – this year` : y.year}
+      <span class="meta">sell ${usd(y.proceeds)} · gain ${usd(y.gain)}${y.tax != null ? ` · tax ≈ ${usd(y.tax)}` : ""}</span></h3>
+    <div style="overflow-x:auto"><table class="list"><thead><tr><th style="text-align:left">Sell</th><th style="text-align:left">Account · lot</th><th>Shares</th><th>Proceeds</th><th>Gain</th><th>Tax</th></tr></thead><tbody>
+    ${y.sales.map(s => `<tr><td style="text-align:left"><b>${esc(s.symbol)}</b><br><span class="flat" style="font-size:11px">${PH[s.phase]}</span></td>
+      <td style="text-align:left">${esc(s.account)}<br><span class="flat">${s.per == null ? "cost unknown" : s.manual ? `lot bought at $${s.per.toFixed(2)}/sh` : `avg cost $${s.per.toFixed(2)}/sh – sell the highest-cost lots`}${s.sheltered ? " · no tax in this account" : ""}</span></td>
+      <td class="r">${sh(s.shares)}</td><td class="r">${usd(s.proceeds)}</td><td class="r">${s.gain == null ? "—" : usd(s.gain)}</td>
+      <td class="r">${s.tax == null ? "—" : usd(s.tax)}${s.tax ? ` <span class="flat">${P(s.rate)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
+  const big = (C.industries || []).slice(0, 3).map(g => `${esc(g.name)} ${g.pct.toFixed(1)}%${g.market ? ` <span class="flat">(market ≈ ${g.market.toFixed(1)}%)</span>` : ""}`).join(" · ");
+  el.innerHTML = `<h2>Reduce concentration <span class="meta">standard guidance applied to what you hold – what to sell, which lots and when</span></h2>
+    ${tRows || `<div class="empty" style="padding:8px 0">Nothing concentrated: no company above ${C.ease_to}% and no industry above ${C.industry_mult}× its market weight.</div>`}
+    ${big ? `<p class="hint">Biggest industries, as % of your stocks: ${big}</p>` : ""}
+    <p class="hint"><b>The rules:</b> a company above ${C.single_max}% of the portfolio is trimmed to ${C.single_max}% within a year; above ${C.ease_to}% it's eased down
+      to ${C.ease_to}% within 3 years – at least a third a year, sooner when it still fits the cheaper tax tier. An industry with two or more companies is flagged above ${C.industry_mult}× its weight in the
+      US market (at least 10% of your stocks). Both count what you hold inside funds. Lots: tax-free accounts first, then losses, then the highest-cost lots.
+      Taxes only change the timing – the cheapest year inside that window – never stretch it.</p>
+    ${C.years.length ? `${C.known ? `<p class="hint"><b>Tax:</b> more long-term gains this year cost <b>${P(C.rate0)}</b>; next year${C.income1 ? ` (income ${usd(C.income1)})` : ""} the first
+        <b>${C.room == null ? "any amount" : usd(C.room)}</b> cost <b>${P(C.base_rate)}</b>.${C.years.every(y => y.year !== thisYear) ? " So nothing is sold this year – January is cheaper." : ""}</p>`
+      : `<p class="hint">Add your household income (Tax year page, or below) to see the tax and let the plan pick the cheapest year.</p>`}
+      ${C.years.map(yr).join("")}` : ""}
     ${C.notes.map(n => `<p class="hint">• ${esc(n)}</p>`).join("")}
-    ${C.avoid.length ? `<p class="hint">• Don't add more ${esc(C.avoid.join(", "))}${C.avoid_ind.length ? ` or funds focused on ${esc(C.avoid_ind.join(" / ").toLowerCase())}` : ""} with new money.</p>` : ""}
-    ${C.years.length ? `<p class="hint">Estimates at today's prices with ${DATA.gains?.tables_year || "current"} federal tax tables; lots without a purchase date are assumed long-term. Not tax advice – check with your CPA before selling.</p>` : ""}`;
+    <details style="margin-top:8px"><summary class="hint" style="cursor:pointer">Adjust the rules</summary>
+      <form class="su-form" id="ccForm" style="margin-top:8px">
+        <label>Trim above (%)<input name="single_max" inputmode="decimal" value="${C.single_max}" style="width:80px"></label>
+        <label>Ease down to (%)<input name="ease_to" inputmode="decimal" value="${I.ease_to ?? C.ease_to}" style="width:80px"></label>
+        <label>Industry: × market weight<input name="industry_mult" inputmode="decimal" value="${I.industry_mult ?? C.industry_mult}" style="width:80px"></label>
+        <label>Next year's income (optional)<input name="next_income" inputmode="decimal" value="${I.next_income ?? ""}" placeholder="${C.income0 ? Math.round(C.income0) : "for tax timing"}" style="width:160px"></label>
+        <button type="submit">Update plan</button></form><div class="msg" id="ccMsg"></div></details>
+    ${C.years.length ? `<p class="hint">Estimates at today's prices with ${DATA.gains?.tables_year || "current"} federal tax tables; lots without a purchase date are assumed long-term. Not tax or investment advice – check with your CPA before selling.</p>` : ""}`;
   const f = $("#ccForm");
   f.onsubmit = async e => { e.preventDefault();
-    try { await api("/api/conc", { next_income: f.next_income.value, industry_max: f.industry_max.value });
+    try { await api("/api/conc", Object.fromEntries(new FormData(f)));
       setMsg("#ccMsg", "Saved – recalculating…", true); await load(); }
     catch (err) { setMsg("#ccMsg", err.message, false); } };
 }
+const T_MIN = 100;
 
 function renderNewCash() {
   const el = $("#newcash"), T = DATA.account_types || {};

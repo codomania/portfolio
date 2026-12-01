@@ -636,16 +636,25 @@ def tax_on(tiers, used, amount):
     return tax
 
 
-def concentration(rows, expo, cfg, conc, industries, single_max, managed=(), excluded=(), realized_net=0.0, today=None):
-    """Where the portfolio is concentrated (one company, or one industry) and which lots to sell in which year
-    so the gains stay in the cheapest tax tier. conc: {next_income, industry_max}; industries: symbol -> Yahoo industry."""
+def concentration(rows, expo, cfg, conc, industries, single_max, managed=(), excluded=(), realized_net=0.0, today=None, market_top=()):
+    """Typical concentration guidance, applied to whatever is in the portfolio:
+    - a company above `single_max`% of the portfolio is trimmed to it within about a year;
+    - a company above `ease_to`% (default 5) is eased down to it over the next ~3 years ("a third a year");
+    - an industry (2+ companies) above `industry_mult` x its weight in the market (at least 10% of your stocks)
+      is eased down over ~3 years.
+    Lots: tax-free accounts first, then losses, then highest cost. Taxes only shift timing: sales use the cheapest
+    tax year within the window, but the window isn't stretched to save tax.
+    market_top: [(symbol, weight)] of a total-market fund, for industry weights."""
     from datetime import date
     today = today or date.today()
     ex, managed = set(excluded), set(managed)
     T = expo.get("total") or 0
+    S = (expo.get("buckets") or {}).get("stocks") or 0
     if not T:
         return None
-    ind_max = conc.get("industry_max") if conc.get("industry_max") is not None else 15.0
+    ease_to = conc.get("ease_to") if conc.get("ease_to") is not None else 5.0
+    ease_to = min(ease_to, single_max)
+    mult = conc.get("industry_mult") if conc.get("industry_mult") is not None else 2.0
     cos = {c["symbol"]: c for c in expo.get("companies", [])}
     types = {a: account_type(a, rows) for a in {r["account"] for r in rows}}
     gain_ratio = lambda l: ((l["value"] - l["cost"]) / l["value"]) if l["cost"] is not None else 9
@@ -665,15 +674,10 @@ def concentration(rows, expo, cfg, conc, industries, single_max, managed=(), exc
                             sheltered=t in ("deferred", "taxfree")))
         return out, skipped
 
-    # every sellable lot once; `left` tracks what is still unpicked
-    LOTS = {}
-    for sym, c in cos.items():
-        if c["direct"]:
-            LOTS[sym] = lots_of(sym)
-    # tax-free to sell first, then losses / smallest gain per dollar (highest-cost lots); unknown cost last
+    LOTS = {sym: lots_of(sym) for sym, c in cos.items() if c["direct"]}
     order_key = lambda l: (not l["sheltered"], l["cost"] is None, gain_ratio(l))
 
-    def pick(lots, need):
+    def pick(lots, need, phase):
         sells = []
         for l in sorted(lots, key=order_key):
             if need <= 1:
@@ -683,52 +687,62 @@ def concentration(rows, expo, cfg, conc, industries, single_max, managed=(), exc
                 continue
             sh = min(avail, -(-need // l["price"])) if l["qty"] >= 1 else avail
             l["left"] = avail - sh
-            sells.append(dict(l, shares=sh))
+            sells.append(dict(l, shares=sh, phase=phase))
             need -= sh * l["price"]
-        return sells
+        return sells, need
 
-    targets, all_sells, notes, sold = [], [], [], {}
-    # 1) single companies over the limit (direct + inside funds)
+    targets, sells, sold = [], [], {}
+    # A) companies over the hard limit -> trim within about a year
     for sym, c in cos.items():
-        if c["pct"] <= single_max + 0.05 or sym not in LOTS:
-            continue
-        lots, skipped = LOTS[sym]
-        need = c["total"] - single_max / 100 * T
-        s = pick(lots, need)
-        got = sum(x["shares"] * x["price"] for x in s)
-        sold[sym] = sold.get(sym, 0) + got
-        all_sells += s
-        targets.append(dict(kind="company", key=sym, name=c["name"], now=c["pct"], limit=single_max, total=c["total"],
-                            after=(c["total"] - got) / T * 100, funds=c["funds"], skipped=skipped, short=max(0.0, need - got)))
-    # 2) industries over the limit (all companies of one industry counted together)
-    groups = {}
+        if c["pct"] > single_max + 0.05 and sym in LOTS:
+            s, left = pick(LOTS[sym][0], c["total"] - single_max / 100 * T, "trim")
+            sold[sym] = sum(x["shares"] * x["price"] for x in s)
+            sells += s
+    # B) companies above the comfort level -> ease down over ~3 years
     for sym, c in cos.items():
+        if c["pct"] > ease_to + 0.05 and sym in LOTS:
+            s, left = pick(LOTS[sym][0], c["total"] - sold.get(sym, 0) - ease_to / 100 * T, "ease")
+            sold[sym] = sold.get(sym, 0) + sum(x["shares"] * x["price"] for x in s)
+            sells += s
+    for sym, c in cos.items():
+        if c["pct"] > ease_to + 0.05 and (sym in LOTS or c["pct"] > single_max):
+            out = sold.get(sym, 0)
+            trim = sum(x["shares"] * x["price"] for x in sells if x["symbol"] == sym and x["phase"] == "trim")
+            targets.append(dict(kind="company", key=sym, name=c["name"], now=c["pct"], limit=single_max, ease_to=ease_to,
+                                mid=(c["total"] - trim) / T * 100, after=(c["total"] - out) / T * 100,
+                                short=max(0.0, c["total"] - out - ease_to / 100 * T), skipped=LOTS.get(sym, ([], 0))[1]))
+    # C) industries well above their market weight
+    mkt = {}
+    for sym, w in market_top:
         ind = industries.get(sym)
         if ind:
-            groups.setdefault(ind, []).append(sym)
+            mkt[ind] = mkt.get(ind, 0) + w * 100
+    groups = {}
+    for sym in cos:
+        if industries.get(sym):
+            groups.setdefault(industries[sym], []).append(sym)
     inds = []
     for ind, members in groups.items():
         before = sum(cos[s]["total"] for s in members)
-        tot = before - sum(sold.get(s, 0) for s in members)
-        inds.append(dict(name=ind, members=sorted(members, key=lambda s: -cos[s]["total"]), pct=before / T * 100))
-        need = tot - ind_max / 100 * T
-        if len(members) < 2 or (need <= 1 and before / T * 100 <= ind_max + 0.05):
+        pct = before / S * 100 if S else 0
+        lim = max(mult * mkt.get(ind, 0), 10.0)
+        inds.append(dict(name=ind, members=sorted(members, key=lambda s: -cos[s]["total"]), pct=pct, market=mkt.get(ind), limit=lim))
+        if len(members) < 2 or pct <= lim + 0.05:
             continue
-        got = 0.0
-        if need > 1:
-            s = pick([l for m in members if m in LOTS for l in LOTS[m][0]], need)
-            got = sum(x["shares"] * x["price"] for x in s)
-            for x in s:
-                sold[x["symbol"]] = sold.get(x["symbol"], 0) + x["shares"] * x["price"]
-            all_sells += s
-        targets.append(dict(kind="industry", key=ind, name=ind, members=inds[-1]["members"], now=before / T * 100,
-                            limit=ind_max, after=(tot - got) / T * 100, short=max(0.0, need - got)))
+        tot = before - sum(sold.get(s, 0) for s in members)
+        s, left = pick([l for m in members if m in LOTS for l in LOTS[m][0]], tot - lim / 100 * S, "industry")
+        got = sum(x["shares"] * x["price"] for x in s)
+        for x in s:
+            sold[x["symbol"]] = sold.get(x["symbol"], 0) + x["shares"] * x["price"]
+        sells += s
+        targets.append(dict(kind="industry", key=ind, name=ind, members=inds[-1]["members"], now=pct, limit=lim, market=mkt.get(ind),
+                            after=(tot - got) / S * 100, short=max(0.0, left)))
     inds.sort(key=lambda g: -g["pct"])
 
-    # merge pieces of the same lot, then schedule by year
+    # one row per lot and phase
     merged = {}
-    for x in all_sells:
-        k = (x["symbol"], x["account"], x["per"])
+    for x in sells:
+        k = (x["symbol"], x["account"], x["per"], x["phase"])
         if k in merged:
             merged[k]["shares"] += x["shares"]
         else:
@@ -739,9 +753,11 @@ def concentration(rows, expo, cfg, conc, industries, single_max, managed=(), exc
         x["proceeds"] = x["shares"] * x["price"]
         x["gain"] = x["shares"] * (x["price"] - x["per"]) if x["per"] is not None else None
 
+    # schedule: trims within a year (this year if it's as cheap as next), easing over 3 years, cheapest tax year first
     y0 = today.year
     inc0 = cfg.get("other_income") or conc.get("next_income") or 0
     inc1 = conc.get("next_income") or inc0
+    known = bool(inc0 or inc1)
     t0, t1 = gain_tiers(inc0, realized_net, cfg), gain_tiers(inc1, 0, cfg)
     base = t1[0][0]
     room0 = 0.0
@@ -750,19 +766,25 @@ def concentration(rows, expo, cfg, conc, industries, single_max, managed=(), exc
             break
         room0 += size
     room1 = t1[0][1]
-    years = [dict(year=y0, room=room0, tiers=t0, used=0.0, sales=[]), dict(year=y0 + 1, room=room1, tiers=t1, used=0.0, sales=[]),
-             dict(year=y0 + 2, room=room1, tiers=t1, used=0.0, sales=[]), dict(year=None, room=float("inf"), tiers=t1, used=0.0, sales=[])]
-    order = sorted(sells, key=lambda x: (not x["sheltered"], (x["gain"] or 0) > 0, (x["gain"] / x["proceeds"]) if x["gain"] and x["proceeds"] else 0))
-    for x in order:
-        if x["sheltered"] or x["gain"] is None or x["gain"] <= 0:
-            years[0]["sales"].append(dict(x, tax=0.0, rate=0.0))
-            continue
+    if not known:                       # no income: no tax-aware timing, trims now
+        room0 = float("inf")
+    Y = [dict(year=y0 + i, tiers=t0 if i == 0 else t1, room=room0 if i == 0 else room1, used=0.0, sales=[]) for i in range(4)]
+
+    def put(y, x, sh):
+        g = sh * (x["gain"] / x["shares"]) if x["gain"] is not None else None
+        tax = tax_on(y["tiers"], y["used"], g) if (known and g and g > 0) else (0.0 if known else None)
+        y["sales"].append(dict(x, shares=sh, proceeds=sh * x["price"], gain=g, tax=tax, rate=(tax / g) if (tax is not None and g) else None))
+        if g and g > 0:
+            y["used"] += g
+
+    def place(x, years, caps):
+        """Fill years in order up to each cap (in dollars of gain); whatever is left goes to the last year."""
         left = x["shares"]
         per_g = x["gain"] / x["shares"]
-        for y in years:
+        for y, cap in zip(years, caps):
             if left <= 1e-9:
-                break
-            space = y["room"] - y["used"]
+                return
+            space = cap(y)
             if space <= 1:
                 continue
             sh = min(left, space / per_g)
@@ -770,35 +792,67 @@ def concentration(rows, expo, cfg, conc, industries, single_max, managed=(), exc
                 sh = float(int(sh))
                 if sh <= 0:
                     continue
-            g = sh * per_g
-            tax = tax_on(y["tiers"], y["used"], g)
-            y["sales"].append(dict(x, shares=sh, proceeds=sh * x["price"], gain=g, tax=tax, rate=tax / g if g else 0))
-            y["used"] += g
+            put(y, x, sh)
             left -= sh
-    for y in years:
+        if left > 1e-9:
+            put(years[-1], x, left)
+
+    by = lambda ph: sorted([x for x in sells if x["phase"] == ph], key=lambda x: (not x["sheltered"], (x["gain"] or 0) > 0,
+                                                                                  (x["gain"] / x["proceeds"]) if x["gain"] and x["proceeds"] else 0))
+    cheap = lambda y: y["room"] - y["used"]
+    for ph in ("trim", "ease", "industry"):
+        xs = by(ph)
+        free = [x for x in xs if x["sheltered"] or x["gain"] is None or x["gain"] <= 0]
+        for x in free:
+            put(Y[0], x, x["shares"])
+        xs = [x for x in xs if x not in free]
+        if ph == "trim":
+            for x in xs:              # this year's cheap room, then next year – all of it
+                place(x, [Y[0], Y[1]], [cheap, lambda y: float("inf")])
+        else:
+            third = sum(x["gain"] or x["proceeds"] for x in xs) / 3
+            share = lambda y: third - sum((s["gain"] or s["proceeds"]) for s in y["sales"] if s["phase"] == ph)
+            for x in xs:              # a third a year (more if it still fits the cheap tier), done in 3 years
+                if known:
+                    place(x, [Y[0], Y[1], Y[2], Y[3]], [cheap] + [lambda y: max(cheap(y), share(y))] * 3)
+                else:
+                    place(x, [Y[0], Y[1], Y[2]], [share] * 3)
+    for y in Y:
         y.pop("tiers")
+        m = {}
+        for s in y["sales"]:
+            k = (s["symbol"], s["account"], s["per"], s["phase"])
+            if k in m:
+                for f in ("shares", "proceeds", "gain", "tax"):
+                    if m[k][f] is not None and s[f] is not None:
+                        m[k][f] += s[f]
+                m[k]["rate"] = (m[k]["tax"] / m[k]["gain"]) if m[k]["tax"] is not None and m[k]["gain"] else m[k]["rate"]
+            else:
+                m[k] = dict(s)
+        y["sales"] = list(m.values())
         y["room"] = None if y["room"] == float("inf") else y["room"]
         y["proceeds"] = sum(s["proceeds"] for s in y["sales"])
         y["gain"] = sum(s["gain"] or 0 for s in y["sales"])
-        y["tax"] = sum(s["tax"] for s in y["sales"])
-    later_gain = sum(y["gain"] for y in years[1:] if y["gain"] > 0)
-    all_next = tax_on(t1, 0, later_gain) if later_gain else 0.0
-    spread = sum(y["tax"] for y in years[1:])
+        y["tax"] = sum(s["tax"] for s in y["sales"]) if known else None
 
-    # advice that isn't a sale
-    over_syms = {t["key"] for t in targets if t["kind"] == "company"} | {m for t in targets if t["kind"] == "industry" for m in t["members"]}
-    held_mg = sorted({r["account"] for r in rows if r["account"] in managed and r["symbol"] in over_syms})
+    notes = []
+    over = {t["key"] for t in targets if t["kind"] == "company"} | {m for t in targets if t["kind"] == "industry" for m in t["members"]}
+    if over:
+        notes.append("Stop adding to " + ", ".join(sorted(over)) + ": no new buys, turn off dividend reinvestment for them, and send new money to broad index funds.")
+    held_mg = sorted({r["account"] for r in rows if r["account"] in managed and r["symbol"] in over})
     if held_mg:
         notes.append("Managed account" + ("s " if len(held_mg) > 1 else " ") + ", ".join(held_mg) + " also hold" + ("" if len(held_mg) > 1 else "s") +
-                     " some of these stocks – ask the manager to stop buying them (most managed accounts let you restrict a stock).")
-    big = [s for y in years for s in y["sales"] if s["gain"] and s["proceeds"] and s["gain"] / s["proceeds"] > 0.8]
-    if big:
-        notes.append("Lots that are almost all gain (" + ", ".join(sorted({s["symbol"] for s in big})) + ") are the best ones to give if you donate to "
-                     "charity – giving shares (directly or through a donor-advised fund) avoids the gain entirely.")
+                     " some of these – ask the manager to restrict them so it stops buying more.")
     if sells:
-        notes.append("When you sell, pick the lots shown (Specific ID at the broker) instead of first-in-first-out.")
-    avoid = sorted({t["key"] for t in targets if t["kind"] == "company"} | {m for t in targets if t["kind"] == "industry" for m in t["members"] if m in LOTS})
-    return dict(total=T, targets=targets, industries=inds[:5], years=[y for y in years if y["sales"]], base_rate=base,
-                room=None if room1 == float("inf") else room1, rate0=t0[0][0], income0=inc0, income1=inc1,
-                industry_max=ind_max, single_max=single_max, all_next=all_next, spread=spread, notes=notes, avoid=avoid,
-                avoid_ind=[t["key"] for t in targets if t["kind"] == "industry"])
+        notes.append("Sell the lots shown (Specific ID at the broker), not first-in-first-out. Any lot bought less than a year ago: wait until it turns "
+                     "long-term – short-term gains are taxed like salary.")
+        notes.append("Harvest losses elsewhere in the same year (Tax harvest page) to cancel out part of these gains.")
+    big = sorted({s["symbol"] for y in Y for s in y["sales"] if s["gain"] and s["proceeds"] and s["gain"] / s["proceeds"] > 0.8})
+    if big:
+        notes.append("Lots that are almost all gain (" + ", ".join(big) + ") are the best ones to give if you donate – giving shares "
+                     "(directly or through a donor-advised fund) avoids the gain entirely.")
+    if sum(t.get("now", 0) / 100 * T for t in targets if t["kind"] == "company") > 1e6:
+        notes.append("For a position this large, advisors also use exchange funds, option collars or direct indexing – worth asking a fee-only advisor.")
+    return dict(total=T, stocks=S, targets=targets, industries=inds[:5], years=[y for y in Y if y["sales"]], known=known,
+                base_rate=base, room=None if room1 == float("inf") else room1, rate0=t0[0][0], income0=inc0, income1=inc1,
+                single_max=single_max, ease_to=ease_to, industry_mult=mult, notes=notes)

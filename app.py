@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 58
+VERSION = 60
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1829,12 +1829,13 @@ def build():
         cc = settings.get("conc") or {}
         chosen = settings.get("managed_accounts")
         mg = set(chosen) if chosen is not None else set((received or {}).get("fee_accounts") or {})
-        syms = [c["symbol"] for c in (expo.get("companies") or [])[:40]]
+        top = [(t[0], t[2]) for t in (FUNDS.load().get("VTI") or {}).get("top") or []]
+        syms = [c["symbol"] for c in (expo.get("companies") or [])[:40]] + [t[0] for t in top]
         rnet = (gains.get("net") or 0.0) if gains.get("year") == date.today().year else 0.0
         conc = planner.concentration(rows, expo, settings["tax"], cc, get_industries(syms), settings["alerts"]["single_stock_max"],
-                                     managed=mg, excluded=ex, realized_net=rnet) if expo.get("total") else None
+                                     managed=mg, excluded=ex, realized_net=rnet, market_top=top) if expo.get("total") else None
         if conc is not None:
-            conc["inputs"] = dict(next_income=cc.get("next_income"), industry_max=cc.get("industry_max"))
+            conc["inputs"] = dict(next_income=cc.get("next_income"), ease_to=cc.get("ease_to"), industry_mult=cc.get("industry_mult"))
     except Exception as e:
         conc = dict(error=str(e)[:200])
     sc_args = scorecard_args(rows, settings, ex, received)
@@ -2250,11 +2251,18 @@ def _post(self):
             if ni is not None and not 0 <= ni < 1e8:
                 raise ValueError("Next year's income looks wrong.")
             c["next_income"] = ni
-            if b.get("industry_max") not in (None, ""):
-                v = float(b["industry_max"])
-                if not 0 < v <= 100:
-                    raise ValueError("Industry limit must be between 0 and 100%.")
-                c["industry_max"] = v
+            c.pop("industry_max", None)
+            for k, lo, hi, msg in (("ease_to", 0.5, 50, "Ease-to must be between 0.5 and 50%."),
+                                   ("industry_mult", 1, 10, "Industry multiple must be between 1 and 10."),
+                                   ("single_max", 1, 100, "Trim-above must be between 1 and 100%.")):
+                if b.get(k) not in (None, ""):
+                    v = float(b[k])
+                    if not lo <= v <= hi:
+                        raise ValueError(msg)
+                    if k == "single_max":
+                        s["alerts"]["single_stock_max"] = v
+                    else:
+                        c[k] = v
             s["conc"] = c
             save_settings(s)
             res = {"ok": True}
