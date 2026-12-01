@@ -273,7 +273,7 @@ def write_csv(folder, broker, rows, when):
     w.writerow([])
     h12 = et.hour % 12 or 12
     w.writerow([f"Date downloaded {et:%b}-{et.day:02d}-{et.year} at {h12}:{et:%M} {'a' if et.hour < 12 else 'p'}.m ET (SnapTrade)"])
-    name = f"SnapTrade_{re.sub(r'[^A-Za-z]', '', broker)}_{et:%Y-%m-%d_%H%M}.csv"
+    name = f"SnapTrade_{re.sub(r'[^A-Za-z]', '', broker)}_{et:%Y-%m-%d}.csv"      # one per day, updated each sync
     p = folder / name
     tmp = p.with_suffix(".tmp")
     tmp.write_text(buf.getvalue())
@@ -376,7 +376,8 @@ class Sync:
         """known_accounts: names already used by the dashboard (e.g. 'Fidelity Individual - TOD …1234'),
         matched on the last 4 digits so history continues under the same name."""
         st = self.state()
-        st["last_run"] = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+        fetched = now or datetime.now(timezone.utc)
+        st["last_run"] = fetched.isoformat(timespec="seconds")
         try:
             c = client or self.client()
             conns = {x.get("id"): x for x in c.connections()}
@@ -409,12 +410,15 @@ class Sync:
                     if amt is None:
                         amt = sum(_f(b.get("cash")) or 0 for b in c.balances(a["id"]) if isinstance(b, dict))
                     rows = [[name, broker, "CASH", label or "Bank balance", "deposit", f"{amt:.2f}", "1", f"{amt:.2f}", f"{amt:.2f}", "1"]] if amt else []
-                    synced = _ts((a.get("sync_status") or {}).get("balances")) or (now or datetime.now(timezone.utc))
+                    # Personal keys are on SnapTrade's real-time plan: what we just fetched is current, so date it now.
+                    # (sync_status is SnapTrade's once-a-day cache stamp - kept only for reference.)
+                    daily, synced = _ts((a.get("sync_status") or {}).get("balances")), fetched
                     g = per_broker.setdefault(broker, {"rows": [], "when": synced})
                     g["rows"] += rows
                     g["when"] = min(g["when"], synced)
                     out_accts.append(dict(name=name, matched=name in known_accounts, last4=l4, positions=len(rows), value=round(amt or 0, 2),
-                                          synced=synced.isoformat(timespec="minutes"), broker=broker, kind="bank"))
+                                          synced=synced.isoformat(timespec="minutes"), broker=broker, kind="bank",
+                                          daily=daily.isoformat(timespec="minutes") if daily else None))
                     continue
                 if activities:
                     self._activities(c, a, name, st, acts, now)
@@ -426,7 +430,7 @@ class Sync:
                     broker_mode.setdefault(broker, voted)
                 notes += n
                 cost_kinds |= kinds
-                synced = _ts((a.get("sync_status") or {}).get("positions")) or (now or datetime.now(timezone.utc))
+                daily, synced = _ts((a.get("sync_status") or {}).get("positions")), fetched
                 g = per_broker.setdefault(broker, {"rows": [], "when": synced})
                 g["rows"] += rows
                 g["when"] = min(g["when"], synced)
@@ -435,13 +439,12 @@ class Sync:
                 if nv and abs(total - nv) > max(500, 0.02 * nv):
                     notes.append(f"{name}: synced holdings add up to ${total:,.0f} but SnapTrade reports ${nv:,.0f}")
                 out_accts.append(dict(name=name, matched=name in known_accounts, last4=l4, positions=len(rows), value=round(total, 2),
-                                      synced=synced.isoformat(timespec="minutes"), broker=broker))
+                                      synced=synced.isoformat(timespec="minutes"), broker=broker,
+                                      daily=daily.isoformat(timespec="minutes") if daily else None))
             written = []
             for broker, g in per_broker.items():
                 fp = hashlib.sha1(json.dumps(g["rows"], sort_keys=True).encode()).hexdigest()
                 prev = (st.get("written") or {}).get(broker, {})
-                if prev.get("hash") == fp and prev.get("when") == g["when"].isoformat():
-                    continue                  # nothing new since the last file
                 p = write_csv(self.folder, broker, g["rows"], g["when"])
                 st.setdefault("written", {})[broker] = {"hash": fp, "when": g["when"].isoformat(), "file": p.name}
                 written.append(p.name)
