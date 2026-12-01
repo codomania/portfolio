@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 55
+VERSION = 56
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1122,6 +1122,41 @@ def get_sectors(symbols):
         threading.Thread(target=work, daemon=True).start()
     return cache
 
+INDUSTRY_FILE = ROOT / "industries.json"
+_ind_busy = set()
+MOCK_IND = {"NVDA": "Semiconductors", "AMD": "Semiconductors", "AVGO": "Semiconductors", "INTC": "Semiconductors",
+            "AAPL": "Consumer Electronics", "MSFT": "Software - Infrastructure", "GOOGL": "Internet Content & Information"}
+
+def get_industries(symbols):
+    """Yahoo 'industry' (e.g. Semiconductors) per stock, cached; fetched in the background."""
+    try:
+        cache = json.loads(INDUSTRY_FILE.read_text())
+    except Exception:
+        cache = {}
+    missing = [s for s in symbols if s and s not in cache and s not in _ind_busy]
+    if missing:
+        _ind_busy.update(missing)
+        def work():
+            got = {}
+            for s in missing[:30]:
+                try:
+                    if MOCK:
+                        got[s] = MOCK_IND.get(s, "Other")
+                    else:
+                        import yfinance as yf
+                        got[s] = (yf.Ticker(yahoo_symbol(s)).info or {}).get("industry") or ""
+                except Exception:
+                    pass
+            try:
+                c = json.loads(INDUSTRY_FILE.read_text())
+            except Exception:
+                c = {}
+            c.update(got)
+            INDUSTRY_FILE.write_text(json.dumps(c, indent=1))
+            _ind_busy.difference_update(missing)
+        threading.Thread(target=work, daemon=True).start()
+    return cache
+
 # ----------------------------------------------------------------- SnapTrade brokerage sync
 SYNC = snaptrade_mod.Sync(ROOT, SNAP_DIR, YAHOO_ALIASES.keys())
 SYNC_EVERY = 3 * 3600          # SnapTrade refreshes brokerage data about once a day
@@ -1790,6 +1825,19 @@ def build():
         fee_info = planner.fees(rows, FUNDS.load(), received, ex)
     except Exception as e:
         fee_info = dict(error=str(e)[:200])
+    try:
+        cc = settings.get("conc") or {}
+        chosen = settings.get("managed_accounts")
+        mg = set(chosen) if chosen is not None else set((received or {}).get("fee_accounts") or {})
+        emp = (cc.get("employer") or "").upper()
+        syms = [c["symbol"] for c in (expo.get("companies") or [])[:40]] + ([emp] if emp else [])
+        rnet = (gains.get("net") or 0.0) if gains.get("year") == date.today().year else 0.0
+        conc = planner.concentration(rows, expo, settings["tax"], cc, get_industries(syms), settings["alerts"]["single_stock_max"],
+                                     managed=mg, excluded=ex, realized_net=rnet) if expo.get("total") else None
+        if conc is not None:
+            conc["inputs"] = dict(employer=cc.get("employer") or "", next_income=cc.get("next_income"), industry_max=cc.get("industry_max", 10.0))
+    except Exception as e:
+        conc = dict(error=str(e)[:200])
     sc_args = scorecard_args(rows, settings, ex, received)
     try:
         sc = SCORE.get(sc_args)
@@ -1831,7 +1879,7 @@ def build():
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
                 positions=rows, market=market, history=history, files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
-                location=loc, ladder=lad, fees=fee_info, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
+                location=loc, ladder=lad, fees=fee_info, conc=conc, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
 DB_FILE = ROOT / "portfolio.db"
@@ -2194,6 +2242,26 @@ def _post(self):
             if not _last:
                 build()
             SCORE.refresh(_last["sc_args"]); res = {"ok": True}
+        elif u.path == "/api/conc":
+            b = json.loads(_json_body(self) or b"{}")
+            s = load_settings()
+            c = s.get("conc") or {}
+            emp = str(b.get("employer") or "").strip().upper()
+            if emp and not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,9}", emp):
+                raise ValueError("Employer stock should be a ticker symbol, like NVDA.")
+            c["employer"] = emp
+            ni = num(b.get("next_income")) if b.get("next_income") not in (None, "") else None
+            if ni is not None and not 0 <= ni < 1e8:
+                raise ValueError("Next year's income looks wrong.")
+            c["next_income"] = ni
+            if b.get("industry_max") not in (None, ""):
+                v = float(b["industry_max"])
+                if not 0 < v <= 100:
+                    raise ValueError("Industry limit must be between 0 and 100%.")
+                c["industry_max"] = v
+            s["conc"] = c
+            save_settings(s)
+            res = {"ok": True}
         elif u.path == "/api/managed":
             b = json.loads(_json_body(self) or b"{}")
             s = load_settings()

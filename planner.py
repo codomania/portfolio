@@ -594,3 +594,206 @@ def fees(rows, fund_data, received=None, excluded=()):
     return dict(funds=funds, unknown=sorted(unknown.values(), key=lambda u: -u["value"]), fund_cost=fund_cost,
                 fund_value=fund_value, weighted_er=fund_cost / fund_value if fund_value else 0, advisory_12m=adv,
                 advisory_ytd_by_account=adv_by, total=fund_cost + adv, pct_invested=(fund_cost + adv) / invested if invested else 0)
+
+
+# ----------------------------------------------------------------- "reduce concentration" plan
+def gain_tiers(income, gains_before, cfg):
+    """[(rate, dollars)] for each extra dollar of long-term gain on top of `income` (wages etc.) and gains
+    already taken this year: LTCG bracket + 3.8% NIIT (+ state). Last tier is open-ended."""
+    import realized
+    status = cfg.get("filing", "mfj")
+    ded = cfg.get("deduction") or realized.STD_DEDUCTION[status]
+    o, g0 = max(0.0, income - ded), max(0.0, gains_before)
+    thr = realized.NIIT_THRESHOLD[status]
+    state = (cfg.get("state_rate") or 0) / 100
+    cuts = sorted({c for c in [top - o - g0 for top, _ in realized.LTCG[status] if top != float("inf")] + [thr - income - g0] if c > 0})
+    def rate_at(x):
+        stack = o + g0 + x
+        r = next(rt for top, rt in realized.LTCG[status] if stack < top)
+        return r + (0.038 if income + g0 + x >= thr else 0.0) + state
+    tiers, start = [], 0.0
+    for c in cuts + [float("inf")]:
+        r = rate_at(start + 0.5)
+        if tiers and abs(tiers[-1][0] - r) < 1e-9:
+            tiers[-1] = (r, tiers[-1][1] + (c - start))
+        else:
+            tiers.append((r, c - start))
+        start = c
+    return tiers
+
+
+def tax_on(tiers, used, amount):
+    """Tax on `amount` of gain when `used` of the tiers is already taken."""
+    tax, pos = 0.0, 0.0
+    for r, size in tiers:
+        lo, hi = pos, pos + size
+        a, b = max(lo, used), min(hi, used + amount)
+        if b > a:
+            tax += (b - a) * r
+        pos = hi
+        if pos >= used + amount:
+            break
+    return tax
+
+
+def concentration(rows, expo, cfg, conc, industries, single_max, managed=(), excluded=(), realized_net=0.0, today=None):
+    """Which concentrated stocks to sell, which lots, and in which year so the gains stay in the cheapest tax tier.
+    conc: {employer, next_income, industry_max}; industries: symbol -> Yahoo industry."""
+    from datetime import date
+    today = today or date.today()
+    ex, managed = set(excluded), set(managed)
+    T = expo.get("total") or 0
+    if not T:
+        return None
+    employer = (conc.get("employer") or "").strip().upper() or None
+    ind_max = conc.get("industry_max") if conc.get("industry_max") is not None else 10.0
+    cos = {c["symbol"]: c for c in expo.get("companies", [])}
+    types = {a: account_type(a, rows) for a in {r["account"] for r in rows}}
+
+    def lots_of(sym):
+        out, skipped = [], 0.0
+        for r in rows:
+            if r["symbol"] != sym or r["cash"] or r["account"] in ex or not r.get("value") or not r.get("qty"):
+                continue
+            t = types.get(r["account"])
+            if r["account"] in managed or t in ("edu", "bank") or NOT_TRADABLE.search(r["account"]):
+                skipped += r["value"]
+                continue
+            cost = r.get("cost")
+            out.append(dict(symbol=sym, account=r["account"], qty=r["qty"], price=r["value"] / r["qty"], value=r["value"],
+                            cost=cost, per=(cost / r["qty"]) if cost is not None else None, manual=bool(r.get("manual_id")),
+                            sheltered=t in ("deferred", "taxfree")))
+        # tax-free to sell first, then losses / smallest gain per dollar (highest-cost lots); unknown cost last
+        out.sort(key=lambda l: (not l["sheltered"], l["cost"] is None, ((l["value"] - l["cost"]) / l["value"]) if l["cost"] is not None else 9))
+        return out, skipped
+
+    def pick(lots, need):
+        sells = []
+        for l in lots:
+            if need <= 1:
+                break
+            if l.get("left", l["qty"]) <= 0:
+                continue
+            avail = l.get("left", l["qty"])
+            sh = min(avail, -(-need // l["price"]) if l["qty"] >= 1 else avail)
+            sh = min(avail, max(sh, 0))
+            l["left"] = avail - sh
+            sells.append(dict(l, shares=sh))
+            need -= sh * l["price"]
+        return sells
+
+    targets, all_sells, notes = [], [], []
+    sold = {}
+    # 1) single companies over the limit (look-through)
+    for sym, c in cos.items():
+        if c["pct"] <= single_max + 0.05 or not c["direct"]:
+            continue
+        lots, skipped = lots_of(sym)
+        need = c["total"] - single_max / 100 * T
+        s = pick(lots, need)
+        got = sum(x["shares"] * x["price"] for x in s)
+        sold[sym] = sold.get(sym, 0) + got
+        all_sells += [dict(x, why=sym) for x in s]
+        targets.append(dict(kind="company", key=sym, name=c["name"], now=c["pct"], limit=single_max, total=c["total"],
+                            after=(c["total"] - got) / T * 100, funds=c["funds"], skipped=skipped, short=max(0.0, need - got)))
+    # 2) employer's industry as one group (your paycheck rides on it too)
+    group = None
+    if employer:
+        ind = industries.get(employer)
+        members = sorted({employer} | ({s for s, i in industries.items() if i and i == ind and s in cos} if ind else set()))
+        tot = sum((cos[s]["total"] if s in cos else 0) for s in members) - sum(sold.get(s, 0) for s in members)
+        need = tot - ind_max / 100 * T
+        got = 0.0
+        if need > 1:
+            lots = []
+            for s in members:
+                ls, _ = lots_of(s)
+                lots += [l for l in ls]
+            # what was already picked in step 1 is gone
+            for l in lots:
+                l["left"] = l["qty"] - sum(x["shares"] for x in all_sells if x["account"] == l["account"] and x["symbol"] == l["symbol"] and x["per"] == l["per"])
+            lots.sort(key=lambda l: (not l["sheltered"], l["cost"] is None, ((l["value"] - l["cost"]) / l["value"]) if l["cost"] is not None else 9))
+            s = pick(lots, need)
+            got = sum(x["shares"] * x["price"] for x in s)
+            all_sells += [dict(x, why=ind or employer) for x in s]
+        group = dict(kind="industry", key=ind or employer, name=(ind or employer) + " (your employer's industry)" if ind else employer + " (your employer)",
+                     members=[s for s in members if s in cos], now=(tot + sum(sold.get(s, 0) for s in members)) / T * 100,
+                     limit=ind_max, after=(tot - got) / T * 100, short=max(0.0, need - got))
+        targets.append(group)
+
+    # merge pieces of the same lot, then schedule by year
+    merged = {}
+    for x in all_sells:
+        k = (x["symbol"], x["account"], x["per"])
+        if k in merged:
+            merged[k]["shares"] += x["shares"]
+        else:
+            merged[k] = dict(x)
+    sells = list(merged.values())
+    for x in sells:
+        x["proceeds"] = x["shares"] * x["price"]
+        x["gain"] = x["shares"] * (x["price"] - x["per"]) if x["per"] is not None else None
+
+    y0 = today.year
+    inc0 = cfg.get("other_income") or conc.get("next_income") or 0
+    inc1 = conc.get("next_income") or inc0
+    t0, t1 = gain_tiers(inc0, realized_net, cfg), gain_tiers(inc1, 0, cfg)
+    base = t1[0][0]
+    room0 = 0.0
+    for r, size in t0:
+        if r > base + 1e-9:
+            break
+        room0 += size
+    room1 = t1[0][1]
+    years = [dict(year=y0, room=room0, tiers=t0, used=0.0, sales=[]), dict(year=y0 + 1, room=room1, tiers=t1, used=0.0, sales=[]),
+             dict(year=y0 + 2, room=room1, tiers=t1, used=0.0, sales=[]), dict(year=None, room=float("inf"), tiers=t1, used=0.0, sales=[])]
+    order = sorted(sells, key=lambda x: (not x["sheltered"], (x["gain"] or 0) > 0, (x["gain"] / x["proceeds"]) if x["gain"] and x["proceeds"] else 0))
+    for x in order:
+        if x["sheltered"] or x["gain"] is None or x["gain"] <= 0:
+            years[0]["sales"].append(dict(x, tax=0.0, rate=0.0))
+            continue
+        left = x["shares"]
+        per_g = x["gain"] / x["shares"]
+        for y in years:
+            if left <= 1e-9:
+                break
+            space = y["room"] - y["used"]
+            if space <= 1:
+                continue
+            sh = min(left, space / per_g)
+            if x["qty"] >= 1 and sh < left:
+                sh = float(int(sh))
+                if sh <= 0:
+                    continue
+            g = sh * per_g
+            tax = tax_on(y["tiers"], y["used"], g)
+            y["sales"].append(dict(x, shares=sh, proceeds=sh * x["price"], gain=g, tax=tax, rate=tax / g if g else 0))
+            y["used"] += g
+            left -= sh
+    for y in years:
+        y.pop("tiers")
+        y["room"] = None if y["room"] == float("inf") else y["room"]
+        y["proceeds"] = sum(s["proceeds"] for s in y["sales"])
+        y["gain"] = sum(s["gain"] or 0 for s in y["sales"])
+        y["tax"] = sum(s["tax"] for s in y["sales"])
+    later_gain = sum(y["gain"] for y in years[1:] if y["gain"] > 0)
+    all_next = tax_on(t1, 0, later_gain) if later_gain else 0.0
+    spread = sum(y["tax"] for y in years[1:])
+
+    # advice that isn't a sale
+    held_mg = sorted({r["account"] for r in rows if r["account"] in managed and any(r["symbol"] == t["key"] for t in targets if t["kind"] == "company")})
+    if held_mg:
+        notes.append("Managed account" + ("s " if len(held_mg) > 1 else " ") + ", ".join(held_mg) + " also hold" + ("" if len(held_mg) > 1 else "s") +
+                     " these stocks – ask the manager to stop buying them (most managed accounts let you restrict a stock).")
+    if employer:
+        notes.append(f"Sell {employer} grants when they vest: the tax was already paid at vest, so selling right away costs almost nothing "
+                     f"and keeps your paycheck and your savings from riding on the same company.")
+    big = [s for y in years for s in y["sales"] if s["gain"] and s["proceeds"] and s["gain"] / s["proceeds"] > 0.8]
+    if big:
+        notes.append("Lots that are almost all gain (" + ", ".join(sorted({s["symbol"] for s in big})) + ") are the best ones to give if you donate to "
+                     "charity – giving shares (directly or through a donor-advised fund) avoids the gain entirely.")
+    notes.append("When you sell, pick the lots shown (Specific ID at the broker) instead of first-in-first-out.")
+    avoid = sorted({t["key"] for t in targets if t["kind"] == "company"} | (set(group["members"]) if group else set()))
+    return dict(total=T, targets=targets, years=[y for y in years if y["sales"]], base_rate=base, room=None if room1 == float("inf") else room1,
+                rate0=t0[0][0], income0=inc0, income1=inc1, employer=employer, industry=(industries.get(employer) if employer else None),
+                industry_max=ind_max, single_max=single_max, all_next=all_next, spread=spread, notes=notes, avoid=avoid)

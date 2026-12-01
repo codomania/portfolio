@@ -326,6 +326,12 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
 .cell { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; min-width: 92px; }
 .cell i { display: inline-block; height: 8px; border-radius: 2px; background: var(--s1); opacity: .75; }
 .fitgood { color: var(--up); } .fitbad { color: var(--down); }
+.cc-row { display: grid; grid-template-columns: minmax(150px, 1.2fr) 2fr auto; gap: 12px; align-items: center; padding: 5px 0; font-size: 13px; }
+.cc-bar { position: relative; height: 10px; background: var(--border); border-radius: 5px; }
+.cc-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
+.cc-bar i.now { background: rgba(208,59,59,.35); } .cc-bar i.aft { background: var(--s1); }
+.cc-bar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
+@media (max-width: 640px) { .cc-row { grid-template-columns: 1fr auto; } .cc-row .cc-bar { grid-column: 1 / -1; grid-row: 2; } }
 .opcard { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
 .opcard b.t { display: block; margin-bottom: 4px; } .opcard .save { float: right; font-weight: 600; color: var(--up); }
 .opcard.minor { opacity: .8; }
@@ -480,6 +486,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
 
     <section class="pane" data-view="alerts" hidden><h2>Coming up <span class="meta">next 45 days</span></h2><div class="calstrip" id="calstrip" aria-label="Upcoming events" style="margin:8px 0 0"></div></section>
     <section id="alerts" class="pane" data-view="alerts" hidden></section>
+    <section id="conc" class="pane" data-view="invest" hidden></section>
     <section id="newcash" class="pane" data-view="invest" hidden></section>
     <section id="rebal" class="pane" data-view="invest" hidden></section>
     <section id="tlh" class="pane" data-view="harvest" hidden></section>
@@ -615,7 +622,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 55;
+const APP_VERSION = 56;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -776,6 +783,7 @@ function render() {
   renderScorecard();
   renderFees();
   if (VIEW === "invest" && !$("#newcash").contains(document.activeElement)) renderNewCash();
+  if (VIEW === "invest" && !$("#conc").contains(document.activeElement)) renderConc();
   drawHistArea();
   if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
   $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a row to see the split";
@@ -1048,6 +1056,56 @@ function safeHtml(S) {
       so it only earns money-market interest until you invest it – see Invest.</p></div></div>`;
 }
 let NC = { account: null, amount: null, new_money: false, result: null };
+function renderConc() {
+  const el = $("#conc"), C = DATA.conc;
+  if (!C) { el.innerHTML = ""; el.hidden = true; return; }
+  if (C.error) { el.innerHTML = `<h2>Reduce concentration</h2><div class="empty">Couldn't work this out: ${esc(C.error)}</div>`; return; }
+  const I = C.inputs || {}, P = v => `${(v * 100).toFixed(1).replace(/\.0$/, "")}%`;
+  const sh = n => n >= 1 ? Math.round(n).toLocaleString() : n.toFixed(3);
+  const over = C.targets.filter(t => t.now > t.limit + 0.05);
+  const tRows = C.targets.map(t => {
+    const scale = Math.max(t.now, t.limit) * 1.25 || 1;
+    return `<div class="cc-row"><div class="cc-name"><b>${esc(t.kind === "company" ? t.key : t.name)}</b>${t.kind === "company" ? ` <span class="flat">${esc(t.name)}</span>` : t.members && t.members.length ? ` <span class="flat">${esc(t.members.join(" + "))}</span>` : ""}</div>
+      <div class="cc-bar" title="now ${t.now.toFixed(1)}% · after plan ${t.after.toFixed(1)}% · limit ${t.limit}%">
+        <i class="now" style="width:${t.now / scale * 100}%"></i><i class="aft" style="width:${t.after / scale * 100}%"></i><s style="left:${t.limit / scale * 100}%"></s></div>
+      <div class="num"><b class="${t.now > t.limit + 0.05 ? "down" : ""}">${t.now.toFixed(1)}%</b> → ${t.after.toFixed(1)}% <span class="flat">limit ${t.limit}%</span></div></div>
+      ${t.short > 1 ? `<div class="hint" style="margin:-2px 0 6px">${usd(t.short)} more would need selling from accounts this plan can't trade (managed or retirement-plan accounts).</div>` : ""}`;
+  }).join("");
+  const yr = y => {
+    const title = y.year == null ? "Later" : y.year == DATA.today.slice(0, 4) ? `${y.year} – this year` : String(y.year);
+    return `<div class="rb-acct"><h3 class="sub" style="margin:0 0 6px">${title} <span class="meta">sell ${usd(y.proceeds)} · gain ${usd(y.gain)} · tax ≈ ${usd(y.tax)}</span></h3>
+      <div style="overflow-x:auto"><table class="list"><thead><tr><th style="text-align:left">Sell</th><th style="text-align:left">Account · lot</th><th>Shares</th><th>Proceeds</th><th>Gain</th><th>Tax</th></tr></thead><tbody>
+      ${y.sales.map(s => `<tr><td style="text-align:left"><b>${esc(s.symbol)}</b></td>
+        <td style="text-align:left">${esc(s.account)}<br><span class="flat">${s.per == null ? "cost unknown" : s.manual ? `lot bought at $${s.per.toFixed(2)}/sh` : `avg cost $${s.per.toFixed(2)}/sh – sell the highest-cost lots`}${s.sheltered ? " · no tax in this account" : ""}</span></td>
+        <td class="r">${sh(s.shares)}</td><td class="r">${usd(s.proceeds)}</td><td class="r">${s.gain == null ? "—" : usd(s.gain)}</td>
+        <td class="r">${usd(s.tax)}${s.tax ? ` <span class="flat">${P(s.rate)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div></div>`;
+  };
+  const thisYear = +DATA.today.slice(0, 4);
+  const hasNow = C.years.some(y => y.year === thisYear);
+  el.innerHTML = `<h2>Reduce concentration <span class="meta">what to sell, which lots and when – keeping the gains in your cheapest tax tier</span></h2>
+    ${tRows || `<div class="empty">Nothing over your limits.</div>`}
+    <form class="su-form" id="ccForm" style="margin-top:10px">
+      <label>Employer stock<input name="employer" value="${esc(I.employer || "")}" placeholder="e.g. NVDA" style="width:110px"></label>
+      <label>Next year's household income<input name="next_income" inputmode="decimal" value="${I.next_income ?? ""}" placeholder="${C.income0 ? Math.round(C.income0) : "e.g. 250000"}" style="width:170px"></label>
+      <label>Max in employer's industry (%)<input name="industry_max" inputmode="decimal" value="${I.industry_max ?? 10}" style="width:90px"></label>
+      <button type="submit">Update plan</button></form>
+    <div class="msg" id="ccMsg"></div>
+    <p class="hint">One company limit: ${C.single_max}% (Setup guide → targets). Includes what you hold through funds.
+      ${C.employer ? `Your employer's industry${C.industry ? ` (${esc(C.industry)})` : ""} is counted as one group, since your paycheck and grants depend on it too.` : "Add your employer's ticker to also limit its whole industry."}</p>
+    ${over.length ? `<p class="hint"><b>Tax:</b> ${C.income0 ? `more long-term gains this year cost <b>${P(C.rate0)}</b>` : "set your income in Tax year for exact rates"}${C.income1 ? `; next year, with ${usd(C.income1)} income, the first <b>${C.room == null ? "any amount" : usd(C.room)}</b> of gains cost <b>${P(C.base_rate)}</b>` : ""}.
+      ${!hasNow && C.years.length ? `So nothing is sold this year – waiting until January is cheaper.` : ""}</p>
+      ${C.years.map(yr).join("")}
+      ${C.years.filter(y => y.year !== thisYear).length > 1 && C.all_next > C.spread + 100 ? `<p class="hint">Doing it all next year instead would cost about ${usd(C.all_next)} in tax instead of ${usd(C.spread)} spread out (${usd(C.all_next - C.spread)} more) – worth it if you'd rather cut the risk sooner.</p>` : ""}
+      ${C.notes.map(n => `<p class="hint">• ${esc(n)}</p>`).join("")}
+      ${C.avoid.length ? `<p class="hint">• Don't add more ${esc(C.avoid.join(", "))}${C.industry ? ` or funds focused on ${esc(C.industry.toLowerCase())}` : ""} with new money.</p>` : ""}` : ""}
+    <p class="hint">Estimates at today's prices with ${DATA.gains?.tables_year || "current"} federal tax tables; lots without a purchase date are assumed long-term. Not tax advice – check with your CPA before selling.</p>`;
+  const f = $("#ccForm");
+  f.onsubmit = async e => { e.preventDefault();
+    try { await api("/api/conc", { employer: f.employer.value, next_income: f.next_income.value, industry_max: f.industry_max.value });
+      setMsg("#ccMsg", "Saved – recalculating…", true); await load(); }
+    catch (err) { setMsg("#ccMsg", err.message, false); } };
+}
+
 function renderNewCash() {
   const el = $("#newcash"), T = DATA.account_types || {};
   const cashBy = {};

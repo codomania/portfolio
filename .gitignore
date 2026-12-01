@@ -15,6 +15,7 @@ auto_import_seen.json
 fund_data.json
 scorecard_cache.json
 sectors.json
+industries.json
 *.tmp
 .venv/
 __pycache__/
