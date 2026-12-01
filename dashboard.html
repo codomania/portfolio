@@ -622,7 +622,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 62;
+const APP_VERSION = 63;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -711,7 +711,7 @@ function render() {
   };
   const stale = A.filter(a => !a.ex && ageDays(a.dataDate) > STALE_DAYS).length;
   const pc = (a, b) => `<td class="${cls(a)}">${sgn(a)}</td><td class="${cls(a)}">${pct(b)}</td>`;
-  $("#accounts").innerHTML = `<h2>Accounts <span class="meta">${A.length} accounts across ${new Set(A.map(a => a.broker)).size} sources · untick to leave an account out of net worth${stale ? ` · <span class="down">⚠ ${stale} with data older than ${STALE_DAYS} days – download a fresh export</span>` : ""}</span></h2>
+  $("#accounts").innerHTML = `<h2>Accounts <span class="meta">${A.length} accounts across ${new Set(A.map(a => a.broker)).size} sources · untick to leave an account out of net worth${stale ? ` · <span class="down">⚠ ${stale} with data older than ${STALE_DAYS} days – download a fresh export</span>` : ""}</span>${syncBtn()}</h2>
     <table class="accts"><thead><tr><th class="ck" title="Include in net worth">✓</th><th>Account</th><th>Data</th><th>Value</th><th>Share</th><th colspan="2">Total gain</th><th colspan="2">${dayLbl}</th>${extLbl ? `<th colspan="2">${extLbl}</th>` : ""}</tr></thead><tbody>` +
     A.map(a => `<tr class="${a.ex ? "excluded" : ""}"><td class="ck"><input type="checkbox" data-acct="${esc(a.name)}" ${a.ex ? "" : "checked"} aria-label="Include ${esc(a.name)} in net worth"></td>
       <td><span class="broker">${esc(a.broker)}</span> ${esc(a.name.replace(a.broker + " ", ""))}${a.ex ? ' <span class="tag">excluded</span>' : ""}</td>
@@ -1895,7 +1895,7 @@ function renderSnap() {
   const acc = (S.accounts || []).map(a => `<tr><td>${esc(a.name)}${a.matched ? "" : ' <span class="tag est" title="No existing account ends in these digits, so it shows as a new account">new</span>'}</td>
     <td class="flat">${a.kind === "bank" ? "bank balance" : a.positions + " holdings"}</td><td class="r">${usd(a.value)}</td><td class="flat">data from ${ago(a.synced)}</td></tr>`).join("");
   el.innerHTML = `<p class="hint" style="margin-bottom:6px">${conns}</p>
-    <p class="hint">${S.ok ? "✓" : "⚠"} Last sync ${ago(S.last_run)}${S.ok ? "" : ` – <span class="down">${esc(S.error || "failed")}</span>`} · checks every ${S.every_hours} h; brokerages refresh SnapTrade about once a day.
+    <p class="hint">${S.ok ? "✓" : "⚠"} Last sync ${ago(S.last_run)}${S.ok ? "" : ` – <span class="down">${esc(S.error || "failed")}</span>`} · checks every ${S.every_hours} h, and each sync reads your brokerages live (SnapTrade's own once-a-day refresh only affects transaction history).
       <button class="link" id="snapNow">Sync now</button></p>
     ${acc ? `<table class="list">${acc}</table>` : ""}
     ${(S.notes || []).length ? `<p class="hint warnline">${S.notes.map(esc).join("<br>")}</p>` : ""}
@@ -2057,6 +2057,23 @@ function renderSetup() {
 }
 function alertMsg(err) { banner(`<b>Something went wrong:</b> ${esc(err.message || String(err))}`); }
 $("#demoOff").onclick = async () => { try { await api("/api/demo", { on: false }); await load(); } catch (err) { alertMsg(err); } };
+function syncAgo(iso) {
+  if (!iso) return "never";
+  const m = Math.round((Date.now() - new Date(iso)) / 6e4);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+function syncBtn() {
+  const S = DATA.snaptrade;
+  if (!S || !S.configured) return "";
+  return ` <span class="meta" style="float:right;font-weight:400">${S.ok === false ? `<span class="down">⚠ sync failed</span> · ` : ""}synced ${syncAgo(S.last_ok)}
+    <button id="acctSync" style="margin-left:6px" title="Fetch holdings and cash from your brokerages now (takes about a minute)">Sync now</button></span>`;
+}
+document.addEventListener("click", async e => {
+  if (e.target.id !== "acctSync") return;
+  const b = e.target; b.disabled = true; b.textContent = "Syncing…";
+  try { await api("/api/snaptrade/sync", {}); await load(); }
+  catch (err) { alertMsg(err); b.disabled = false; b.textContent = "Sync now"; }
+});
 $("#demoOn").onclick = async () => { try { await api("/api/demo", { on: true }); await load(); } catch (err) { alertMsg(err); } };
 
 async function phoneInfo() {
