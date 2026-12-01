@@ -240,14 +240,24 @@ def build_rows(account_name, broker, positions, balances, mode=None, net_value=N
                 cost = other
         rows.append([account_name, broker, sym, desc, kind, f"{units:g}", "" if price is None else f"{price:g}",
                      f"{value:.2f}", "" if cost is None else f"{cost:.2f}", "0"])
+    def usd(b):
+        cur = b.get("currency")
+        code = cur.get("code") if isinstance(cur, dict) else cur
+        return code in (None, "", "USD")
+    cash = sum(_f(b.get("cash")) or 0 for b in (balances or []) if isinstance(b, dict) and usd(b))
     if not cash_pos:                               # brokerages that report cash only as a balance
-        def usd(b):
-            cur = b.get("currency")
-            code = cur.get("code") if isinstance(cur, dict) else cur
-            return code in (None, "", "USD")
-        cash = sum(_f(b.get("cash")) or 0 for b in (balances or []) if isinstance(b, dict) and usd(b))
         if cash > 0.005:
             rows.append([account_name, broker, "CASH", "Cash", "cash", f"{cash:.2f}", "1", f"{cash:.2f}", f"{cash:.2f}", "1"])
+    else:
+        # The balance can hold more cash than the cash positions show - typically proceeds of a sale that hasn't
+        # settled yet. Count the difference, minus any money-market fund that the balance may already include.
+        mm = sum(it[5] for it in items if re.search(r"MONEY MARKET|MMKT|GOVT? CASH|TREASURY ONLY", it[1] or "", re.I))
+        extra = cash - cash_pos - mm
+        if extra > 1:
+            if net_value and abs(sum(it[5] for it in items) + cash_pos + extra - net_value) > abs(sum(it[5] for it in items) + cash_pos - net_value):
+                notes.append(f"{account_name}: SnapTrade's cash balance is ${cash:,.0f} but cash holdings add up to ${cash_pos:,.0f} – left as is")
+            else:
+                rows.append([account_name, broker, "CASH", "Cash (settling / not yet in core)", "cash", f"{extra:.2f}", "1", f"{extra:.2f}", f"{extra:.2f}", "1"])
     return rows, notes, ({mode} if items else set()), (mode if votes else None)
 build_rows.aliases = set()
 
