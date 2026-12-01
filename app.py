@@ -54,7 +54,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 56
+VERSION = 58
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1829,13 +1829,12 @@ def build():
         cc = settings.get("conc") or {}
         chosen = settings.get("managed_accounts")
         mg = set(chosen) if chosen is not None else set((received or {}).get("fee_accounts") or {})
-        emp = (cc.get("employer") or "").upper()
-        syms = [c["symbol"] for c in (expo.get("companies") or [])[:40]] + ([emp] if emp else [])
+        syms = [c["symbol"] for c in (expo.get("companies") or [])[:40]]
         rnet = (gains.get("net") or 0.0) if gains.get("year") == date.today().year else 0.0
         conc = planner.concentration(rows, expo, settings["tax"], cc, get_industries(syms), settings["alerts"]["single_stock_max"],
                                      managed=mg, excluded=ex, realized_net=rnet) if expo.get("total") else None
         if conc is not None:
-            conc["inputs"] = dict(employer=cc.get("employer") or "", next_income=cc.get("next_income"), industry_max=cc.get("industry_max", 10.0))
+            conc["inputs"] = dict(next_income=cc.get("next_income"), industry_max=cc.get("industry_max"))
     except Exception as e:
         conc = dict(error=str(e)[:200])
     sc_args = scorecard_args(rows, settings, ex, received)
@@ -2246,10 +2245,7 @@ def _post(self):
             b = json.loads(_json_body(self) or b"{}")
             s = load_settings()
             c = s.get("conc") or {}
-            emp = str(b.get("employer") or "").strip().upper()
-            if emp and not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,9}", emp):
-                raise ValueError("Employer stock should be a ticker symbol, like NVDA.")
-            c["employer"] = emp
+            c.pop("employer", None)
             ni = num(b.get("next_income")) if b.get("next_income") not in (None, "") else None
             if ni is not None and not 0 <= ni < 1e8:
                 raise ValueError("Next year's income looks wrong.")
