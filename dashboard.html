@@ -335,6 +335,9 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
 .opcard { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
 .opcard b.t { display: block; margin-bottom: 4px; } .opcard .save { float: right; font-weight: 600; color: var(--up); }
 .opcard.minor { opacity: .8; }
+.ai-chart { width: 100%; height: 150px; display: block; margin-top: 4px; }
+@media (max-width: 640px) { .ai-tbl th:nth-child(5), .ai-tbl td:nth-child(5) { display: none; } }
+.ai-axis { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink2); flex-wrap: wrap; }
 .kpis4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 12px 0 16px; }
 .kpis4 .v { font-size: 20px; font-weight: 600; }
 .alloc3 { display: grid; grid-template-columns: 110px 1fr 70px; gap: 6px 10px; align-items: center; font-size: 13px; }
@@ -491,6 +494,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <section id="rebal" class="pane" data-view="invest" hidden></section>
     <section id="tlh" class="pane" data-view="harvest" hidden></section>
     <section id="gains" class="pane" data-view="taxyear" hidden></section>
+    <section id="ai" class="pane" data-view="allocation" hidden></section>
     <section id="expo" class="pane" data-view="allocation" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
     <section id="loc" class="pane" data-view="allocation" hidden></section>
@@ -537,6 +541,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
       <label>Rebalance band (± points)<input name="drift_band" inputmode="decimal"></label>
       <label>Max % in one company<input name="single_stock_max" inputmode="decimal"></label>
       <label>Drawdown warning (% below 52-wk high)<input name="drawdown_pct" inputmode="decimal"></label>
+      <label>AI holdings warning (% below 3-month high)<input name="ai_drawdown" inputmode="decimal"></label>
       <label>Unusual move (× normal daily swing)<input name="unusual_mult" inputmode="decimal"></label>
       <label>Tax-loss harvest minimum ($)<input name="tlh_min" inputmode="decimal"></label>
       <label>Idle cash warning (% of account)<input name="idle_cash_pct" inputmode="decimal"></label>
@@ -622,7 +627,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 63;
+const APP_VERSION = 64;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -777,6 +782,7 @@ function render() {
   renderIncome();
   renderTLH();
   renderGains();
+  renderAI();
   renderExposure();
   renderLocation();
   renderLadder();
@@ -1583,6 +1589,41 @@ function cashBreakdown(P, total) {
   }
   return n ? html : "";
 }
+function renderAI() {
+  const el = $("#ai"), A = DATA.ai;
+  if (!A || A.error || !A.all) { el.innerHTML = A && A.error ? `<h2>AI exposure</h2><div class="empty">${esc(A.error)}</div>` : ""; el.hidden = !A || !A.all; return; }
+  const t = A.trend, s = t && t.s_all, b = t && t.s_bench, f1 = v => v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
+  let chart = `<div class="empty">Building the 3-month trend from daily prices – check back in a minute.</div>`;
+  if (t && t.dates.length > 5) {
+    const W = 640, H = 150, n = t.dates.length;
+    const ai = t.all.map(v => (v / t.all[0] - 1) * 100), sp = t.bench.map(v => (v / t.bench[0] - 1) * 100);
+    const lo = Math.min(0, ...ai, ...sp), hi = Math.max(0, ...ai, ...sp), r = hi - lo || 1;
+    const X = i => i / (n - 1) * W, Y = v => H - 6 - (v - lo) / r * (H - 12);
+    const path = a => a.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1)).join("");
+    const lab = i => new Date(t.dates[i] + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" });
+    chart = `<svg viewBox="0 0 ${W} ${H}" class="ai-chart" preserveAspectRatio="none" role="img" aria-label="AI holdings vs S&P 500, last 3 months">
+        <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--border)" stroke-dasharray="3 3"/>
+        <path d="${path(sp)}" fill="none" stroke="var(--ink2)" stroke-width="1.5" opacity=".7" vector-effect="non-scaling-stroke"/>
+        <path d="${path(ai)}" fill="none" stroke="var(--s1)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
+      <div class="ai-axis"><span>${lab(0)}</span><span><b style="color:var(--s1)">━</b> your AI holdings ${f1(ai[n - 1])} · <b style="color:var(--ink2)">━</b> S&amp;P 500 ${f1(sp[n - 1])}</span><span>${lab(n - 1)}</span></div>`;
+  }
+  const kpi = (l, v, sub, c) => `<div class="card kpi"><div class="label">${l}</div><div class="value ${c || ""}">${v}</div><div class="sub">${sub}</div></div>`;
+  el.innerHTML = `<h2>AI exposure <span class="meta">how much of the portfolio rides on AI, and how that slice is trending</span></h2>
+    <div class="kpis4">
+      ${kpi("Directly tied to AI", usd(A.direct), `${A.direct_pct.toFixed(1)}% of portfolio · chips + AI platforms`)}
+      ${kpi("Incl. AI-adjacent", usd(A.all), `${A.all_pct.toFixed(1)}% of portfolio · adds Apple, Tesla…`)}
+      ${kpi("From 3-month high", s ? f1(s.dd) : "—", s ? `${s.dd_usd < -1 ? "−" + usd(-s.dd_usd) : "at its high"} · alert at −${A.dd_limit}%` : "trend loading", s && s.dd <= -A.dd_limit ? "down" : "")}
+      ${kpi("Last month", s ? f1(s["1M"]) : "—", b ? `S&amp;P 500 ${f1(b["1M"])} · 1 wk ${f1(s["1W"])}` : "", s && b && s["1M"] < b["1M"] - 2 ? "down" : "")}
+    </div>
+    ${chart}
+    <table class="list ai-tbl" style="margin-top:12px"><thead><tr><th style="text-align:left">Group</th><th>Value</th><th>% of portfolio</th><th>% of stocks</th><th style="text-align:left">Largest</th></tr></thead><tbody>
+      ${A.groups.map(g => `<tr><td style="text-align:left">${esc(g.label)}</td><td class="r">${usd(g.value)}</td><td class="r">${g.pct.toFixed(1)}%</td><td class="r">${g.pct_stocks.toFixed(1)}%</td>
+        <td style="text-align:left" class="flat">${g.members.slice(0, 4).map(m => `${esc(m.symbol)} ${usd(m.value)}`).join(" · ")}</td></tr>`).join("")}</tbody></table>
+    <p class="hint">${A.top.length ? `Most of it is ${A.top.slice(0, 3).map(m => `<b>${esc(m.symbol)}</b> ${m.share.toFixed(0)}%`).join(", ")} of the AI slice. ` : ""}For comparison, the US market itself is roughly 30% AI-linked.
+      Counts stocks you hold plus your funds' top 10 holdings, so fund exposure is a little understated. The trend line is today's AI holdings priced over the last 3 months (daily closes).
+      To cut it, see <a href="#/invest">Invest → Reduce concentration</a>.</p>`;
+}
+
 function renderExposure() {
   const X = DATA.exposure, el = $("#expo");
   if (!X || X.error) { el.innerHTML = `<h2>True exposure</h2><div class="empty">${esc(X?.error || "Not available yet.")}</div>`; return; }

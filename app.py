@@ -15,6 +15,7 @@ import harvest as harvest_mod
 import exposure as exposure_mod
 import snaptrade as snaptrade_mod
 import scorecard as scorecard_mod
+import ai as ai_mod
 from db import DB
 import shutil
 from concurrent.futures import ThreadPoolExecutor
@@ -54,7 +55,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 63
+VERSION = 64
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1076,6 +1077,32 @@ def _load_stats(symbols):
     finally:
         _stats["running"] = False
 
+_ai = dict(at=0.0, syms=(), hist={}, running=False)
+AI_TTL = 6 * 3600
+
+def _load_ai(syms):
+    try:
+        if MOCK:
+            hist = ai_mod.mock_hist(syms)
+        else:
+            raw = scorecard_mod.price_history(syms, date.today() - timedelta(days=100), yahoo_symbol)
+            hist = {s: {d: v[0] for d, v in h.items()} for s, h in raw.items()}
+        _ai.update(hist=hist, at=time.time(), syms=tuple(syms))
+    except Exception as e:
+        print("AI price history failed:", str(e)[:150])
+        _ai["at"] = time.time() - AI_TTL + 600
+    finally:
+        _ai["running"] = False
+
+def ai_hist(syms):
+    """Daily closes (~3 months) for the AI-linked holdings, refreshed every 6h in the background."""
+    syms = tuple(syms)
+    stale = time.time() - _ai["at"] > AI_TTL or not set(syms) <= set(_ai["syms"])
+    if syms and stale and not _ai["running"]:
+        _ai["running"] = True
+        threading.Thread(target=_load_ai, args=(syms,), daemon=True).start()
+    return _ai["hist"]
+
 def price_stats(rows):
     """52-week high and normal daily swing for the 40 largest priced holdings (refreshed every 6h, in background)."""
     agg = {}
@@ -1811,6 +1838,11 @@ def build():
         alert_list += gains_file_alerts(gains)
     except Exception as e:
         gains = dict(error=str(e))
+    try:
+        ai_info = ai_mod.compute(expo, ai_hist(ai_mod.symbols(expo)), settings["alerts"].get("ai_drawdown", 10)) if expo.get("total") else None
+        alert_list += ai_mod.alerts(ai_info)
+    except Exception as e:
+        ai_info = dict(error=str(e)[:200])
     received = inc.get("received") if isinstance(inc, dict) else None
     try:
         loc = planner.location(rows, settings["tax"], excluded=ex)
@@ -1879,7 +1911,7 @@ def build():
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
                 positions=rows, market=market, history=history, files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
-                location=loc, ladder=lad, fees=fee_info, conc=conc, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
+                location=loc, ladder=lad, fees=fee_info, conc=conc, ai=ai_info, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
 DB_FILE = ROOT / "portfolio.db"

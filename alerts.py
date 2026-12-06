@@ -12,6 +12,7 @@ DEFAULTS = dict(
     drift_band=5,          # warn when more than this many points off target
     single_stock_max=10,   # warn when one company is more than this % of the portfolio
     drawdown_pct=15,       # warn when a big holding is this far below its 52-week high
+    ai_drawdown=10,        # warn when your AI-linked holdings fall this far below their 3-month high
     unusual_mult=3,        # warn when a holding moves this many times its normal daily swing
     tlh_min=1000,          # tax-loss harvest candidates: loss of at least this many $
     idle_cash_pct=5,       # warn when an account has more than this % in cash
