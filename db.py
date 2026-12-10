@@ -131,6 +131,32 @@ class DB:
                 res.append({"date": d, "accounts": accts})
         return res
 
+    def market_gains(self, excluded=(), days=400):
+        """Day-by-day gain from price moves only: yesterday's shares x today's price change, for holdings present on
+        both days. New accounts, deposits, vests and sales change share counts, not prices, so they don't count.
+        [{date, gain, base}] - base is the value those holdings had the day before (for a chained return)."""
+        ex = set(excluded)
+        with self.conn() as c:
+            rows = c.execute("SELECT date, account, symbol, qty, value FROM snapshots WHERE date >= date('now', ?) "
+                             "ORDER BY date", (f"-{int(days)} days",)).fetchall()
+        by = {}
+        for r in rows:
+            q, v = r["qty"], r["value"]
+            if r["account"] in ex or not q or v is None:
+                continue
+            by.setdefault(r["date"], {})[(r["account"], r["symbol"])] = (q, v / q)
+        dates, out = sorted(by), []
+        for a, b in zip(dates, dates[1:]):
+            g = base = 0.0
+            for k, (q0, p0) in by[a].items():
+                if k in by[b] and p0 > 0:
+                    p1 = by[b][k][1]
+                    if 0.7 < p1 / p0 < 1.3:          # skip unit/convention changes between data sources
+                        g += q0 * (p1 - p0)
+                        base += q0 * p0
+            out.append(dict(date=b, gain=round(g, 2), base=round(base, 2)))
+        return out
+
     # ------------------------------------------------------------ exports + change log
     def ingest_exports(self, parsed):
         """parsed: list of (path, positions) for every CSV in data/. Processes new files oldest-first,

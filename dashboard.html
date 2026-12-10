@@ -627,7 +627,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1368,7 +1368,11 @@ function renderHero(P, total, day, ext, dayLbl, extLbl, EX) {
       <path d="${d}" fill="none" stroke="${up ? "var(--up-fill)" : "var(--down-fill)"}" stroke-width="2" vector-effect="non-scaling-stroke"/>
       <circle cx="${X(pts.length - 1)}" cy="${Y(pts[pts.length - 1])}" r="3" fill="${up ? "var(--up-fill)" : "var(--down-fill)"}"/>`;
     const chg = pts[pts.length - 1] - pts[0];
-    $("#sparkLbl").innerHTML = `${pts.length - 1} day${pts.length === 2 ? "" : "s"}: <span class="${cls(chg)}">${sgn(chg)} (${pct(chg / pts[0] * 100)})</span>`;
+    const from = historyPoints().slice(-30)[0]?.date || "";
+    const G = (DATA.mgain || []).filter(x => x.date > from && x.base > 0);
+    const mg = G.reduce((t, x) => t + x.gain, 0), mr = (G.reduce((t, x) => t * (1 + x.gain / x.base), 1) - 1) * 100;
+    $("#sparkLbl").innerHTML = `${pts.length - 1} day${pts.length === 2 ? "" : "s"}: <span title="Change in net worth – includes accounts added, deposits, vests and withdrawals">net worth <span class="${cls(chg)}">${sgn(chg)} (${pct(chg / pts[0] * 100)})</span></span>` +
+      (G.length ? ` · <span title="Gain from price moves only: each day, yesterday's shares × today's price change. Money moved in or out and accounts added don't count.">investment gain <b class="${cls(mg)}">${sgn(mg)} (${pct(mr)})</b></span>` : "");
   } else { svg.innerHTML = ""; $("#sparkLbl").textContent = "Trend appears after a few days of history."; }
 }
 const EV_ICON = { earnings: "◆", dividend: "$", maturity: "◎", tax: "§" };
