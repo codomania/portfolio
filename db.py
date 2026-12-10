@@ -154,7 +154,22 @@ class DB:
                     if 0.7 < p1 / p0 < 1.3:          # skip unit/convention changes between data sources
                         g += q0 * (p1 - p0)
                         base += q0 * p0
-            out.append(dict(date=b, gain=round(g, 2), base=round(base, 2)))
+            out.append(dict(date=b, gain=round(g, 2), base=round(base, 2), income=0.0))
+        # Dividends and interest are part of the return (a broker counts them): the payment shows up as new cash, which the
+        # price-only gain above treats as money in. Add them on the first recorded day on/after they were paid.
+        if out:
+            with self.conn() as c:
+                acts = c.execute("SELECT date, account, amount FROM activities WHERE type IN ('DIVIDEND', 'INTEREST') "
+                                 "AND date > ? AND amount IS NOT NULL", (dates[0],)).fetchall()
+            for r in acts:
+                if r["account"] in ex:
+                    continue
+                row = next((o for o in out if o["date"] >= r["date"]), None)
+                if row:
+                    row["income"] += r["amount"]
+            for o in out:
+                o["income"] = round(o["income"], 2)
+                o["gain"] = round(o["gain"] + o["income"], 2)
         return out
 
     # ------------------------------------------------------------ exports + change log

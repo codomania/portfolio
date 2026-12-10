@@ -631,7 +631,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 69;
+const APP_VERSION = 70;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1811,7 +1811,7 @@ function drawHistory(hist) {
   let run = hist[0].value, cum = 1;
   const pts = hist.map((p, i) => { const g = i ? gainBy[p.date] : null;
     if (g) { run += g.gain; cum *= 1 + g.gain / g.base; }
-    return { date: p.date, d: new Date(p.date + "T12:00:00"), v: p.value, inv: run, gain: g ? g.gain : null, gpct: g ? g.gain / g.base * 100 : null,
+    return { date: p.date, d: new Date(p.date + "T12:00:00"), v: p.value, inv: run, gain: g ? g.gain : null, gpct: g ? g.gain / g.base * 100 : null, inc: g ? g.income || 0 : 0,
              flow: i ? p.value - hist[i - 1].value - (g ? g.gain : 0) : 0 }; });
   const R = pts.slice(1).filter(p => p.gain != null);
   const tot = R.reduce((t, p) => t + p.gain, 0), ret = (cum - 1) * 100, nwChg = pts[pts.length - 1].v - pts[0].v, flows = nwChg - tot;
@@ -1820,7 +1820,7 @@ function drawHistory(hist) {
   if (R.length) {
     const best = R.reduce((a, b) => b.gain > a.gain ? b : a), worst = R.reduce((a, b) => b.gain < a.gain ? b : a);
     st.innerHTML = `<div class="kpis4" style="margin-top:0">
-      ${kp("Investment gain", sgn(tot), `${pct(ret)} · ${R.filter(p => p.gain > 0).length} of ${R.length} days up`, cls(tot))}
+      ${kp("Investment gain", sgn(tot), `${pct(ret)} · ${R.filter(p => p.gain > 0).length} of ${R.length} days up${R.some(p => p.inc) ? ` · incl. ${sgn(R.reduce((t, p) => t + p.inc, 0))} dividends &amp; interest` : ""}`, cls(tot))}
       ${kp("Net worth change", sgn(nwChg), `of which money in/out, new accounts: ${sgn(flows)}`)}
       ${kp("Best day", sgn(best.gain), `${fd(best.d)} · ${pct(best.gpct)}`, "up")}
       ${kp("Worst day", sgn(worst.gain), `${fd(worst.d)} · ${pct(worst.gpct)}`, "down")}</div>`;
@@ -1856,7 +1856,7 @@ function drawHistory(hist) {
     dot.setAttribute("cx", X(p.d)); dot.setAttribute("cy", Y(p.v)); dot.style.display = "";
     tip.innerHTML = `<b>${p.d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</b><br>
       Net worth <b>${usd(p.v)}</b>${showInv ? `<br><span style="color:var(--c3)">●</span> Investments only ${usd(p.inv)}` : ""}
-      ${p.gain != null ? `<br>That day: <b class="${cls(p.gain)}">${sgn(p.gain)}</b> (${pct(p.gpct)})` : ""}
+      ${p.gain != null ? `<br>That day: <b class="${cls(p.gain)}">${sgn(p.gain)}</b> (${pct(p.gpct)})${p.inc ? `<br><span class="flat">incl. dividends &amp; interest ${sgn(p.inc)}</span>` : ""}` : ""}
       ${Math.abs(p.flow) >= 1 ? `<br><span class="flat">money in/out, other: ${sgn(p.flow)}</span>` : ""}`;
     tip.style.display = "block";
     const px = X(p.d) * r.width / W;
