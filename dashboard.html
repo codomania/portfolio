@@ -648,7 +648,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 73;
+const APP_VERSION = 74;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -819,8 +819,13 @@ function render() {
   $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a row to see the split";
   $("#expandAll").hidden = groupMode !== "account";
 
-  const f = DATA.files.map(x => `${esc(x.file)} (${x.positions})`).join(", ");
-  $("#footer").innerHTML = `${$("#refresh").title.split(" · ")[0]}. Positions from: ${f || "no CSV files found"}. Quotes: Yahoo Finance, refreshed every 60s.` +
+  const used = DATA.files.filter(x => x.positions > 0), all = DATA.files.map(x => `${x.file} (${x.positions})`).join("\n");
+  const snap = used.filter(x => /^SnapTrade_/.test(x.file)).map(x => x.file.replace(/^SnapTrade_|_\d{4}-\d{2}-\d{2}.*$/g, "").replace("BankofAmerica", "Bank of America").replace("WellsFargo", "Wells Fargo").replace("ETRADE", "E*TRADE"));
+  const other = used.filter(x => !/^SnapTrade_/.test(x.file));
+  const ST = DATA.snaptrade || {}, ago = ST.last_ok ? new Date(ST.last_ok).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
+  const src = [snap.length ? `SnapTrade${ago ? ` (synced ${ago})` : ""}: ${snap.join(", ")}` : "", other.length ? `${other.length} imported file${other.length === 1 ? "" : "s"}` : "",
+    (DATA.manual || []).length ? `${DATA.manual.length} manual holding${DATA.manual.length === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+  $("#footer").innerHTML = `${$("#refresh").title.split(" · ")[0]}. <span title="${esc(all || "no files")}" style="cursor:help">Data: ${src || "no holdings yet"}</span>. Quotes: Yahoo Finance, every 60s.` +
     (DATA.failed.length ? ` <span class="warn">No live quote for ${DATA.failed.map(esc).join(", ")} — using CSV price.</span>` : "") +
     (DATA.errors.length ? `<br><span class="warn">${DATA.errors.map(esc).join("<br>")}</span>` : "");
 }
