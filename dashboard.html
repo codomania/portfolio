@@ -345,6 +345,16 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
 .dg-wrap { position: relative; } .dg-chart { width: 100%; height: auto; display: block; }
 .dg-tip { position: absolute; top: 4px; width: 180px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.12); pointer-events: none; }
 .dg-hit { cursor: pointer; } .dg-hit:hover { fill: var(--hover); }
+.story { margin-bottom: 12px; }
+.story-h { font-size: 18px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.story ul { margin: 8px 0 0; padding-left: 18px; color: var(--ink2); font-size: 13.5px; } .story li { margin: 3px 0; }
+.top5 td { padding: 6px 4px; vertical-align: middle; } .t5n { font-size: 11.5px; } .t5b { width: 30%; }
+.t5bar { height: 6px; background: var(--mid); border-radius: 3px; } .t5bar i { display: block; height: 100%; background: var(--s1); border-radius: 3px; }
+.mv-row { display: grid; grid-template-columns: 70px 1fr auto 90px; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.mv-tag { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 4px; text-align: center; }
+.mv-new, .mv-added { color: var(--up); background: rgba(12,163,12,.10); } .mv-trimmed, .mv-exited { color: var(--down); background: rgba(208,59,59,.10); }
+.mv-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mv-s .flat { font-size: 11.5px; }
+@media (max-width: 640px) { .mv-row { grid-template-columns: 62px 1fr 80px; } .mv-d { display: none; } .t5b { width: 22%; } }
 .kpis4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 12px 0 16px; }
 .kpis4 .v { font-size: 20px; font-weight: 600; }
 .alloc3 { display: grid; grid-template-columns: 110px 1fr 70px; gap: 6px 10px; align-items: center; font-size: 13px; }
@@ -445,6 +455,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <section class="card hero" id="hero" data-view="overview"><div class="empty">Loading positions and live quotes…</div></section>
   <a class="alertline" id="alertLine" href="#/alerts" data-view="overview"></a>
   <div id="opps" data-view="overview" hidden></div>
+  <div id="story" data-view="overview"></div>
   <section class="kpis" id="kpis" data-view="overview"></section>
   <section class="row2" data-view="overview">
     <div class="card">
@@ -459,6 +470,10 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
       <div class="ringwrap"><svg id="ring" viewBox="0 0 220 220" role="img" aria-label="Allocation by asset class"></svg><div id="ringLegend" class="ringleg"></div></div>
       <div id="sectors" hidden></div>
     </div>
+  </section>
+  <section class="row2" data-view="overview">
+    <div class="card" id="top5"></div>
+    <div class="card" id="moves"></div>
   </section>
   <section class="card" id="tmCard" data-view="overview" style="margin-bottom:12px">
     <div class="stress-head" style="margin-bottom:10px">
@@ -636,7 +651,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 71;
+const APP_VERSION = 72;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -784,6 +799,9 @@ function render() {
       <div class="num">${(v / total * 100).toFixed(1)}% <span class="flat">${usd(v)}</span></div>`).join("") + `</div>`;
 
   renderRing(total);
+  renderStory(P, total);
+  renderTop5(P, total);
+  renderMoves();
   renderTreemap(P, total, extLbl === "Pre-market" ? extLbl : null);
   renderStressCard(P, total);
   renderAlerts();
@@ -1393,6 +1411,68 @@ function renderCalendar() {
       <div class="ev-t"><span class="ev-ic" aria-hidden="true">${EV_ICON[e.kind] || "•"}</span>${esc(e.title)}</div><div class="ev-d">${esc(e.detail)}</div></div>`; }).join("");
 }
 let ringPrev = null, ringAnim = 0;
+function renderStory(P, total) {
+  const el = $("#story");
+  if (!el || !P.length) { if (el) el.innerHTML = ""; return; }
+  const day = P.reduce((t, p) => t + (p.day || 0), 0), dpct = day / (total - day) * 100;
+  const sp = (DATA.market || []).find(m => m.label === "S&P 500");
+  const when = DATA.market_state === "REGULAR" ? "today" : "in the last session";
+  const by = {};
+  P.forEach(p => { if (!p.cash) by[p.symbol] = (by[p.symbol] || 0) + (p.day || 0); });
+  const lead = Object.entries(by).filter(([, v]) => Math.sign(v) === Math.sign(day) && Math.abs(v) > 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2);
+  const share = lead.reduce((t, [, v]) => t + v, 0) / (day || 1) * 100;
+  const big = Math.abs(dpct) >= 0.05;
+  const headline = !big ? `A quiet session – your portfolio barely moved ${when}.`
+    : `${day > 0 ? "Up" : "Down"} ${usd(Math.abs(day))} (${pct(dpct)}) ${when}${sp && sp.pct != null ? `, vs the S&P 500 at ${pct(sp.pct)}` : ""}${lead.length && share > 15 ? ` – ${lead.map(([s]) => s).join(" and ")} ${lead.length > 1 ? "were" : "was"} ${share >= 95 ? "most" : Math.round(share) + "%"} of it` : ""}.`;
+  // the week
+  const wk = new Date(new Date(DATA.today + "T12:00").getTime() - 7 * 864e5).toISOString().slice(0, 10);
+  const G = (DATA.mgain || []).filter(x => x.date > wk && x.base > 0);
+  const wg = G.reduce((t, x) => t + x.gain, 0), wr = (G.reduce((t, x) => t * (1 + x.gain / x.base), 1) - 1) * 100;
+  const inc = G.reduce((t, x) => t + (x.income || 0), 0);
+  const S = DATA.spx || {}, sk = Object.keys(S).sort(), s1 = sk.length ? S[sk[sk.length - 1]] : null, s0k = sk.filter(d => d <= wk).pop();
+  const spw = s1 && s0k ? (s1 / S[s0k] - 1) * 100 : null;
+  const M = DATA.moves || {}, mv = M.moves || [];
+  const verb = { new: "bought", added: "added", trimmed: "trimmed", exited: "sold all of" };
+  const bits = [];
+  if (G.length) bits.push(`<b>This week</b> your investments ${wg >= 0 ? "gained" : "lost"} <b class="${cls(wg)}">${usd(Math.abs(wg))}</b> (${pct(wr)})${spw != null ? ` vs ${pct(spw)} for the S&amp;P 500` : ""}${inc > 1 ? `, including ${usd(inc)} of dividends and interest` : ""}.`);
+  if (mv.length) {
+    const m = mv[0], n = mv.length;
+    bits.push(`<b>${n} change${n === 1 ? "" : "s"}</b> to your holdings – the biggest: ${verb[m.kind]} ${Math.abs(m.qty).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${esc(m.symbol)} (${usd(Math.abs(m.value))}) in ${esc(m.account)}.`);
+  }
+  (M.managed || []).filter(m => m.trades).forEach(m => bits.push(`<b>${esc(m.account)}</b> (managed) made ${m.trades} trade${m.trades === 1 ? "" : "s"}: bought ${usd(m.bought)}, sold ${usd(m.sold)}.`));
+  const ai = (DATA.alerts || []).find(a => a.id.startsWith("ai:"));
+  if (ai) bits.push(`<b>Watch:</b> ${esc(ai.title)}.`);
+  el.innerHTML = `<div class="card story"><div class="story-h">${headline}</div>${bits.length ? `<ul>${bits.map(b => `<li>${b}</li>`).join("")}</ul>` : ""}</div>`;
+}
+function renderTop5(P, total) {
+  const el = $("#top5");
+  if (!el) return;
+  const by = {};
+  P.forEach(p => { if (p.cash) return; const s = by[p.symbol] || (by[p.symbol] = { symbol: p.symbol, name: p.name, value: 0, day: 0 });
+    s.value += p.value; s.day += p.day || 0; });
+  const T = Object.values(by).sort((a, b) => b.value - a.value).slice(0, 5), max = T[0]?.value || 1;
+  el.innerHTML = `<div class="stress-head" style="margin-bottom:8px"><h2 style="flex:1;margin:0">Top holdings <span class="meta">by value · share of net worth</span></h2>
+      <a href="#/holdings" class="link" style="font-size:12.5px">All holdings →</a></div>
+    <table class="list top5"><tbody>${T.map((h, i) => `<tr><td class="flat">${i + 1}</td><td><b>${esc(h.symbol)}</b><div class="flat t5n">${esc((h.name || "").slice(0, 32))}</div></td>
+      <td class="t5b"><div class="t5bar"><i style="width:${(h.value / max * 100).toFixed(1)}%"></i></div></td>
+      <td class="r">${usd(h.value)}<div class="${cls(h.day)} t5n">${sgn(h.day)}</div></td><td class="r"><b>${(h.value / total * 100).toFixed(1)}%</b></td></tr>`).join("")}</tbody></table>`;
+}
+function renderMoves() {
+  const el = $("#moves");
+  if (!el) return;
+  const M = DATA.moves || {}, mv = M.moves || [];
+  const fd = d => new Date(d + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" });
+  const TAG = { new: "NEW", added: "ADDED", trimmed: "TRIMMED", exited: "EXITED" };
+  el.innerHTML = `<h2>Notable moves <span class="meta">${M.since ? `${fd(M.since)} – ${fd(M.until)}` : "last 7 days"} · changes of $1K or more</span></h2>
+    ${mv.length ? `<div class="mv-list">${mv.slice(0, 7).map(m => `<div class="mv-row"><span class="mv-tag mv-${m.kind}">${TAG[m.kind]}</span>
+        <span class="mv-s"><b>${esc(m.symbol)}</b> <span class="flat">${esc(m.account)}</span></span>
+        <span class="r flat mv-d">${m.kind === "new" ? "new position" : m.kind === "exited" ? "sold out" : `${m.qty > 0 ? "+" : "−"}${Math.abs(m.qty).toLocaleString("en-US", { maximumFractionDigits: 2 })} sh${m.pct != null ? ` (${m.pct > 0 ? "+" : ""}${m.pct.toFixed(0)}%)` : ""}`}</span>
+        <span class="r mv-v ${m.value > 0 ? "up" : "down"}">${sgn(m.value)}</span></div>`).join("")}</div>`
+      : `<div class="empty" style="padding:6px 0">No changes of $1K or more in your own accounts this week.</div>`}
+    ${(M.managed || []).filter(m => m.trades).map(m => `<div class="hint">${esc(m.account)} (managed): ${m.trades} trades – bought ${usd(m.bought)}, sold ${usd(m.sold)}</div>`).join("")}
+    <p class="hint">Bought/sold, vests, and holdings you added or removed by hand. Values at today's price.</p>`;
+}
+
 function renderRing(total, k = null) {
   const R = DATA.plan; if (!R || R.error) return;
   const cur = ["US stocks", "International", "Bonds", "Cash"].map(b => R.current[b] / R.total);

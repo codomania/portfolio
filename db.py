@@ -255,6 +255,47 @@ class DB:
                 "SELECT * FROM changes ORDER BY date DESC, account, ABS(approx_value) DESC LIMIT ?", (limit,))]
         return [r for r in rows if r["account"] not in set(excluded)]
 
+    def moves(self, days=7, excluded=(), managed=()):
+        """Holdings that changed over the last `days` (by share count, any source: exports, SnapTrade, manual entries).
+        Advisor-run accounts are summarised instead of listed trade by trade."""
+        from datetime import date as _d, timedelta as _td
+        ex, mg = set(excluded), set(managed)
+        with self.conn() as c:
+            dates = [r[0] for r in c.execute("SELECT DISTINCT date FROM snapshots ORDER BY date")]
+            if len(dates) < 2:
+                return dict(since=None, until=None, moves=[], managed=[])
+            last = dates[-1]
+            cut = (_d.fromisoformat(last) - _td(days=days)).isoformat()
+            start = max([d for d in dates if d <= cut] or [dates[0]])
+            snap = {}
+            for d in (start, last):
+                snap[d] = {(r["account"], r["symbol"]): (r["qty"] or 0.0, r["value"] or 0.0, r["name"])
+                           for r in c.execute("SELECT account, symbol, qty, value, name, asset_class FROM snapshots WHERE date=?", (d,))
+                           if r["account"] not in ex and r["symbol"] != "CASH" and (r["asset_class"] or "") != "Cash"}
+        a, b = snap[start], snap[last]
+        out, mgd = [], {}
+        for k in set(a) | set(b):
+            q0, v0, n0 = a.get(k, (0.0, 0.0, None))
+            q1, v1, n1 = b.get(k, (0.0, 0.0, None))
+            if abs(q1 - q0) < 1e-6 or abs(q1 - q0) < 0.001 * max(abs(q0), abs(q1)):
+                continue
+            px = (v1 / q1) if q1 else (v0 / q0 if q0 else 0)
+            val = (q1 - q0) * px
+            acct, sym = k
+            if acct in mg:
+                m = mgd.setdefault(acct, dict(account=acct, trades=0, bought=0.0, sold=0.0))
+                m["trades"] += 1
+                m["bought" if val > 0 else "sold"] += abs(val)
+                continue
+            if abs(val) < 1000:
+                continue
+            kind = "new" if q0 <= 1e-9 else "exited" if q1 <= 1e-9 else "added" if q1 > q0 else "trimmed"
+            out.append(dict(account=acct, symbol=sym, name=n1 or n0, kind=kind, qty=q1 - q0, value=round(val, 2),
+                            pct=((q1 - q0) / q0 * 100) if q0 else None))
+        out.sort(key=lambda m: -abs(m["value"]))
+        return dict(since=start, until=last, moves=out[:12],
+                    managed=[dict(m, bought=round(m["bought"]), sold=round(m["sold"])) for m in mgd.values()])
+
     def symbol_history(self, symbol, excluded=()):
         with self.conn() as c:
             rows = c.execute("SELECT date, account, qty, price, value FROM snapshots WHERE symbol=? ORDER BY date",
