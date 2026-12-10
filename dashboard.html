@@ -190,6 +190,11 @@ h3.sub { font-size: 12px; font-weight: 500; color: var(--ink2); margin: 0 0 8px;
 .hero-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--page); }
 .hero-spark svg { width: 100%; height: 64px; display: block; }
+.hero-spark svg.tr-chart { width: 100%; height: 120px; display: block; }
+.tr-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; margin-bottom: 4px; }
+.tr-seg button { padding: 2px 8px; font-size: 11.5px; }
+.tr-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+.tr-sum { margin-top: 4px; }
 .kpis { grid-template-columns: repeat(4, 1fr); }
 .calstrip { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 2px; scrollbar-width: thin; }
 .ev { flex: 0 0 auto; min-width: 168px; max-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; border-left: 3px solid var(--muted); }
@@ -503,7 +508,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <section id="loc" class="pane" data-view="allocation" hidden></section>
     <section id="stresscard" class="pane" data-view="allocation" hidden></section>
     <section id="ladder" class="pane" data-view="ladder" hidden></section>
-    <section id="daily" class="pane" data-view="performance" hidden></section>
     <section id="score" class="pane" data-view="performance" hidden></section>
     <section id="feespane" class="pane" data-view="performance" hidden></section>
     <section id="income" class="pane" data-view="performance" hidden></section>
@@ -631,7 +635,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 67;
+const APP_VERSION = 68;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -790,7 +794,6 @@ function render() {
   renderExposure();
   renderLocation();
   renderLadder();
-  renderDaily();
   renderScorecard();
   renderFees();
   if (VIEW === "invest" && !$("#newcash").contains(document.activeElement)) renderNewCash();
@@ -1170,67 +1173,6 @@ function renderNewCash() {
     catch (err) { NC.result = null; setMsg("#ncMsg", err.message, false); } };
 }
 
-let DG_P = "1M";
-function renderDaily() {
-  const el = $("#daily");
-  const NW = Object.fromEntries(historyPoints().map(p => [p.date, p.value]));
-  const all = (DATA.mgain || []).filter(x => x.base > 0 && NW[x.date] != null);
-  if (all.length < 2) { el.innerHTML = `<h2>Daily growth</h2><div class="empty">Builds up from the daily snapshots – a few more days of history needed.</div>`; return; }
-  const today = DATA.today, cut = { "1M": 31, "3M": 92 }[DG_P];
-  const from = DG_P === "YTD" ? today.slice(0, 4) + "-01-01" : DG_P === "All" ? "0000"
-    : new Date(new Date(today + "T12:00").getTime() - cut * 864e5).toISOString().slice(0, 10);
-  const D = all.filter(x => x.date >= from);
-  if (D.length < 2) { el.innerHTML = ""; return; }
-  const prevNW = d => { const ks = Object.keys(NW).filter(k => k < d).sort(); return ks.length ? NW[ks[ks.length - 1]] : null; };
-  const rows = D.map(x => { const p = prevNW(x.date), nw = NW[x.date];
-    return { date: x.date, gain: x.gain, pct: x.gain / x.base * 100, nw, flow: p == null ? 0 : nw - p - x.gain }; });
-  const tot = rows.reduce((t, r) => t + r.gain, 0), ret = (D.reduce((t, x) => t * (1 + x.gain / x.base), 1) - 1) * 100;
-  const flows = rows.reduce((t, r) => t + r.flow, 0);
-  const best = rows.reduce((a, b) => b.gain > a.gain ? b : a), worst = rows.reduce((a, b) => b.gain < a.gain ? b : a);
-  const ups = rows.filter(r => r.gain > 0).length;
-  const fd = d => new Date(d + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" });
-  // chart
-  const W = Math.max(340, Math.min(760, (el.clientWidth || 800) - 40)), H = W < 500 ? 200 : 230, padL = 58, padR = 10, top = 12, bot = 26, n = rows.length, cw = (W - padL - padR) / n;
-  const nws = rows.map(r => r.nw), lo = Math.min(...nws), hi = Math.max(...nws);
-  const pad = (hi - lo) * 0.25 || hi * 0.01, yMin = Math.max(0, lo - pad), yMax = hi + pad * 0.4;
-  const Y = v => top + (1 - (v - yMin) / (yMax - yMin)) * (H - top - bot);
-  const X = i => padL + i * cw + cw / 2;
-  const k = v => PRIV ? "•••" : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + "M" : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + "K" : Math.round(v);
-  const bw = Math.max(2, cw * 0.72);
-  const bars = rows.map((r, i) => `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${Y(r.nw).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - bot - Y(r.nw)).toFixed(1)}" rx="2" fill="var(${r.gain >= 0 ? "--up-fill" : "--down-fill"})" opacity=".8"/>`).join("");
-  const ticks = [yMin, (yMin + yMax) / 2, yMax].map(v => `<line x1="${padL}" x2="${W - padR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--border)"/>
-      <text x="${padL - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--ink2)">$${k(v)}</text>`).join("");
-  const step = Math.max(1, Math.ceil(n / (W < 500 ? 4 : 8)));
-  const xl = rows.map((r, i) => (i % step || (i !== n - 1 && n - 1 - i < step / 2)) && i !== n - 1 ? "" : `<text x="${i === n - 1 ? W - padR : X(i)}" y="${H - 8}" text-anchor="${i === n - 1 ? "end" : "middle"}" font-size="10.5" fill="var(--ink2)">${fd(r.date)}</text>`).join("");
-  const hits = rows.map((r, i) => `<rect class="dg-hit" data-i="${i}" x="${(X(i) - cw / 2).toFixed(1)}" y="${top}" width="${cw.toFixed(1)}" height="${H - top - bot}" fill="transparent"/>`).join("");
-  const svg = `<svg viewBox="0 0 ${W} ${H}" class="dg-chart" role="img" aria-label="Net worth each day; green when investments gained that day, red when they lost">
-      ${ticks}${bars}${xl}${hits}</svg>`;
-  const kp = (l, v, sub, c) => `<div class="card kpi"><div class="label">${l}</div><div class="value ${c || ""}">${v}</div><div class="sub">${sub}</div></div>`;
-  el.innerHTML = `<h2>Daily growth <span class="meta">net worth each day · green when your investments gained that day, red when they lost · hover for the change</span>
-      </h2><div class="seg" id="dgSeg" style="margin:2px 0 4px">${["1M", "3M", "YTD", "All"].map(p => `<button data-p="${p}"${p === DG_P ? ' class="on"' : ""}>${p}</button>`).join("")}</div>
-    <div class="kpis4">
-      ${kp("Investment gain", `${sgn(tot)}`, `${pct(ret)} · ${ups} of ${rows.length} days up`, cls(tot))}
-      ${kp("Net worth change", sgn(rows[rows.length - 1].nw - (prevNW(rows[0].date) ?? rows[0].nw - rows[0].gain)), `of which money in/out, new accounts: ${sgn(flows)}`)}
-      ${kp("Best day", sgn(best.gain), `${fd(best.date)} · ${pct(best.pct)}`, "up")}
-      ${kp("Worst day", sgn(worst.gain), `${fd(worst.date)} · ${pct(worst.pct)}`, "down")}
-    </div>
-    <div class="dg-wrap">${svg}<div class="dg-tip" id="dgTip" hidden></div></div>
-    <p class="hint">The chart starts near your lowest value so the trend is easy to see. Investment gain = yesterday's shares × today's price change, for every holding – so money moved in or out, vests, sales and accounts you added don't count.
-      Net worth includes all of those. Days with no snapshot (dashboard off) are skipped; a bar after a gap covers the whole gap.</p>`;
-  el.querySelectorAll("#dgSeg button").forEach(b => b.onclick = () => { DG_P = b.dataset.p; renderDaily(); });
-  const tip = $("#dgTip"), wrap = el.querySelector(".dg-wrap");
-  el.querySelectorAll(".dg-hit").forEach(h => {
-    const show = () => { const r = rows[+h.dataset.i];
-      tip.innerHTML = `<b>${new Date(r.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</b><br>
-        Net worth <b>${usd(r.nw)}</b><br>Investment gain <b class="${cls(r.gain)}">${sgn(r.gain)}</b> (${pct(r.pct)})${Math.abs(r.flow) >= 1 ? `<br><span class="flat">money in/out, other: ${sgn(r.flow)}</span>` : ""}`;
-      tip.hidden = false;
-      const bx = h.getBoundingClientRect(), wx = wrap.getBoundingClientRect();
-      tip.style.left = Math.min(Math.max(0, bx.left - wx.left + bx.width / 2 - 90), wx.width - 180) + "px"; };
-    h.addEventListener("mouseenter", show); h.addEventListener("click", show);
-  });
-  wrap.addEventListener("mouseleave", () => tip.hidden = true);
-}
-
 let SC_P = "1Y";
 function renderScorecard() {
   const S = DATA.scorecard, el = $("#score");
@@ -1411,7 +1353,7 @@ function renderHero(P, total, day, ext, dayLbl, extLbl, EX) {
   const el = $("#hero");
   if (!el.querySelector(".hero-nw")) el.innerHTML = `<div class="hero-grid">
       <div><div class="label">Net worth</div><div class="hero-nw" aria-live="polite"></div><div class="hero-chips"></div></div>
-      <div class="hero-spark"><svg id="spark" preserveAspectRatio="none"></svg><div class="hint" id="sparkLbl"></div></div></div>`;
+      <div class="hero-spark" id="trend"></div></div>`;
   animateNumber(el.querySelector(".hero-nw"), PRIV ? null : lastTotal, total, v => usd(v)); lastTotal = total;
   $("#miniNw").textContent = usd(total);
   $("#miniChg").innerHTML = `<span class="${cls(day)}">${sgn(day)} · ${pct(day / (total - day) * 100)}</span> <span class="flat">${dayLbl.toLowerCase()}</span>`;
@@ -1420,27 +1362,74 @@ function renderHero(P, total, day, ext, dayLbl, extLbl, EX) {
     `<span class="chip ${cls(day)}">${dayLbl} ${sgn(day)} · ${pct(day / (total - day) * 100)}</span>` +
     (extLbl ? `<span class="chip ${cls(ext)}">${extLbl} ${sgn(ext)}</span>` : "") +
     `<span class="chip flat">${nAcct} account${nAcct === 1 ? "" : "s"}${EX.size ? ` · ${EX.size} excluded` : ""}</span>`;
-  // 30-day sparkline (+ today's live value)
-  const pts = historyPoints().slice(-30).map(p => p.value);
-  if (!pts.length || Math.abs(pts[pts.length - 1] - total) > 1) pts.push(total);
-  const svg = $("#spark"), W = 300, H = 64;
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  if (pts.length >= 2) {
-    const lo = Math.min(...pts), hi = Math.max(...pts), r = hi - lo || 1;
-    const X = i => i / (pts.length - 1) * W, Y = v => H - 4 - (v - lo) / r * (H - 8);
-    const d = pts.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1)).join("");
-    const up = pts[pts.length - 1] >= pts[0];
-    svg.innerHTML = `<path d="${d} L${W},${H} L0,${H}Z" fill="${up ? "var(--up-fill)" : "var(--down-fill)"}" opacity=".12"/>
-      <path d="${d}" fill="none" stroke="${up ? "var(--up-fill)" : "var(--down-fill)"}" stroke-width="2" vector-effect="non-scaling-stroke"/>
-      <circle cx="${X(pts.length - 1)}" cy="${Y(pts[pts.length - 1])}" r="3" fill="${up ? "var(--up-fill)" : "var(--down-fill)"}"/>`;
-    const chg = pts[pts.length - 1] - pts[0];
-    const from = historyPoints().slice(-30)[0]?.date || "";
-    const G = (DATA.mgain || []).filter(x => x.date > from && x.base > 0);
-    const mg = G.reduce((t, x) => t + x.gain, 0), mr = (G.reduce((t, x) => t * (1 + x.gain / x.base), 1) - 1) * 100;
-    $("#sparkLbl").innerHTML = `${pts.length - 1} day${pts.length === 2 ? "" : "s"}: <span title="Change in net worth – includes accounts added, deposits, vests and withdrawals">net worth <span class="${cls(chg)}">${sgn(chg)} (${pct(chg / pts[0] * 100)})</span></span>` +
-      (G.length ? ` · <span title="Gain from price moves only: each day, yesterday's shares × today's price change. Money moved in or out and accounts added don't count.">investment gain <b class="${cls(mg)}">${sgn(mg)} (${pct(mr)})</b></span>` : "");
-  } else { svg.innerHTML = ""; $("#sparkLbl").textContent = "Trend appears after a few days of history."; }
+  renderTrend();
 }
+let TR_P = "1M";
+function renderTrend() {
+  const el = $("#trend");
+  if (!el) return;
+  const NW = Object.fromEntries(historyPoints().map(p => [p.date, p.value]));
+  const today = DATA.today, cut = { "1M": 31, "3M": 92 }[TR_P];
+  const from = TR_P === "YTD" ? today.slice(0, 4) + "-01-01" : TR_P === "All" ? "0000"
+    : new Date(new Date(today + "T12:00").getTime() - cut * 864e5).toISOString().slice(0, 10);
+  const dates = Object.keys(NW).filter(d => d >= from).sort();
+  const seg = `<div class="seg tr-seg">${["1M", "3M", "YTD", "All"].map(p => `<button data-p="${p}"${p === TR_P ? ' class="on"' : ""}>${p}</button>`).join("")}</div>`;
+  if (dates.length < 2) { el.innerHTML = `<div class="hint">Trend appears after a few days of history.</div>`; return; }
+  const gainBy = Object.fromEntries((DATA.mgain || []).filter(x => x.base > 0).map(x => [x.date, x]));
+  let cum = 1;
+  const rows = dates.map((d, i) => { const g = i ? gainBy[d] : null;
+    if (g) cum *= 1 + g.gain / g.base;
+    return { date: d, nw: NW[d], gain: g ? g.gain : 0, gpct: g ? g.gain / g.base * 100 : 0, inv: (cum - 1) * 100 }; });
+  // S&P 500 (VOO closes), today's live move from the market strip
+  const SP = { ...(DATA.spx || {}) }, spk = Object.keys(SP).sort();
+  const spm = (DATA.market || []).find(m => m.label === "S&P 500");
+  if (!SP[today] && spm && spm.pct != null && spk.length && dates[dates.length - 1] === today)
+    SP[today] = SP[spk[spk.length - 1]] * (1 + spm.pct / 100);
+  const sk = Object.keys(SP).sort();
+  const spAt = d => { let v = null; for (const s of sk) { if (s <= d) v = SP[s]; else break; } return v; };
+  const sp0 = spAt(dates[0]);
+  rows.forEach((r, i) => { const v = spAt(r.date), p = i ? spAt(rows[i - 1].date) : null;
+    r.sp = sp0 && v ? (v / sp0 - 1) * 100 : null; r.spd = v && p ? (v / p - 1) * 100 : null; });
+  const R = rows.slice(1), tot = R.reduce((t, r) => t + r.gain, 0), inv = rows[rows.length - 1].inv, spT = rows[rows.length - 1].sp;
+  const best = R.reduce((a, b) => b.gain > a.gain ? b : a), worst = R.reduce((a, b) => b.gain < a.gain ? b : a);
+  const nwChg = rows[rows.length - 1].nw - rows[0].nw;
+  const fd = d => new Date(d + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" });
+  const k = v => PRIV ? "•••" : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + "M" : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + "K" : Math.round(v);
+  // chart (percent since the start of the period)
+  const W = Math.max(280, (el.clientWidth || 520)), H = 120, top = 8, bot = 16, n = rows.length;
+  const vals = rows.flatMap(r => [r.inv, r.sp]).filter(v => v != null);
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), rr = (hi - lo) || 1;
+  const X = i => i / (n - 1) * W, Y = v => top + (1 - (v - lo) / rr) * (H - top - bot);
+  const path = key => rows.map((r, i) => r[key] == null ? "" : (i && rows[i - 1][key] != null ? "L" : "M") + X(i).toFixed(1) + "," + Y(r[key]).toFixed(1)).join("");
+  const mine = "var(--s1)";
+  const hits = rows.map((r, i) => `<rect class="dg-hit" data-i="${i}" x="${(X(i) - W / (n - 1) / 2).toFixed(1)}" y="0" width="${(W / (n - 1)).toFixed(1)}" height="${H}" fill="transparent"/>`).join("");
+  el.innerHTML = `<div class="tr-head"><span class="tr-leg"><b style="color:${mine}">━</b> your investments <b class="${cls(inv)}">${pct(inv)}</b>
+        ${spT != null ? ` · <b style="color:var(--ink2)">━</b> S&amp;P 500 <b class="${cls(spT)}">${pct(spT)}</b>` : ""}</span>${seg}</div>
+    <div class="dg-wrap"><svg viewBox="0 0 ${W} ${H}" class="tr-chart" preserveAspectRatio="none" role="img" aria-label="Your investment return vs the S&P 500">
+      <line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="var(--border)" stroke-dasharray="3 3"/>
+      <path d="${path("sp")}" fill="none" stroke="var(--ink2)" stroke-width="1.5" opacity=".7" vector-effect="non-scaling-stroke"/>
+      <path d="${path("inv")}" fill="none" stroke="${mine}" stroke-width="2.2" vector-effect="non-scaling-stroke"/>
+      <line class="tr-cur" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--axis)" visibility="hidden" vector-effect="non-scaling-stroke"/>
+      ${hits}</svg><div class="dg-tip" id="trTip" hidden></div>
+      <div class="tr-axis"><span>${fd(rows[0].date)}</span><span>${fd(rows[n - 1].date)}</span></div></div>
+    <div class="hint tr-sum"><span title="Gain from price moves only – money moved in or out, vests and accounts added don't count">investment gain <b class="${cls(tot)}">${sgn(tot)}</b></span>
+      · <span title="Includes accounts added, deposits, vests and withdrawals">net worth <span class="${cls(nwChg)}">${sgn(nwChg)}</span></span>
+      · best ${fd(best.date)} <span class="up">${sgn(best.gain)}</span> · worst ${fd(worst.date)} <span class="down">${sgn(worst.gain)}</span></div>`;
+  el.querySelectorAll(".tr-seg button").forEach(b => b.onclick = () => { TR_P = b.dataset.p; renderTrend(); });
+  const tip = $("#trTip"), wrap = el.querySelector(".dg-wrap"), cur = el.querySelector(".tr-cur");
+  el.querySelectorAll(".dg-hit").forEach(h => {
+    const show = () => { const i = +h.dataset.i, r = rows[i];
+      tip.innerHTML = `<b>${new Date(r.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</b><br>
+        Net worth <b>${usd(r.nw)}</b>${i ? `<br>Investments <b class="${cls(r.gain)}">${sgn(r.gain)}</b> (${pct(r.gpct)})${r.spd != null ? `<br><span class="flat">S&amp;P 500 ${pct(r.spd)}</span>` : ""}` : ""}
+        <br><span class="flat">since ${fd(rows[0].date)}: you ${pct(r.inv)}${r.sp != null ? ` · S&amp;P ${pct(r.sp)}` : ""}</span>`;
+      tip.hidden = false; cur.setAttribute("x1", X(i)); cur.setAttribute("x2", X(i)); cur.setAttribute("visibility", "visible");
+      const bx = h.getBoundingClientRect(), wx = wrap.getBoundingClientRect();
+      tip.style.left = Math.min(Math.max(0, bx.left - wx.left + bx.width / 2 - 95), wx.width - 190) + "px"; };
+    h.addEventListener("mouseenter", show); h.addEventListener("click", show);
+  });
+  wrap.addEventListener("mouseleave", () => { tip.hidden = true; cur.setAttribute("visibility", "hidden"); });
+}
+
 const EV_ICON = { earnings: "◆", dividend: "$", maturity: "◎", tax: "§" };
 function renderCalendar() {
   const E = DATA.events || [], el = $("#calstrip");

@@ -55,7 +55,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 67
+VERSION = 68
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1085,7 +1085,7 @@ def _load_ai(syms):
         if MOCK:
             hist = ai_mod.mock_hist(syms)
         else:
-            raw = scorecard_mod.price_history(syms, date.today() - timedelta(days=100), yahoo_symbol)
+            raw = scorecard_mod.price_history(syms, date.today() - timedelta(days=400), yahoo_symbol)
             hist = {s: {d: v[0] for d, v in h.items()} for s, h in raw.items()}
         _ai.update(hist=hist, at=time.time(), syms=tuple(syms))
     except Exception as e:
@@ -1911,7 +1911,7 @@ def build():
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
                 positions=rows, market=market, history=history, mgain=db.market_gains(ex), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
-                location=loc, ladder=lad, fees=fee_info, conc=conc, ai=ai_info, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
+                location=loc, ladder=lad, fees=fee_info, conc=conc, ai=ai_info, spx=(_ai["hist"].get("VOO") or {}), scorecard=sc, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
 DB_FILE = ROOT / "portfolio.db"
