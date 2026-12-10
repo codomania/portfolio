@@ -475,7 +475,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <div class="card" id="top5"></div>
     <div class="card" id="moves"></div>
   </section>
-  <section class="card" id="tmCard" data-view="overview" style="margin-bottom:12px">
+  <section class="card" id="tmCard" data-view="holdings" style="margin-bottom:12px">
     <div class="stress-head" style="margin-bottom:10px">
       <h2 style="flex:1;margin:0">Holdings map <span class="meta">tile size = value · color = <span id="tmLbl">today's move</span></span></h2>
       <div class="seg" id="tmSeg"><button data-tm="move" class="on">Move</button><button data-tm="gain">Total gain</button></div>
@@ -483,9 +483,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <div id="treemap" class="treemap"></div>
     <div class="tip" id="tmTip"></div>
   </section>
-
-
-
   <section class="card" id="accounts" data-view="holdings" style="margin-bottom:12px"></section>
 
   <section class="card" data-view="performance" style="margin-bottom:12px">
@@ -651,7 +648,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 72;
+const APP_VERSION = 73;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
