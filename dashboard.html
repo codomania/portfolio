@@ -631,7 +631,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 66;
+const APP_VERSION = 67;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1190,31 +1190,23 @@ function renderDaily() {
   const ups = rows.filter(r => r.gain > 0).length;
   const fd = d => new Date(d + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" });
   // chart
-  const W = Math.max(340, Math.min(760, (el.clientWidth || 800) - 40)), H = W < 500 ? 200 : 230, padL = 54, padR = 64, top = 12, bot = 26, n = rows.length, cw = (W - padL - padR) / n;
-  const gmax = Math.max(...rows.map(r => Math.abs(r.gain))) || 1;
-  const gY = v => top + (H - top - bot) / 2 - v / gmax * (H - top - bot) / 2;
-  const nws = rows.map(r => r.nw), lo = Math.min(...nws), hi = Math.max(...nws), rr = (hi - lo) || 1;
-  const nY = v => top + 6 + (1 - (v - lo) / rr) * (H - top - bot - 12);
+  const W = Math.max(340, Math.min(760, (el.clientWidth || 800) - 40)), H = W < 500 ? 200 : 230, padL = 58, padR = 10, top = 12, bot = 26, n = rows.length, cw = (W - padL - padR) / n;
+  const nws = rows.map(r => r.nw), lo = Math.min(...nws), hi = Math.max(...nws);
+  const pad = (hi - lo) * 0.25 || hi * 0.01, yMin = Math.max(0, lo - pad), yMax = hi + pad * 0.4;
+  const Y = v => top + (1 - (v - yMin) / (yMax - yMin)) * (H - top - bot);
   const X = i => padL + i * cw + cw / 2;
   const k = v => PRIV ? "•••" : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + "M" : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + "K" : Math.round(v);
-  const bars = rows.map((r, i) => { const y0 = gY(0), y1 = gY(r.gain), bw = Math.max(1.5, cw * 0.7);
-    return `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" rx="1.5" fill="var(${r.gain >= 0 ? "--up-fill" : "--down-fill"})" opacity=".85"/>`; }).join("");
-  const line = rows.map((r, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + nY(r.nw).toFixed(1)).join("");
+  const bw = Math.max(2, cw * 0.72);
+  const bars = rows.map((r, i) => `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${Y(r.nw).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - bot - Y(r.nw)).toFixed(1)}" rx="2" fill="var(${r.gain >= 0 ? "--up-fill" : "--down-fill"})" opacity=".8"/>`).join("");
+  const ticks = [yMin, (yMin + yMax) / 2, yMax].map(v => `<line x1="${padL}" x2="${W - padR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--border)"/>
+      <text x="${padL - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="var(--ink2)">$${k(v)}</text>`).join("");
   const step = Math.max(1, Math.ceil(n / (W < 500 ? 4 : 8)));
-  const xl = rows.map((r, i) => (i % step || (i !== n - 1 && n - 1 - i < step / 2)) && i !== n - 1 ? "" : `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" font-size="10.5" fill="var(--ink2)">${fd(r.date)}</text>`).join("");
+  const xl = rows.map((r, i) => (i % step || (i !== n - 1 && n - 1 - i < step / 2)) && i !== n - 1 ? "" : `<text x="${i === n - 1 ? W - padR : X(i)}" y="${H - 8}" text-anchor="${i === n - 1 ? "end" : "middle"}" font-size="10.5" fill="var(--ink2)">${fd(r.date)}</text>`).join("");
   const hits = rows.map((r, i) => `<rect class="dg-hit" data-i="${i}" x="${(X(i) - cw / 2).toFixed(1)}" y="${top}" width="${cw.toFixed(1)}" height="${H - top - bot}" fill="transparent"/>`).join("");
-  const svg = `<svg viewBox="0 0 ${W} ${H}" class="dg-chart" role="img" aria-label="Daily investment gain (bars) and net worth (line)">
-      <line x1="${padL}" x2="${W - padR}" y1="${gY(0)}" y2="${gY(0)}" stroke="var(--border)"/>
-      <text x="${padL - 6}" y="${gY(gmax) + 4}" text-anchor="end" font-size="10.5" fill="var(--ink2)">+$${k(gmax)}</text>
-      <text x="${padL - 6}" y="${gY(0) + 4}" text-anchor="end" font-size="10.5" fill="var(--ink2)">$0</text>
-      <text x="${padL - 6}" y="${gY(-gmax) + 4}" text-anchor="end" font-size="10.5" fill="var(--ink2)">−$${k(gmax)}</text>
-      <text x="${W - padR + 6}" y="${nY(hi) + 4}" font-size="10.5" fill="var(--s1)">$${k(hi)}</text>
-      <text x="${W - padR + 6}" y="${nY(lo) + 4}" font-size="10.5" fill="var(--s1)">$${k(lo)}</text>
-      ${bars}<path d="${line}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>
-      ${rows.map((r, i) => `<circle cx="${X(i).toFixed(1)}" cy="${nY(r.nw).toFixed(1)}" r="2.2" fill="var(--s1)"/>`).join("")}
-      ${xl}${hits}</svg>`;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="dg-chart" role="img" aria-label="Net worth each day; green when investments gained that day, red when they lost">
+      ${ticks}${bars}${xl}${hits}</svg>`;
   const kp = (l, v, sub, c) => `<div class="card kpi"><div class="label">${l}</div><div class="value ${c || ""}">${v}</div><div class="sub">${sub}</div></div>`;
-  el.innerHTML = `<h2>Daily growth <span class="meta">bars: what your investments earned each day from price moves · line: net worth</span>
+  el.innerHTML = `<h2>Daily growth <span class="meta">net worth each day · green when your investments gained that day, red when they lost · hover for the change</span>
       </h2><div class="seg" id="dgSeg" style="margin:2px 0 4px">${["1M", "3M", "YTD", "All"].map(p => `<button data-p="${p}"${p === DG_P ? ' class="on"' : ""}>${p}</button>`).join("")}</div>
     <div class="kpis4">
       ${kp("Investment gain", `${sgn(tot)}`, `${pct(ret)} · ${ups} of ${rows.length} days up`, cls(tot))}
@@ -1223,14 +1215,14 @@ function renderDaily() {
       ${kp("Worst day", sgn(worst.gain), `${fd(worst.date)} · ${pct(worst.pct)}`, "down")}
     </div>
     <div class="dg-wrap">${svg}<div class="dg-tip" id="dgTip" hidden></div></div>
-    <p class="hint">Investment gain = yesterday's shares × today's price change, for every holding – so money moved in or out, vests, sales and accounts you added don't count.
+    <p class="hint">The chart starts near your lowest value so the trend is easy to see. Investment gain = yesterday's shares × today's price change, for every holding – so money moved in or out, vests, sales and accounts you added don't count.
       Net worth includes all of those. Days with no snapshot (dashboard off) are skipped; a bar after a gap covers the whole gap.</p>`;
   el.querySelectorAll("#dgSeg button").forEach(b => b.onclick = () => { DG_P = b.dataset.p; renderDaily(); });
   const tip = $("#dgTip"), wrap = el.querySelector(".dg-wrap");
   el.querySelectorAll(".dg-hit").forEach(h => {
     const show = () => { const r = rows[+h.dataset.i];
       tip.innerHTML = `<b>${new Date(r.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</b><br>
-        Investment gain <b class="${cls(r.gain)}">${sgn(r.gain)}</b> (${pct(r.pct)})<br>Net worth ${usd(r.nw)}${Math.abs(r.flow) >= 1 ? `<br><span class="flat">money in/out, other: ${sgn(r.flow)}</span>` : ""}`;
+        Net worth <b>${usd(r.nw)}</b><br>Investment gain <b class="${cls(r.gain)}">${sgn(r.gain)}</b> (${pct(r.pct)})${Math.abs(r.flow) >= 1 ? `<br><span class="flat">money in/out, other: ${sgn(r.flow)}</span>` : ""}`;
       tip.hidden = false;
       const bx = h.getBoundingClientRect(), wx = wrap.getBoundingClientRect();
       tip.style.left = Math.min(Math.max(0, bx.left - wx.left + bx.width / 2 - 90), wx.width - 180) + "px"; };
