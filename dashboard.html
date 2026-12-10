@@ -332,6 +332,10 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
 .cc-bar i.now { background: rgba(208,59,59,.35); } .cc-bar i.aft { background: var(--s1); }
 .cc-bar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
 @media (max-width: 640px) { .cc-row { grid-template-columns: 1fr auto; } .cc-row .cc-bar { grid-column: 1 / -1; grid-row: 2; } }
+.opp { margin-bottom: 12px; border-color: var(--c3) !important; }
+.opp-h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
+.opp-go { margin-left: auto; font-weight: 600; }
+.opp-row { font-size: 13px; padding: 3px 0; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
 .opcard { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin: 8px 0; }
 .opcard b.t { display: block; margin-bottom: 4px; } .opcard .save { float: right; font-weight: 600; color: var(--up); }
 .opcard.minor { opacity: .8; }
@@ -440,6 +444,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <a href="#/setup">Setup guide</a><button id="demoOn">Try demo</button></div>
   <section class="card hero" id="hero" data-view="overview"><div class="empty">Loading positions and live quotes…</div></section>
   <a class="alertline" id="alertLine" href="#/alerts" data-view="overview"></a>
+  <div id="opps" data-view="overview" hidden></div>
   <section class="kpis" id="kpis" data-view="overview"></section>
   <section class="row2" data-view="overview">
     <div class="card">
@@ -631,7 +636,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1677,7 +1682,28 @@ function renderExposure() {
 
 let showAllAlerts = false;
 const AL_ICON = { high: "▲", medium: "●", info: "ℹ" }, AL_WORD = { high: "Important", medium: "Warning", info: "FYI" };
+function renderOpps() {
+  const el = $("#opps");
+  if (!el) return;
+  const H = DATA.harvest || {}, C = (H.candidates || []).filter(c => !c.blocked && c.loss < 0);
+  if (!C.length) { el.innerHTML = ""; el.hidden = true; return; }
+  // harvested losses offset this year's gains first, so value them at this year's rate on extra gains
+  const rate = (DATA.conc && DATA.conc.rate0) || (H.tax_rate || 18.8) / 100;
+  const tot = C.reduce((t, c) => t + c.loss, 0);
+  const others = c => [...new Set(DATA.positions.filter(p => p.symbol === c.symbol && p.account !== c.account).map(p => p.account))];
+  el.hidden = false;
+  el.innerHTML = `<div class="card opp">
+    <div class="opp-h"><b>Tax-loss harvest available</b> <span class="flat">${C.length} position${C.length === 1 ? "" : "s"} · ${sgn(tot)} of losses ·
+      saves about <b class="up">${usd(-tot * rate)}</b> in tax at this year's ${(rate * 100).toFixed(1)}% rate</span>
+      <a href="#/harvest" class="opp-go">Review →</a></div>
+    ${C.slice(0, 3).map(c => { const o = others(c);
+      return `<div class="opp-row"><span class="tag sell">Sell</span><b>${esc(c.symbol)}</b> <span class="flat">in ${esc(c.account)}</span>
+        <span class="down">${sgn(c.loss)}</span> <span class="flat">→</span> <span class="tag buy">Buy</span><b>${esc(c.replacement || "a similar fund")}</b>
+        <span class="flat">· saves ~${usd(-c.loss * rate)}${o.length ? ` · first turn off dividend reinvestment for ${esc(c.symbol)} in ${o.map(esc).join(", ")}` : ""}</span></div>`; }).join("")}
+    ${C.length > 3 ? `<div class="hint">+${C.length - 3} more on the Tax harvest page</div>` : ""}</div>`;
+}
 function renderAlertLine() {
+  renderOpps();
   const L = DATA.alerts || [], E = DATA.events || [], n = lv => L.filter(a => a.level === lv).length;
   const parts = [["high", "important"], ["medium", "warning"], ["info", "FYI"]].filter(([lv]) => n(lv))
     .map(([lv, w]) => `<span class="count ${lv}">${AL_ICON[lv]} ${n(lv)} ${w}${lv === "medium" && n(lv) > 1 ? "s" : ""}</span>`);
