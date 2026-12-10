@@ -648,7 +648,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 74;
+const APP_VERSION = 75;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -704,18 +704,18 @@ function render() {
   renderHero(P, total, day, ext, dayLbl, extLbl, EX);
   renderCalendar();
   const kpiPrev = [...document.querySelectorAll("#kpis .value [data-n]")].map(e => +e.dataset.n);
+  // today's change is already in the net-worth chip and the headline; extended hours only when there is one
+  $("#kpis").style.gridTemplateColumns = `repeat(${extLbl ? 3 : 2}, 1fr)`;
   $("#kpis").innerHTML =
-    kpi(dayLbl + " change", `<span class="${cls(day)}">${sgn(day)}</span>`, `<span class="${cls(day)}">${pct(day / (total - day) * 100)}</span>`) +
-    (extLbl ? kpi(extLbl + " move", `<span class="${cls(ext)}">${sgn(ext)}</span>`, `<span class="${cls(ext)}">${pct(ext / total * 100)}</span> <span class="flat">est. at current quotes</span>`)
-            : kpi("Extended hours", "—", `<span class="flat">regular session open</span>`)) +
+    (extLbl ? kpi(extLbl + " move", `<span class="${cls(ext)}">${sgn(ext)}</span>`, `<span class="${cls(ext)}">${pct(ext / total * 100)}</span> <span class="flat">est. at current quotes</span>`) : "") +
     kpi("Total gain", `<span class="${cls(gain)}">${sgn(gain)}</span>`, `<span class="${cls(gain)}">${pct(gain / cost * 100)}</span> <span class="flat">on ${usd(cost)} cost</span>`) +
     kpi("Cash", usd(cash), `<span class="flat">${total ? (cash / total * 100).toFixed(1) + "% of net worth" : "—"}</span>`, false, cashBreakdown(P, total));
   hoverTips($("#kpis"));
   // tick each KPI from its previous value
-  const kv = [day, extLbl ? ext : null, gain, cash], kf = [sgn, sgn, sgn, v => usd(v)];
+  const kv = [...(extLbl ? [ext] : []), gain, cash], kf = [...(extLbl ? [sgn] : []), sgn, v => usd(v)];
   [...document.querySelectorAll("#kpis .value")].forEach((el, i) => { if (kv[i] == null) return;
     const span = el.querySelector("span") || el; span.dataset.n = kv[i];
-    if (kpiPrev.length === 4 && !PRIV) animateNumber(span, kpiPrev[i], kv[i], kf[i]); });
+    if (kpiPrev.length === kv.length && !PRIV) animateNumber(span, kpiPrev[i], kv[i], kf[i]); });
 
   // accounts
   const accts = {};
@@ -1424,8 +1424,10 @@ function renderStory(P, total) {
   const lead = Object.entries(by).filter(([, v]) => Math.sign(v) === Math.sign(day) && Math.abs(v) > 1).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2);
   const share = lead.reduce((t, [, v]) => t + v, 0) / (day || 1) * 100;
   const big = Math.abs(dpct) >= 0.05;
+  const why = lead.length && share > 15 ? ` – ${lead.map(([s]) => s).join(" and ")} ${lead.length > 1 ? "were" : "was"} ${share >= 95 ? "most" : Math.round(share) + "%"} of the ${day > 0 ? "gain" : "drop"}` : "";
+  const vs = sp && sp.pct != null ? (Math.abs(dpct - sp.pct) < 0.15 ? "in line with the market" : (day > 0) === (dpct > sp.pct) ? "more than the market" : "less than the market") : null;
   const headline = !big ? `A quiet session – your portfolio barely moved ${when}.`
-    : `${day > 0 ? "Up" : "Down"} ${usd(Math.abs(day))} (${pct(dpct)}) ${when}${sp && sp.pct != null ? `, vs the S&P 500 at ${pct(sp.pct)}` : ""}${lead.length && share > 15 ? ` – ${lead.map(([s]) => s).join(" and ")} ${lead.length > 1 ? "were" : "was"} ${share >= 95 ? "most" : Math.round(share) + "%"} of it` : ""}.`;
+    : `${day > 0 ? "Up" : "Down"} ${vs ? vs + " " : ""}${when} (${pct(dpct)}${sp && sp.pct != null ? ` vs ${pct(sp.pct)} for the S&P 500` : ""})${why}.`;
   // the week
   const wk = new Date(new Date(DATA.today + "T12:00").getTime() - 7 * 864e5).toISOString().slice(0, 10);
   const G = (DATA.mgain || []).filter(x => x.date > wk && x.base > 0);
