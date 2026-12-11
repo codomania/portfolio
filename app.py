@@ -55,7 +55,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 77
+VERSION = 78
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1682,7 +1682,7 @@ def build():
             oldest = min(p["data_date"] for p in positions if id(p) in est_mix)
             _bench["need_from"] = min(oldest, _bench.get("need_from") or oldest)
             refresh_bench(oldest)
-    quotes = get_quotes(tickers + sorted({m[0] for m in MARKET_SYMBOLS + INDEX_SYMBOLS + RATE_SYMBOLS}) + (list(PROXIES) if est_mix else []))
+    quotes = get_quotes(tickers + sorted({m[0] for m in MARKET_SYMBOLS + INDEX_SYMBOLS + RATE_SYMBOLS} | {"VOO"}) + (list(PROXIES) if est_mix else []))
     states = [quotes[t]["state"] for t in tickers if t in quotes and quotes[t].get("ok")]
     state = max(set(states), key=states.count) if states else "UNKNOWN"
 
@@ -1744,6 +1744,12 @@ def build():
             if f:
                 item.update(fut=f[1], fut_price=f[0], session="last close" if state in ("PRE", "PREPRE") else "today")
         market.append(item)
+
+    # S&P (VOO) daily closes for the weekly comparison; the history is cached for hours, so pin today to the live quote
+    spx = dict(_ai["hist"].get("VOO") or {})
+    vq = quotes.get("VOO") or {}
+    if spx and vq.get("ok") and vq.get("price"):
+        spx[date.today().isoformat()] = vq["price"]
 
     total = sum(r["value"] for r in rows)
     failed = [t for t in tickers if not quotes.get(t, {}).get("ok")]
@@ -1913,7 +1919,7 @@ def build():
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
                 positions=rows, market=market, history=history, mgain=db.market_gains(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
-                location=loc, ladder=lad, fees=fee_info, conc=conc, ai=ai_info, spx=(_ai["hist"].get("VOO") or {}), scorecard=sc, account_types=account_types, today=date.today().isoformat(),
+                location=loc, ladder=lad, fees=fee_info, conc=conc, ai=ai_info, spx=spx, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
 DB_FILE = ROOT / "portfolio.db"
