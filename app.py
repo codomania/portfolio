@@ -55,7 +55,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 78
+VERSION = 79
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -654,7 +654,7 @@ def realized_summary(settings, rows):
     summed = {sm["account"] for sm in summaries}
     have |= summed
     s["missing"] = [a for a in taxable if a not in have]
-    s["missing_terms"] = [f"{a} – {'long' if 'Short' in t_ else 'short'}-term file" for a, t_ in fid.items() if len(t_) == 1 and a not in summed]
+    s["missing_terms"] = [f"{a} – {'long' if 'Short' in t_ else 'short'}-term file" for a, t_ in fid.items() if len(t_) == 1 and "All" not in t_ and a not in summed]
     s["summaries"] = [dict(account=sm["account"], as_of=sm.get("as_of"), file=sm["file"]) for sm in summaries]
     try:
         s["since"] = sales_since(files, names, rows, int(t.get("year") or date.today().year))

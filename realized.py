@@ -91,10 +91,17 @@ def parse_fidelity(path, rows):
     m = re.search(r"Account_([A-Z0-9]+)", path.name)
     account = f"Fidelity …{m.group(1)[-4:]}" if m else "Fidelity"
     gcol = next(i for i, x in enumerate(h) if "gain/loss" in x.lower())
+    # "all terms" exports have both a Short Term and a Long Term Gain/Loss column; each row fills one of them
+    scol = next((i for i, x in enumerate(h) if "short term" in x.lower() and "gain/loss" in x.lower()), None)
+    lcol = next((i for i, x in enumerate(h) if "long term" in x.lower() and "gain/loss" in x.lower()), None)
+    both = scol is not None and lcol is not None
     out = []
     for r in rows[1:]:
         if len(r) <= gcol:
             continue
+        if both:
+            lv = num(r[lcol]) if len(r) > lcol else None
+            term, gcol = ("Long", lcol) if lv is not None and num(r[scol]) is None else ("Short", scol)
         if not r[0] and len(r) > 3 and r[3].strip().lower() == "wash sale":
             out.append(lot("Fidelity", account, "(wash sale adj.)", "Wash sale loss disallowed", 0, None, None,
                            0, 0, num(r[gcol]) or 0, term, wash=num(r[gcol]) or 0))
@@ -194,7 +201,9 @@ def detect(path):
             stamp = datetime.strptime(" ".join(m.groups()), "%b %d %Y").date().isoformat()
     if rows and rows[0] and rows[0][0].startswith("Symbol(CUSIP)") and "Date Sold" in rows[0]:
         lots = parse_fidelity(p, rows)
-        return "fidelity", ("fid", lots[0]["account"] if lots else p.stem, lots[0]["term"] if lots else ""), stamp, lots, None
+        terms = {l["term"] for l in lots}
+        term = "All" if len(terms) > 1 or "allterm" in p.name.lower() else (terms.pop() if terms else "")
+        return "fidelity", ("fid", lots[0]["account"] if lots else p.stem, term), stamp, lots, None
     if rows and rows[0][:2] == ["Description", "Amount"] and any(r and "Total Realized Gain/Loss" in r[0] for r in rows):
         sm = parse_tax_summary(p, rows)
         sm["as_of"] = stamp
@@ -222,6 +231,18 @@ def load(folder, year):
         files.append(dict(file=p.name, kind=kind, lots=len(lots), key=list(key)))
         if key not in chosen or rank > chosen[key][0]:
             chosen[key] = (rank, p.name, lots, sm)
+    # a Fidelity "all terms" file already holds the short- and long-term sales: an older single-term file for the
+    # same account would count them twice. A newer single-term file replaces just that term.
+    for key in [k for k in chosen if k[0] == "fid" and k[2] == "All"]:
+        rank, name, ls, sm = chosen[key]
+        for t in ("Short", "Long"):
+            k = ("fid", key[1], t)
+            if k in chosen:
+                if chosen[k][0] > rank:
+                    ls = [l for l in ls if l["term"] != t]
+                else:
+                    del chosen[k]
+        chosen[key] = (rank, name, ls, sm)
     summaries = [sm for _, _, _, sm in chosen.values() if sm and (sm.get("year") in (None, year))]
     lots = [l for _, name, ls, _ in chosen.values() for l in ls]
     lots = [l for l in lots if l["sold"] is None or l["sold"].year == year]
