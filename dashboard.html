@@ -653,7 +653,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 87;
+const APP_VERSION = 88;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -714,7 +714,7 @@ function render() {
     kpi(dayLbl + " change", `<span class="${cls(day)}">${sgn(day)}</span>`, `<span class="${cls(day)}">${pct(day / (total - day) * 100)}</span>`) +
     (extLbl ? kpi(extLbl + " move", `<span class="${cls(ext)}">${sgn(ext)}</span>`, `<span class="${cls(ext)}">${pct(ext / total * 100)}</span> <span class="flat">est. at current quotes</span>`)
             : kpi("Extended hours", "—", `<span class="flat">regular session open</span>`)) +
-    kpi("Cash", usd(cash), `<span class="flat">${total ? (cash / total * 100).toFixed(1) + "% of net worth" : "—"}</span>`, false, cashBreakdown(P, total));
+    (cs => kpi("Cash available", usd(cs.avail), `<span class="flat">${cs.sheltered >= 1 ? `+ ${usd(cs.sheltered)} idle inside IRAs / HSA` : total ? (cs.avail / total * 100).toFixed(1) + "% of net worth" : "—"}</span>`, false, cashBreakdown(P, total)))(cashSplit(P));
   hoverTips($("#kpis"));
   // tick each KPI from its previous value
   const kv = [day, extLbl ? ext : null, cash], kf = [sgn, sgn, v => usd(v)];
@@ -1480,19 +1480,29 @@ function hoverTips(root) {
 document.addEventListener("click", () => { if (touchOnly.matches) ftip.style.display = "none"; });
 addEventListener("scroll", () => { if (touchOnly.matches) ftip.style.display = "none"; }, { passive: true });
 const SHELTERED = /\b(IRA|ROTH|ROLLOVER|401\(?K\)?|403\(?B\)?|HSA|HEALTH SAVINGS|529)\b/i;
+// cash you can actually spend or move (banks + taxable brokerage) vs. cash parked inside IRAs / HSA / 401(k) / 529s
+function cashGroupOf(p, P) {
+  return p.bank || p.broker === "Manual" ? "bank" : SHELTERED.test(p.account) || P.some(q => q.account === p.account && /^NH[A-Z0-9]{5,}$/.test(q.symbol)) ? "sheltered" : "taxable";
+}
+function cashSplit(P) {
+  const o = { bank: 0, taxable: 0, sheltered: 0 };
+  P.filter(p => p.cash).forEach(p => o[cashGroupOf(p, P)] += p.value);
+  o.avail = o.bank + o.taxable;
+  return o;
+}
 function cashBreakdown(P, total) {
   const groups = { bank: ["Bank accounts", "spending money & emergency fund", {}], taxable: ["Brokerage cash", "taxable accounts – ready to invest or spend", {}],
-                   sheltered: ["Inside IRAs / HSA / 401(k)", "can only be invested there – idle money", {}] };
+                   sheltered: ["Not counted: inside IRAs / HSA / 401(k)", "can only be invested inside those accounts", {}] };
   let n = 0;
   P.filter(p => p.cash).forEach(p => {
-    const g = p.bank || (p.broker === "Manual") ? "bank" : SHELTERED.test(p.account) || P.some(q => q.account === p.account && /^NH[A-Z0-9]{5,}$/.test(q.symbol)) ? "sheltered" : "taxable";
+    const g = cashGroupOf(p, P);
     const nm = (p.name || "").toUpperCase(), mm = nm.match(/\b(SPAXX|FDRXX|FZFXX|FDLXX|SPRXX|FZDXX|FCASH)\b/);
     const what = mm ? mm[1] : /FDIC/.test(nm) ? "FDIC sweep" : /MONEY MARKET|MMKT/.test(nm) ? "money market" : "";
     const a = (groups[g][2][p.account] ??= { v: 0, what: new Set() });
     a.v += p.value; if (what) a.what.add(what); n++;
   });
   const short = s => s.replace(/^Fidelity /, "").replace(/ - TOD/, "");
-  let html = `<b>Cash ${usd(P.filter(p => p.cash).reduce((t, p) => t + p.value, 0))}</b>`;
+  let html = `<b>Cash available ${usd(cashSplit(P).avail)}</b>`;
   for (const [, [title, note, accts]] of Object.entries(groups)) {
     const list = Object.entries(accts).sort((a, b) => b[1].v - a[1].v);
     if (!list.length) continue;
