@@ -84,8 +84,8 @@ def price_history(symbols, start, yahoo_symbol):
             continue
         for y, s in ys.items():
             try:
-                c = df["Close"][y] if len(ys) > 1 else df["Close"]
-                a = df["Adj Close"][y] if len(ys) > 1 else df["Adj Close"]
+                pick = lambda f: (f[y] if y in f.columns else f.iloc[:, 0]) if hasattr(f, "columns") else f
+                c, a = pick(df["Close"]), pick(df["Adj Close"])
             except Exception:
                 continue
             d = {}

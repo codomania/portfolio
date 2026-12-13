@@ -55,7 +55,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 83
+VERSION = 84
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1120,12 +1120,14 @@ def price_stats(rows):
 SECTORS_FILE = ROOT / "sectors.json"
 _sector_busy = set()
 
+_sector_miss = set()
+
 def get_sectors(symbols):
     try:
         cache = json.loads(SECTORS_FILE.read_text())
     except Exception:
         cache = {}
-    missing = [s for s in symbols if s not in cache and s not in _sector_busy]
+    missing = [s for s in symbols if s not in cache and s not in _sector_busy and s not in _sector_miss]
     if missing:
         _sector_busy.update(missing)
         def work():
@@ -1145,6 +1147,7 @@ def get_sectors(symbols):
                 c = {}
             c.update({k: v for k, v in got.items() if v})
             SECTORS_FILE.write_text(json.dumps(c, indent=1))
+            _sector_miss.update(s for s in missing[:30] if not got.get(s))
             _sector_busy.difference_update(missing)
         threading.Thread(target=work, daemon=True).start()
     return cache
@@ -1423,33 +1426,7 @@ def snaptrade_alerts():
 
 # ----------------------------------------------------------------- look-through exposure
 FUNDS = exposure_mod.Funds(ROOT / "fund_data.json", mock=MOCK)
-SCORE = scorecard_mod.Scorecard(ROOT / "scorecard_cache.json", mock=MOCK)
 _last = {}      # rows etc. from the latest build, for on-demand calculations (New cash)
-
-def scorecard_args(rows, settings, ex, received):
-    """Inputs for the scorecard – built lazily in its background thread."""
-    def make():
-        cov = db.activity_coverage()
-        types = {a: planner.account_type(a, rows) for a in {r["account"] for r in rows}}
-        accts = sorted(a for a in cov if a in types and a not in ex and types[a] in ("taxable", "deferred", "taxfree")
-                       and not planner.NOT_TRADABLE.search(a))
-        chosen = load_settings().get("managed_accounts")       # your own pick wins; else accounts that pay advisory fees
-        managed = set(chosen) if chosen is not None else set((received or {}).get("fee_accounts") or {})
-        since = (date.today() - timedelta(days=400)).isoformat()
-        acts = {}
-        for x in db.activities(since=since, accounts=accts):
-            acts.setdefault(x["account"], []).append(x)
-        mix = {}
-        for a in accts:
-            b = planner._buckets_of([r for r in rows if r["account"] == a])
-            t = sum(b.values()) or 1
-            mix[a] = {k: v / t for k, v in b.items()}
-        with db.conn() as c:
-            rec = {}
-            for d, a, v in c.execute("SELECT date, account, value FROM account_daily"):
-                rec.setdefault(a, {})[d] = v
-        return (rows, accts, managed & set(accts), acts, mix, rec, settings["alerts"].get("cash_yield", 3.5), yahoo_symbol)
-    return make
 
 def lookthrough(rows, ex):
     funds = sorted({r["symbol"] for r in rows if r.get("live") and r.get("qtype") in exposure_mod.FUND_TYPES} | set(PROXIES))
@@ -1805,14 +1782,10 @@ def build():
         buckets = planner.tax_buckets(rows, excluded=ex)
     except Exception as e:
         buckets = dict(error=str(e))
-    try:
-        inc = planner.income(rows, settings["alerts"], excluded=ex)
-        try:
-            inc["received"] = income_received(rows, ex)
-        except Exception as e:
-            inc["received"] = dict(error=str(e)[:200])
+    try:                                            # dividends/interest/advisory fees actually paid (feeds fees, managed-account detection)
+        inc = dict(received=income_received(rows, ex))
     except Exception as e:
-        inc = dict(error=str(e))
+        inc = dict(received=dict(error=str(e)[:200]))
     try:
         stock_losers = sorted({r["symbol"] for r in rows if r.get("qtype") == "EQUITY" and (r.get("gain") or 0) < 0})
         tlh = harvest_mod.plan(rows, settings["alerts"], excluded=ex, harvests=settings["harvests"],
@@ -1870,10 +1843,7 @@ def build():
         alert_list += gains_file_alerts(gains)
     except Exception as e:
         gains = dict(error=str(e))
-    try:
-        ai_info = ai_mod.compute(expo, ai_hist(ai_mod.symbols(expo)), settings["alerts"].get("ai_drawdown", 10)) if expo.get("total") else None
-    except Exception as e:
-        ai_info = dict(error=str(e)[:200])
+    ai_hist([ai_mod.BENCH])                        # daily S&P 500 (VOO) closes for the weekly / per-account comparisons
     received = inc.get("received") if isinstance(inc, dict) else None
     try:
         loc = planner.location(rows, settings["tax"], excluded=ex)
@@ -1903,12 +1873,7 @@ def build():
         conc = dict(error=str(e)[:200])
     _mc = settings.get("managed_accounts")
     mg_moves = set(_mc) if _mc is not None else set((received or {}).get("fee_accounts") or {})
-    sc_args = scorecard_args(rows, settings, ex, received)
-    try:
-        sc = SCORE.get(sc_args)
-    except Exception as e:
-        sc = dict(error=str(e)[:200])
-    _last.update(rows=rows, ex=ex, harvest_syms=harvest_syms, sc_args=sc_args)
+    _last.update(rows=rows, ex=ex, harvest_syms=harvest_syms)
     account_types = {a: planner.account_type(a, rows) for a in {r["account"] for r in rows}}
     est_rows = [r for r in rows if r.get("est") and r["account"] not in ex]
     if est_rows:
@@ -1944,7 +1909,7 @@ def build():
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
                 positions=rows, market=market, history=history, mgain=db.market_gains(ex), ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
-                location=loc, ladder=lad, fees=fee_info, conc=conc, ai=ai_info, spx=spx, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
+                location=loc, ladder=lad, fees=fee_info, conc=conc, spx=spx, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
 DB_FILE = ROOT / "portfolio.db"
@@ -2303,10 +2268,6 @@ def _post(self):
                 build()
             res = planner.new_cash(_last["rows"], load_settings()["alerts"], b.get("account"), num(b.get("amount")),
                                    bool(b.get("new_money")), excluded=_last["ex"], harvest_symbols=_last["harvest_syms"])
-        elif u.path == "/api/scorecard/refresh":
-            if not _last:
-                build()
-            SCORE.refresh(_last["sc_args"]); res = {"ok": True}
         elif u.path == "/api/conc":
             b = json.loads(_json_body(self) or b"{}")
             s = load_settings()
@@ -2336,8 +2297,6 @@ def _post(self):
             s = load_settings()
             s["managed_accounts"] = sorted({str(a) for a in b.get("accounts") or []})
             save_settings(s)
-            if _last:
-                SCORE.refresh(_last["sc_args"])
             res = {"ok": True}
         elif u.path == "/api/setup":
             res = set_setup(json.loads(_json_body(self) or b"{}"))

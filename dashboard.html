@@ -543,13 +543,11 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <section id="rebal" class="pane" data-view="invest" hidden></section>
     <section id="tlh" class="pane" data-view="harvest" hidden></section>
     <section id="gains" class="pane" data-view="taxyear" hidden></section>
+    <section id="allocring" class="pane" data-view="allocation" hidden><h2>Asset allocation <span class="meta">ring = now · ticks = your targets</span></h2><div class="ringwrap"><svg id="ring2" viewBox="0 0 220 220" role="img" aria-label="Allocation by asset class"></svg><div id="ringLegend2" class="ringleg"></div></div></section>
     <section id="expo" class="pane" data-view="allocation" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
     <section id="loc" class="pane" data-view="allocation" hidden></section>
     <section id="ladder" class="pane" data-view="ladder" hidden></section>
-    <section id="score" class="pane" data-view="retired" hidden></section>
-    <section id="feespane" class="pane" data-view="retired" hidden></section>
-    <section id="income" class="pane" data-view="retired" hidden></section>
   <footer id="footer"></footer>
 </div>
 
@@ -673,7 +671,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 83;
+const APP_VERSION = 84;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1000,29 +998,6 @@ function renderRebal() {
     ${R.notes.map(n => `<p class="hint">• ${esc(n)}</p>`).join("")}
     <p class="hint">Targets and limits: Import / add → Alert settings. Amounts are rounded estimates at current prices – check them before trading. Not tax or investment advice.</p>`;
 }
-function renderIncome() {
-  const I = DATA.income, el = $("#income");
-  if (!I || I.error) { el.innerHTML = `<h2>Income</h2><div class="empty">${esc(I?.error || "No data yet.")}</div>`; return; }
-  const amax = Math.max(1, ...I.by_account.map(x => x[1]));
-  el.innerHTML = `<h2>Income <span class="meta">estimated dividends + interest over the next 12 months</span></h2>
-    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0 16px">
-      <div><div class="lbl">Per year</div><div class="big" style="font-size:24px">${usd(I.annual)}</div></div>
-      <div><div class="lbl">Per month (avg)</div><div style="font-size:20px;font-weight:600">${usd(I.monthly)}</div></div>
-      <div><div class="lbl">Portfolio yield</div><div style="font-size:20px;font-weight:600">${I.yield_pct.toFixed(2)}%</div></div>
-      <div><div class="lbl">In taxable accounts</div><div style="font-size:20px;font-weight:600">${usd(I.taxable)}</div></div>
-    </div>
-    <h3 class="sub">By account</h3>
-    <div class="sbars" style="grid-template-columns: 1fr 140px 80px">${I.by_account.map(([a, v]) => `<div>${esc(a)}</div>
-      <div><div class="hbar" style="width:${v / amax * 100}%"></div></div><div class="num">${usd(v)}</div>`).join("")}</div>
-    <h3 class="sub" style="margin-top:16px">Biggest payers</h3>
-    <table class="list"><tbody>${I.top.map(t => `<tr><td><b>${esc(t.symbol)}</b></td><td class="flat">${esc(t.how)}</td>
-      <td class="r">${(t.income / t.value * 100).toFixed(2)}%</td><td class="r"><b>${usd(t.income)}</b>/yr</td></tr>`).join("")}</tbody></table>
-    ${receivedHtml(I.received)}
-    <p class="hint">Estimate based on the last 12 months of dividends, bond/CD coupons and APYs; cash assumed at ${I.cash_yield}% (change in Alert settings).
-    ${I.unknown.length ? `Not estimated: ${usd(I.unknown_value)} in funds without dividend data (${I.unknown.slice(0, 6).map(esc).join(", ")}${I.unknown.length > 6 ? "…" : ""}) – mostly 401(k)/529 funds, which reinvest inside the plan.` : ""}</p>`;
-  hoverTips(el);
-}
-
 // ---- Location, Bonds & CDs, New cash, Scorecard, Fees
 const BCOL = { "US stocks": "var(--c1)", "International": "var(--c2)", "Bonds": "var(--c3)", "Cash": "var(--c4)" };
 const IDEAL = { taxable: "International, US stocks", deferred: "Bonds", taxfree: "US stocks (highest growth)", edu: "—", bank: "Cash" };
@@ -1214,83 +1189,6 @@ function renderNewCash() {
     catch (err) { NC.result = null; setMsg("#ncMsg", err.message, false); } };
 }
 
-let SC_P = "1Y";
-function renderScorecard() {
-  const S = DATA.scorecard, el = $("#score");
-  const head = `<h2>Scorecard <span class="meta">managed vs self-managed, after fees, vs an index mix with the same risk</span></h2>`;
-  if (!S) { el.innerHTML = head + `<div class="empty">Calculating in the background (one download of price history) – check back in a minute.</div>`; return; }
-  if (S.error) { el.innerHTML = head + `<div class="empty">Couldn't calculate: ${esc(S.error)}</div>`; return; }
-  if (!S.accounts.length) { el.innerHTML = head + `<div class="empty">Needs trade history – connect your brokerage with SnapTrade (Setup guide). CSV exports don't include it.</div>`; return; }
-  const pf = v => v == null ? "–" : `<span class="${cls(v)}">${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%</span>`;
-  const line = (name, P, extra, value) => { const p = P[SC_P]; if (!p) return "";
-    return `<tr><td style="text-align:left">${name}${extra || ""}</td><td class="hide-sm">${value != null ? usd(value) : ""}</td><td>${pf(p.ret)}</td><td class="flat">${pf(p.bench)}</td><td><b>${pf(p.diff)}</b></td>
-      <td class="hide-sm">${p.fees ? usd(p.fees) + ` <span class="flat">${(p.fee_pct * 100).toFixed(2)}%</span>` : "–"}</td></tr>`; };
-  const groups = S.groups.map(g => line(`<b>${g.name}</b> <span class="flat">(${g.accounts.length})</span>`, g.periods, "", g.value)).join("");
-  const managed = new Set(S.accounts.filter(a => a.managed).map(a => a.account));
-  const accts = S.accounts.map(a => { const p = a.periods[SC_P] || {}, warn = [];
-    if (p.coverage != null && p.coverage < 0.97) warn.push(`${(100 - p.coverage * 100).toFixed(0)}% of the start value couldn't be priced`);
-    if (a.check && Math.abs(a.check.err) > 0.02) warn.push(`rebuilt value off by ${(a.check.err * 100).toFixed(1)}% on ${a.check.date}`);
-    return line(`<label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-mg="${esc(a.account)}"${a.managed ? " checked" : ""} title="Run by an advisor" style="width:auto">${esc(a.account)}</label>`,
-      a.periods, warn.length ? ` <span class="tag est" title="${esc(warn.join("; "))}">approx</span>` : "", a.value); }).join("");
-  el.innerHTML = head + `<div class="seg" id="scSeg" style="margin:8px 0">${S.periods.map(p => `<button data-p="${p}" class="${p === SC_P ? "on" : ""}">${p}</button>`).join("")}</div>
-    <table class="list"><thead><tr><th style="text-align:left"></th><th class="hide-sm">Value</th><th>Return</th><th>Index mix</th><th>Difference</th><th class="hide-sm">Advisory fees</th></tr></thead>
-      <tbody>${groups}<tr><td colspan="6" class="flat" style="text-align:left;padding-top:12px">Accounts – tick the ones an advisor runs</td></tr>${accts}</tbody></table>
-    <p class="hint">Returns are after all fees (advisory fees, fund costs, withholding), with deposits and withdrawals taken out (Modified Dietz).
-      “Index mix” is ${Object.entries(S.bench).map(([k, v]) => `${v} for ${k.toLowerCase()}`).join(", ")} and cash, weighted like each account's own mix today –
-      so a managed account is compared with doing the same thing yourself with index funds. Rebuilt from your trade history and Yahoo prices; accounts that
-      opened during the period are measured from their first deposit. Updated ${S.mock ? "with sample numbers" : "daily"} (as of ${esc(S.as_of || "")})
-      · <button class="link" id="scRefresh">recalculate</button></p>`;
-  el.querySelectorAll("#scSeg button").forEach(b => b.onclick = () => { SC_P = b.dataset.p; renderScorecard(); });
-  el.querySelectorAll("[data-mg]").forEach(c => c.onchange = async () => {
-    const m = new Set(managed); c.checked ? m.add(c.dataset.mg) : m.delete(c.dataset.mg);
-    try { await api("/api/managed", { accounts: [...m] }); el.querySelector(".hint").insertAdjacentHTML("afterbegin", "<b>Recalculating… </b>"); } catch (err) { alertMsg(err); } });
-  $("#scRefresh").onclick = async () => { try { await api("/api/scorecard/refresh", {}); $("#scRefresh").textContent = "recalculating – refresh in a minute"; } catch (err) { alertMsg(err); } };
-}
-
-function renderFees() {
-  const F = DATA.fees, el = $("#feespane");
-  if (!F || F.error) { el.innerHTML = `<h2>What you pay</h2><div class="empty">${esc(F?.error || "No data yet.")}</div>`; return; }
-  const alts = F.funds.filter(f => f.alt);
-  el.innerHTML = `<h2>What you pay <span class="meta">fund expense ratios + advisory fees, per year</span></h2>
-    <div class="kpis4">
-      <div><div class="lbl">Total per year</div><div class="v">${usd(F.total)}</div><div class="flat">${(F.pct_invested * 100).toFixed(2)}% of invested</div></div>
-      <div><div class="lbl">Fund expenses</div><div class="v">${usd(F.fund_cost)}</div><div class="flat">avg ${(F.weighted_er * 100).toFixed(2)}% on ${usd(F.fund_value)}</div></div>
-      <div><div class="lbl">Advisory fees</div><div class="v">${usd(F.advisory_12m)}</div><div class="flat">last 12 months</div></div>
-      <div><div class="lbl">Cheaper-fund savings</div><div class="v">${usd(alts.reduce((s, f) => s + f.alt_save, 0))}</div><div class="flat">if the pricier funds were index funds</div></div>
-    </div>
-    <table class="list"><thead><tr><th style="text-align:left">Fund</th><th>Expense ratio</th><th class="hide-sm">Value</th><th>Cost / yr</th><th style="text-align:left">Cheaper similar fund</th></tr></thead><tbody>
-      ${F.funds.slice(0, 15).map(f => `<tr><td style="text-align:left"><b>${esc(f.symbol)}</b> <span class="flat hide-sm">${esc((f.name || "").slice(0, 34))}</span></td>
-        <td class="r">${(f.er * 100).toFixed(2)}%</td><td class="r hide-sm">${usd(f.value)}</td><td class="r"><b>${usd(f.cost)}</b></td>
-        <td style="text-align:left">${f.alt ? `${f.alt} ${(f.alt_er * 100).toFixed(2)}% <span class="up">saves ${usd(f.alt_save)}/yr</span>` : `<span class="flat">–</span>`}</td></tr>`).join("")}</tbody></table>
-    <p class="hint">Expense ratios come from Yahoo (refreshed weekly) and are taken out of the fund's price – you never see a bill, but they lower your return.
-      Switching funds in a taxable account can realize gains that cost more than years of fees; inside IRAs/Roth/HSA it's free.
-      ${F.unknown.length ? `No expense ratio for ${usd(F.unknown.reduce((s, u) => s + u.value, 0))} (${F.unknown.slice(0, 5).map(u => esc(u.symbol)).join(", ")}${F.unknown.length > 5 ? "…" : ""}) – usually 529 / 401(k) funds; check the plan's fee page.` : ""}</p>`;
-}
-
-function receivedHtml(R) {
-  if (!R) return "";
-  if (R.error) return `<p class="hint warnline">Couldn't read trade history: ${esc(R.error)}</p>`;
-  const yr = DATA.today.slice(0, 4), months = Array.from({ length: 12 }, (_, i) => `${yr}-${String(i + 1).padStart(2, "0")}`);
-  const bm = Object.fromEntries(R.by_month), mmax = Math.max(1, ...months.map(m => bm[m] || 0)), nowM = DATA.today.slice(0, 7);
-  const bars = months.map(m => { const v = bm[m] || 0, lbl = new Date(m + "-15T12:00:00").toLocaleDateString([], { month: "short" });
-    return `<div class="mbar${m > nowM ? " future" : ""}" data-tip="<b>${lbl} ${yr}</b><br>${usd(v)} received"><i style="height:${v / mmax * 100}%"></i><span>${lbl[0]}</span></div>`; }).join("");
-  const amax = Math.max(1, ...R.by_account.map(x => x[1]));
-  return `<h3 class="sub" style="margin-top:20px">Actually received in ${yr} <span class="meta">dividends, interest and fund distributions from your trade history</span></h3>
-    <div class="stress-kpis" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:10px 0 12px">
-      <div><div class="lbl">Year to date</div><div class="big" style="font-size:24px">${usd(R.ytd)}</div></div>
-      <div><div class="lbl">Last 12 months</div><div style="font-size:20px;font-weight:600">${usd(R.m12)}</div></div>
-      <div><div class="lbl">Taxable this year</div><div style="font-size:20px;font-weight:600">${usd(R.taxable_ytd)}</div><div class="flat">in non-retirement accounts</div></div>
-      <div><div class="lbl">Advisory fees ${yr}</div><div style="font-size:20px;font-weight:600">${usd(R.advisory_ytd)}</div><div class="flat">${R.advisory_12m ? usd(R.advisory_12m) + " last 12 months" : ""}</div></div>
-    </div>
-    <div class="mbars" role="img" aria-label="Income received by month">${bars}</div>
-    <div class="row2" style="margin-top:12px">
-      <div><h3 class="sub">By account</h3><div class="sbars" style="grid-template-columns: 1fr 120px 80px">${R.by_account.map(([a, v]) => `<div>${esc(a)}</div>
-        <div><div class="hbar" style="width:${v / amax * 100}%"></div></div><div class="num">${usd(v)}</div>`).join("")}</div></div>
-      <div><h3 class="sub">Top payers ${yr}</h3><table class="list"><tbody>${R.by_symbol.map(([s, v]) => `<tr><td><b>${esc(s)}</b></td><td class="r">${usd(v)}</td></tr>`).join("")}</tbody></table></div>
-    </div>
-    ${Object.keys(R.fee_accounts).length ? `<p class="hint">Advisory fees this year: ${Object.entries(R.fee_accounts).map(([a, v]) => `${esc(a)} ${usd(v)}`).join(" · ")}.</p>` : ""}
-    <p class="hint">From SnapTrade-connected accounts only (${R.accounts.length}); E*TRADE, RSUs and bank interest aren't included. Reinvested dividends count once.</p>`;
-}
 // where a price comes from when it isn't a live quote
 function priceTag(x) {
   if (x.live) return "";
@@ -1514,9 +1412,9 @@ function renderRing(total, k = null) {
     g += `<line x1="${cx + (r + w / 2 + 2) * s}" y1="${cy - (r + w / 2 + 2) * c}" x2="${cx + (r + w / 2 + 10) * s}" y2="${cy - (r + w / 2 + 10) * c}" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>`; } });
   const st = (R.current["US stocks"] + R.current.International) / T * 100;
   g += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="26" font-weight="600" fill="var(--ink)">${st.toFixed(0)}%</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="12" fill="var(--muted)">stocks</text>`;
-  $("#ring").innerHTML = g;
-  $("#ringLegend").innerHTML = B.map((b, i) => { const n = R.current[b] / T * 100, t = R.target[b] / T * 100, off = n - t;
+  const legHtml = B.map((b, i) => { const n = R.current[b] / T * 100, t = R.target[b] / T * 100, off = n - t;
     return `<div class="rl"><i style="background:${C[i]}"></i><span>${b}</span><b>${n.toFixed(1)}%</b><span class="flat">target ${t < 1 ? t.toFixed(1) : t.toFixed(0)}%</span><span class="${Math.abs(off) > (DATA.settings.alerts.drift_band || 5) ? "down" : "flat"}">${off > 0 ? "+" : off < 0 ? "−" : ""}${Math.abs(off).toFixed(1)}</span></div>`; }).join("");
+  [["#ring", "#ringLegend"], ["#ring2", "#ringLegend2"]].forEach(([r, l]) => { if ($(r)) $(r).innerHTML = g; if ($(l)) $(l).innerHTML = legHtml; });
 }
 let tmMode = "move";
 function squarify(items, x, y, w, h) {
@@ -1700,41 +1598,6 @@ function cashBreakdown(P, total) {
   }
   return n ? html : "";
 }
-function renderAI() {
-  const el = $("#ai"), A = DATA.ai;
-  if (!A || A.error || !A.all) { el.innerHTML = A && A.error ? `<h2>AI exposure</h2><div class="empty">${esc(A.error)}</div>` : ""; el.hidden = !A || !A.all; return; }
-  const t = A.trend, s = t && t.s_all, b = t && t.s_bench, f1 = v => v == null ? "—" : `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
-  let chart = `<div class="empty">Building the 3-month trend from daily prices – check back in a minute.</div>`;
-  if (t && t.dates.length > 5) {
-    const W = 640, H = 150, n = t.dates.length;
-    const ai = t.all.map(v => (v / t.all[0] - 1) * 100), sp = t.bench.map(v => (v / t.bench[0] - 1) * 100);
-    const lo = Math.min(0, ...ai, ...sp), hi = Math.max(0, ...ai, ...sp), r = hi - lo || 1;
-    const X = i => i / (n - 1) * W, Y = v => H - 6 - (v - lo) / r * (H - 12);
-    const path = a => a.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(v).toFixed(1)).join("");
-    const lab = i => new Date(t.dates[i] + "T12:00").toLocaleDateString([], { month: "short", day: "numeric" });
-    chart = `<svg viewBox="0 0 ${W} ${H}" class="ai-chart" preserveAspectRatio="none" role="img" aria-label="AI holdings vs S&P 500, last 3 months">
-        <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--border)" stroke-dasharray="3 3"/>
-        <path d="${path(sp)}" fill="none" stroke="var(--ink2)" stroke-width="1.5" opacity=".7" vector-effect="non-scaling-stroke"/>
-        <path d="${path(ai)}" fill="none" stroke="var(--s1)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
-      <div class="ai-axis"><span>${lab(0)}</span><span><b style="color:var(--s1)">━</b> your AI holdings ${f1(ai[n - 1])} · <b style="color:var(--ink2)">━</b> S&amp;P 500 ${f1(sp[n - 1])}</span><span>${lab(n - 1)}</span></div>`;
-  }
-  const kpi = (l, v, sub, c) => `<div class="card kpi"><div class="label">${l}</div><div class="value ${c || ""}">${v}</div><div class="sub">${sub}</div></div>`;
-  el.innerHTML = `<h2>AI exposure <span class="meta">how much of the portfolio rides on AI, and how that slice is trending</span></h2>
-    <div class="kpis4">
-      ${kpi("Directly tied to AI", usd(A.direct), `${A.direct_pct.toFixed(1)}% of portfolio · chips + AI platforms`)}
-      ${kpi("Incl. AI-adjacent", usd(A.all), `${A.all_pct.toFixed(1)}% of portfolio · adds Apple, Tesla…`)}
-      ${kpi("From 3-month high", s ? f1(s.dd) : "—", s ? `${s.dd_usd < -1 ? "−" + usd(-s.dd_usd) : "at its high"} · alert at −${A.dd_limit}%` : "trend loading", s && s.dd <= -A.dd_limit ? "down" : "")}
-      ${kpi("Last month", s ? f1(s["1M"]) : "—", b ? `S&amp;P 500 ${f1(b["1M"])} · 1 wk ${f1(s["1W"])}` : "", s && b && s["1M"] < b["1M"] - 2 ? "down" : "")}
-    </div>
-    ${chart}
-    <table class="list ai-tbl" style="margin-top:12px"><thead><tr><th style="text-align:left">Group</th><th>Value</th><th>% of portfolio</th><th>% of stocks</th><th style="text-align:left">Largest</th></tr></thead><tbody>
-      ${A.groups.map(g => `<tr><td style="text-align:left">${esc(g.label)}</td><td class="r">${usd(g.value)}</td><td class="r">${g.pct.toFixed(1)}%</td><td class="r">${g.pct_stocks.toFixed(1)}%</td>
-        <td style="text-align:left" class="flat">${g.members.slice(0, 4).map(m => `${esc(m.symbol)} ${usd(m.value)}`).join(" · ")}</td></tr>`).join("")}</tbody></table>
-    <p class="hint">${A.top.length ? `Most of it is ${A.top.slice(0, 3).map(m => `<b>${esc(m.symbol)}</b> ${m.share.toFixed(0)}%`).join(", ")} of the AI slice. ` : ""}For comparison, the US market itself is roughly 30% AI-linked.
-      Counts stocks you hold plus your funds' top 10 holdings, so fund exposure is a little understated. The trend line is today's AI holdings priced over the last 3 months (daily closes).
-      To cut it, see <a href="#/invest">Invest → Reduce concentration</a>.</p>`;
-}
-
 function renderExposure() {
   const X = DATA.exposure, el = $("#expo");
   if (!X || X.error) { el.innerHTML = `<h2>True exposure</h2><div class="empty">${esc(X?.error || "Not available yet.")}</div>`; return; }
@@ -1844,22 +1707,6 @@ function renderAlerts() {
   const det = el.querySelector(".al-done-list"); if (det) det.ontoggle = () => showDone = det.open;
 }
 let showDone = false;
-
-function renderStressCard(P, total) {
-  const el = $("#stresscard");
-  if (!P.length || !total) { el.innerHTML = ""; return; }
-  const SC = [["gfc", "2008-style crash", "Oct 2007 – Mar 2009. Stocks took about 4 years to recover, with dividends."],
-              ["covid", "COVID crash", "Feb – Mar 2020. Back to the old high in about 5 months."],
-              ["ai", "AI / tech bust", "Hypothetical: chip and big-tech leaders −40–65%, the whole US market about −32%, similar to 2000–02."]];
-  const shock = (p, k) => k === "ai" ? (p.stress.ai ?? p.stress.gfc) : p.stress[k];
-  const safe = sum(P.filter(p => p.stress.kind !== "stock"), p => p.value);
-  el.innerHTML = `<h2>If markets crash <span class="meta">today's holdings, using how each kind of holding fell in past crashes</span></h2>
-    <table class="list"><tbody>${SC.map(([k, name, note]) => { const d = sum(P, p => p.value * shock(p, k) / 100);
-      return `<tr><td style="text-align:left"><b>${name}</b><div class="hint" style="margin:2px 0 0">${note}</div></td>
-        <td class="r"><b class="${cls(d)}">${sgn(d)}</b><div class="${cls(d)}">${pct(d / total * 100)}</div></td>
-        <td class="r flat hide-sm">${usd(total + d)} at the bottom</td></tr>`; }).join("")}</tbody></table>
-    <p class="hint">${usd(safe)} (${(safe / total * 100).toFixed(0)}%) is in bonds, CDs and cash – money you wouldn't have to sell stocks to get at. Estimates, not predictions.</p>`;
-}
 
 function historyPoints(sel) {
   const EX = new Set(DATA.settings?.excluded || []);
