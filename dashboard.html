@@ -242,6 +242,17 @@ tr.acct-row td:first-child { padding-left: 22px; }
 body.covered > *:not(#lockCover) { visibility: hidden !important; }
 #lockCover { display: none; } body.covered #lockCover { display: grid; position: fixed; inset: 0; place-items: center; font-size: 15px; color: var(--muted); }
 /* exposure */
+.pf-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.pf-ctl select, .pf-ctl input { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.pf-ctl select { min-width: 240px; max-width: 100%; }
+.pf-rows { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin-top: 10px; }
+.pf-rows .k { color: var(--ink2); } .pf-rows .v { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-big { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 10px 0 4px; }
+.pf-big .lbl { font-size: 12px; color: var(--muted); } .pf-big .num { font-size: 22px; font-weight: 600; } .pf-big .sub { font-size: 12px; color: var(--muted); }
+.pf-donut { display: grid; grid-template-columns: 180px 1fr; gap: 14px; align-items: center; }
+.pf-leg { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 5px 8px; font-size: 13px; align-items: center; }
+.pf-leg b { width: 10px; height: 10px; border-radius: 3px; display: block; }
+@media (max-width: 700px) { .pf-donut { grid-template-columns: 1fr; justify-items: center; } .pf-leg { width: 100%; } }
 .segbar { display: flex; gap: 2px; height: 14px; margin: 8px 0 6px; }
 .segbar i { display: block; height: 100%; } .segbar i:first-child { border-radius: 4px 0 0 4px; } .segbar i:last-child { border-radius: 0 4px 4px 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink2); }
@@ -485,17 +496,25 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   </section>
   <section class="card" id="accounts" data-view="holdings" style="margin-bottom:12px"></section>
 
+  <div class="pf-ctl" data-view="performance">
+    <select id="pfAcct" aria-label="Account"><option value="">All accounts</option></select>
+    <div class="seg" id="pfRange"><button data-r="30">1M</button><button data-r="91">3M</button><button data-r="ytd">YTD</button><button data-r="365">1Y</button><button data-r="all" class="on">All</button><button data-r="custom">Custom</button></div>
+    <span id="pfCustom" hidden><input type="date" id="pfFrom" aria-label="From"> – <input type="date" id="pfTo" aria-label="To"></span>
+  </div>
   <section class="card" data-view="performance" style="margin-bottom:12px">
     <div class="stress-head" style="margin-bottom:10px">
       <h2 style="flex:1;margin:0" id="histTitle">Net worth over time</h2>
       <div class="seg" id="histMode"><button data-hm="value" class="on">Value</button><button data-hm="perf">vs S&amp;P 500</button></div>
-      <div class="seg" id="histPeriod"><button data-hp="30">1M</button><button data-hp="91">3M</button><button data-hp="ytd">YTD</button><button data-hp="all" class="on">All</button></div>
     </div>
     <div id="histStats"></div>
     <div id="perfStats" class="perf-stats" hidden></div>
     <div class="histwrap"><svg id="hist" role="img" aria-label="Net worth over time"></svg><div class="tip" id="tip"></div></div>
     <p class="hint" id="perfNote" hidden>Time-weighted: each day's return is on what you already held, so deposits, RSU vests and sales aren't counted as gains.
       80/20 = 80% S&amp;P 500 (SPY) + 20% US bonds (AGG), rebalanced daily. Uses only days the dashboard recorded.</p>
+  </section>
+  <section class="row2" data-view="performance">
+    <div class="card" id="pfMoney"></div>
+    <div class="card" id="pfSectors"></div>
   </section>
 
   <section class="card" data-view="holdings">
@@ -521,9 +540,9 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <section id="loc" class="pane" data-view="allocation" hidden></section>
     <section id="stresscard" class="pane" data-view="allocation" hidden></section>
     <section id="ladder" class="pane" data-view="ladder" hidden></section>
-    <section id="score" class="pane" data-view="performance" hidden></section>
-    <section id="feespane" class="pane" data-view="performance" hidden></section>
-    <section id="income" class="pane" data-view="performance" hidden></section>
+    <section id="score" class="pane" data-view="retired" hidden></section>
+    <section id="feespane" class="pane" data-view="retired" hidden></section>
+    <section id="income" class="pane" data-view="retired" hidden></section>
   <footer id="footer"></footer>
 </div>
 
@@ -648,7 +667,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 79;
+const APP_VERSION = 80;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -803,18 +822,15 @@ function render() {
   renderStressCard(P, total);
   renderAlerts();
   renderRebal();
-  renderIncome();
   renderTLH();
   renderGains();
   renderAI();
   renderExposure();
   renderLocation();
   renderLadder();
-  renderScorecard();
-  renderFees();
   if (VIEW === "invest" && !$("#newcash").contains(document.activeElement)) renderNewCash();
   if (VIEW === "invest" && !$("#conc").contains(document.activeElement)) renderConc();
-  drawHistArea();
+  drawPerfPage();
   if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
   $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a row to see the split";
   $("#expandAll").hidden = groupMode !== "account";
@@ -1843,30 +1859,134 @@ function renderStressCard(P, total) {
     <p class="hint">${usd(safe)} (${(safe / total * 100).toFixed(0)}%) is in bonds, CDs and cash – money you wouldn't have to sell stocks to get at. Estimates, not predictions.</p>`;
 }
 
-function historyPoints() {
+function historyPoints(acct) {
   const EX = new Set(DATA.settings?.excluded || []);
+  if (acct) return DATA.history.filter(e => e.accounts && e.accounts[acct] != null).map(e => ({ date: e.date, value: e.accounts[acct] }));
   return DATA.history.map(e => ({ date: e.date,
     value: e.accounts ? Object.entries(e.accounts).reduce((t, [k, v]) => t + (EX.has(k) ? 0 : v), 0) : e.value }));
 }
-let histMode = "value", histPeriod = "all";
-function periodStart() {
-  const t = new Date(DATA.today + "T12:00:00");
-  if (histPeriod === "all") return "0000";
-  if (histPeriod === "ytd") return DATA.today.slice(0, 4) + "-01-01";
-  t.setDate(t.getDate() - +histPeriod); return t.toISOString().slice(0, 10);
+// day-by-day investment gain for one account (or everything): {date, gain (incl. dividends/interest), base, income}
+function gainsFor(acct) {
+  if (!acct) return DATA.mgain || [];
+  return (DATA.mgain || []).map(x => { const v = x.by && x.by[acct]; return v ? { date: x.date, gain: v[0], base: v[1], income: v[2] } : null; }).filter(Boolean);
+}
+// Performance page: one account + one date range drive the chart and the cards
+let histMode = "value", pfAcct = "", pfRange = "all", pfFrom = "", pfTo = "";
+function pfWindow() {
+  const to = pfRange === "custom" && pfTo ? pfTo : DATA.today;
+  if (pfRange === "custom") return [pfFrom || "0000", to];
+  if (pfRange === "all") return ["0000", to];
+  if (pfRange === "ytd") return [DATA.today.slice(0, 4) + "-01-01", to];
+  const t = new Date(DATA.today + "T12:00:00"); t.setDate(t.getDate() - +pfRange); return [t.toISOString().slice(0, 10), to];
+}
+function perfPoints(acct) {
+  if (!acct) return DATA.perf?.points || [];
+  const hp = historyPoints(acct); if (!hp.length) return [];
+  const S = DATA.spx || {}, sk = Object.keys(S).sort();
+  const close = d => { let v = null; for (const k of sk) { if (k <= d) v = S[k]; else break; } return v; };
+  const s0 = close(hp[0].date), pts = [{ date: hp[0].date, port: 100, spy: 100, mix: null }];
+  let p = 100;
+  gainsFor(acct).filter(x => x.date > hp[0].date && x.base > 0).forEach(x => { p *= 1 + x.gain / x.base; const c = close(x.date);
+    pts.push({ date: x.date, port: p, spy: s0 && c ? c / s0 * 100 : 100, mix: null }); });
+  return pts;
 }
 function drawHistArea() {
   const perf = histMode === "perf";
-  $("#histTitle").textContent = perf ? "Performance vs benchmarks" : "Net worth over time";
+  $("#histTitle").textContent = perf ? "Performance vs benchmarks" : pfAcct ? "Value over time" : "Net worth over time";
   $("#perfStats").hidden = $("#perfNote").hidden = !perf;
   $("#histStats").hidden = perf;
-  const from = periodStart();
-  if (!perf) return drawHistory(historyPoints().filter(p => p.date >= from));
-  const P = (DATA.perf?.points || []).filter(p => p.date >= from);
-  drawPerf(P);
+  const [from, to] = pfWindow();
+  if (!perf) return drawHistory(historyPoints(pfAcct).filter(p => p.date >= from && p.date <= to));
+  drawPerf(perfPoints(pfAcct).filter(p => p.date >= from && p.date <= to));
 }
+function drawPerfPage() {
+  const sel = $("#pfAcct"), EX = new Set(DATA.settings?.excluded || []), V = {};
+  DATA.positions.forEach(p => { if (!EX.has(p.account)) V[p.account] = (V[p.account] || 0) + p.value; });
+  const opts = Object.entries(V).filter(([, v]) => v > 1).sort((a, b) => b[1] - a[1]);
+  if (pfAcct && !V[pfAcct]) pfAcct = "";
+  sel.innerHTML = `<option value="">All accounts</option>` + opts.map(([a, v]) => `<option value="${esc(a)}"${a === pfAcct ? " selected" : ""}>${esc(a)} – ${usd(v)}</option>`).join("");
+  drawHistArea(); renderPfMoney(); renderPfSectors();
+}
+$("#pfAcct").onchange = e => { pfAcct = e.target.value; drawHistArea(); renderPfMoney(); renderPfSectors(); };
+document.querySelectorAll("#pfRange button").forEach(b => b.onclick = () => {
+  pfRange = b.dataset.r; document.querySelectorAll("#pfRange button").forEach(x => x.classList.toggle("on", x === b));
+  $("#pfCustom").hidden = pfRange !== "custom";
+  if (pfRange === "custom" && !pfFrom) { const t = new Date(DATA.today + "T12:00:00"); t.setDate(t.getDate() - 30); pfFrom = $("#pfFrom").value = t.toISOString().slice(0, 10); pfTo = $("#pfTo").value = DATA.today; }
+  drawHistArea(); renderPfMoney();
+});
+["pfFrom", "pfTo"].forEach(id => $("#" + id).onchange = e => { if (id === "pfFrom") pfFrom = e.target.value; else pfTo = e.target.value; drawHistArea(); renderPfMoney(); });
 document.querySelectorAll("#histMode button").forEach(b => b.onclick = () => { histMode = b.dataset.hm; document.querySelectorAll("#histMode button").forEach(x => x.classList.toggle("on", x === b)); drawHistArea(); });
-document.querySelectorAll("#histPeriod button").forEach(b => b.onclick = () => { histPeriod = b.dataset.hp; document.querySelectorAll("#histPeriod button").forEach(x => x.classList.toggle("on", x === b)); drawHistArea(); });
+
+function renderPfMoney() {
+  const el = $("#pfMoney"), [from, to] = pfWindow(), A = pfAcct, EX = new Set(DATA.settings?.excluded || []);
+  const mine = a => A ? a === A : !EX.has(a);
+  const fd = d => fmtDate(d);
+  const days = d0 => Math.max(1, (new Date(to + "T12:00:00") - new Date(d0 + "T12:00:00")) / 864e5);
+  // gain / loss: days the dashboard recorded inside the range
+  const hp = historyPoints(A).filter(p => p.date >= from && p.date <= to);
+  const G = hp.length ? gainsFor(A).filter(x => x.date > hp[0].date && x.date <= to && x.base > 0) : [];
+  const gain = G.reduce((t, x) => t + x.gain, 0), ret = (G.reduce((t, x) => t * (1 + x.gain / x.base), 1) - 1) * 100;
+  const tracked = DATA.history.length ? DATA.history[0].date : DATA.today;
+  // income + advisory fees actually paid (trade history)
+  const L = (DATA.ledger || []).filter(x => x[0] >= from && x[0] <= to && mine(x[1]));
+  const first = L.length ? L.reduce((m, x) => x[0] < m ? x[0] : m, L[0][0]) : null;
+  const inc = L.filter(x => x[2] === "inc"), fee = L.filter(x => x[2] === "fee");
+  const incT = inc.reduce((t, x) => t + x[3], 0), feeT = fee.reduce((t, x) => t + x[3], 0);
+  const bySrc = {}; inc.forEach(x => bySrc[x[4]] = (bySrc[x[4]] || 0) + x[3]);
+  const top = Object.entries(bySrc).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const feeBy = {}; fee.forEach(x => feeBy[x[1]] = (feeBy[x[1]] || 0) + x[3]);
+  // fund expenses: today's fund holdings x expense ratio, prorated to the range (already taken out of fund prices)
+  const ER = Object.fromEntries(((DATA.fees && DATA.fees.funds) || []).map(f => [f.symbol, f]));
+  const fz = {}; DATA.positions.forEach(p => { const f = ER[p.symbol]; if (f && mine(p.account)) fz[p.symbol] = (fz[p.symbol] || 0) + p.value * f.er; });
+  const fstart = from > "0000" ? from : (first && first < tracked ? first : tracked);
+  const yr = days(fstart) / 365, fundT = Object.values(fz).reduce((t, v) => t + v, 0) * yr;
+  const ftop = Object.entries(fz).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  const alt = Object.keys(fz).map(s => ER[s]).filter(f => f.alt).sort((a, b) => b.alt_save - a.alt_save)[0];
+  const gainSub = !hp.length ? "No recorded days in this range" :
+    `${fd(hp[0].date)} – ${fd(hp[hp.length - 1].date)}${from < tracked ? ` · tracking began ${fd(tracked)}` : ""}`;
+  el.innerHTML = `<h2>Gain, income &amp; fees <span class="meta">${A ? esc(A) : "all accounts"}</span></h2>
+    <div class="pf-big">
+      <div><div class="lbl">Investment gain / loss</div><div class="num ${cls(gain)}">${G.length ? sgn(gain) : "—"}</div><div class="sub">${G.length ? pct(ret) + " · " : ""}${gainSub}</div></div>
+      <div><div class="lbl">Income received</div><div class="num">${usd(incT)}</div><div class="sub">dividends &amp; interest${first ? ` since ${fd(from > "0000" ? from : first)}` : ""} · part of the gain</div></div>
+      <div><div class="lbl">Advisor fees paid</div><div class="num ${feeT ? "down" : ""}">${usd(feeT)}</div><div class="sub">${Object.keys(feeBy).length ? Object.entries(feeBy).map(([a, v]) => `${esc(a.replace(/^Fidelity /, ""))} ${usd(v)}`).join(" · ") : "none in this range"}</div></div>
+      <div><div class="lbl">Fund expenses (est.)</div><div class="num">${usd(fundT)}</div><div class="sub">${fd(fstart)} – ${fd(to)} · already inside fund prices</div></div>
+    </div>
+    ${top.length ? `<h3 class="sub" style="margin-top:12px">Top income sources</h3><div class="pf-rows">${top.map(([s, v]) => `<div class="k">${esc(s)}</div><div class="v">${usd(v)}</div>`).join("")}</div>` : ""}
+    ${ftop.length ? `<h3 class="sub" style="margin-top:12px">Costliest funds <span class="meta">per year at today's value</span></h3><div class="pf-rows">${ftop.map(([s, v]) => `<div class="k">${esc(s)} <span class="flat">${(ER[s].er * 100).toFixed(2)}%</span></div><div class="v">${usd(v)}/yr</div>`).join("")}</div>` : ""}
+    ${alt ? `<p class="hint">Cheaper option: ${esc(alt.symbol)} (${(alt.er * 100).toFixed(2)}%) → ${esc(alt.alt)} (${(alt.alt_er * 100).toFixed(2)}%) would save about ${usd(alt.alt_save)}/yr.</p>` : ""}`;
+}
+
+const PF_PAL = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#8a63d2", "#d4477a", "#3aa6b9", "#8c7b5f", "#9aa0a6"];
+function renderPfSectors() {
+  const el = $("#pfSectors"), X = DATA.exposure;
+  const D = !X || X.error ? null : pfAcct ? (X.by_account || {})[pfAcct] : X;
+  const head = `<h2>Sectors <span class="meta">${pfAcct ? esc(pfAcct) : "all accounts"} · today, looking inside funds</span></h2>`;
+  if (!D) { el.innerHTML = head + `<div class="empty">${esc(X?.error || "Sector data is loading.")}</div>`; return; }
+  const B = D.buckets, T = D.total || 1, us = Math.max(0, B.stocks - B.intl);
+  const mix = [["US stocks", us, "var(--c1)"], ["International", B.intl, "var(--c2)"], ["Bonds", B.bonds, "var(--c3)"], ["Cash", B.cash + B.other, "var(--c4)"]].filter(p => p[1] > 0.5);
+  const mixBar = `<div class="segbar">${mix.map(([n, v, c]) => `<i style="flex:${v};background:${c}" title="${n} ${(v / T * 100).toFixed(1)}%"></i>`).join("")}</div>
+    <div class="legend" style="margin-bottom:12px">${mix.map(([n, v, c]) => `<span><b style="background:${c}"></b>${n} ${(v / T * 100).toFixed(0)}%</span>`).join("")}</div>`;
+  const known = D.sectors.filter(s => s.key !== "unknown" && s.value > 0.5), kt = known.reduce((t, s) => t + s.value, 0);
+  if (!kt) { el.innerHTML = head + mixBar + `<div class="empty">No stocks in ${pfAcct ? "this account" : "these accounts"} to break down by sector.</div>`; return; }
+  let segs = known.slice(0, 8).map(s => ({ n: s.name, v: s.value, m: s.market_pct }));
+  const rest = known.slice(8).reduce((t, s) => t + s.value, 0); if (rest > 0) segs.push({ n: "Other", v: rest, m: null });
+  segs = segs.map((s, i) => ({ ...s, c: PF_PAL[i % PF_PAL.length], p: s.v / kt * 100 }));
+  const cx = 90, cy = 90, r = 64, w = 30;
+  const arc = (a0, a1) => { const pt = a => [cx + r * Math.sin(a), cy - r * Math.cos(a)]; const [x0, y0] = pt(a0), [x1, y1] = pt(a1);
+    return `M${x0.toFixed(2)},${y0.toFixed(2)} A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)},${y1.toFixed(2)}`; };
+  let a = 0, g = "";
+  segs.forEach(s => { const a1 = a + s.p / 100 * 2 * Math.PI;
+    g += s.p >= 99.9 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.c}" stroke-width="${w}"><title>${esc(s.n)} ${s.p.toFixed(1)}%</title></circle>`
+      : `<path d="${arc(a + 0.01, a1 - 0.01)}" fill="none" stroke="${s.c}" stroke-width="${w}"><title>${esc(s.n)} ${s.p.toFixed(1)}%</title></path>`; a = a1; });
+  g += `<text x="${cx}" y="${cy - 2}" text-anchor="middle" font-size="18" font-weight="600" fill="var(--ink)">${mny("$" + (kt >= 1e6 ? (kt / 1e6).toFixed(2) + "M" : Math.round(kt / 1000) + "k"))}</text>
+        <text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="11" fill="var(--muted)">in stocks</text>`;
+  const unk = D.sectors.find(s => s.key === "unknown");
+  el.innerHTML = head + mixBar + `<div class="pf-donut"><svg viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="Sector mix">${g}</svg>
+    <div class="pf-leg">${segs.map(s => { const d = s.m != null ? s.p - s.m : null;
+      return `<b style="background:${s.c}"></b><span>${esc(s.n)}</span><span style="text-align:right;font-weight:600">${s.p.toFixed(1)}%</span>
+        <span class="${d == null || Math.abs(d) < 3 ? "flat" : d > 0 ? "up" : "down"}" style="font-size:11px;text-align:right">${d == null ? "" : Math.abs(d) < 3 ? "≈ mkt" : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(0)} vs mkt`}</span>`; }).join("")}</div></div>
+    <p class="hint">% of the stocks we could classify, compared with the US market (VTI).${unk && unk.pct_stocks > 1 ? ` ${unk.pct_stocks.toFixed(0)}% couldn't be classified.` : ""}</p>`;
+}
 function drawPerf(P) {
   const svg = $("#hist"), tip = $("#tip"), W = svg.clientWidth || 800, Hh = 220, m = { l: 52, r: 92, t: 12, b: 24 };
   svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
@@ -1874,7 +1994,7 @@ function drawPerf(P) {
     svg.innerHTML = `<text x="${W / 2}" y="${Hh / 2}" text-anchor="middle" fill="var(--muted)" font-size="13">Needs at least two recorded days in this period (${P.length} so far) – it fills in automatically.</text>`;
     $("#perfStats").innerHTML = ""; svg.onmousemove = null; tip.style.display = "none"; return;
   }
-  const S = [["port", "You", "var(--c1)"], ["spy", "S&P 500", "var(--c2)"], ["mix", "80/20", "var(--c3)"]];
+  const S = [["port", pfAcct ? "This account" : "You", "var(--c1)"], ["spy", "S&P 500", "var(--c2)"], ["mix", "80/20", "var(--c3)"]].filter(([k]) => P[0][k] != null);
   const b0 = P[0], ser = S.map(([k, n, c]) => ({ k, n, c, v: P.map(p => (p[k] / b0[k] - 1) * 100) }));
   const all = ser.flatMap(s => s.v); let lo = Math.min(0, ...all), hi = Math.max(0, ...all); const pad = (hi - lo) * 0.12 || 1; lo -= pad; hi += pad;
   const t0 = new Date(P[0].date + "T12:00:00"), t1 = new Date(P[P.length - 1].date + "T12:00:00");
@@ -1913,7 +2033,7 @@ function drawHistory(hist) {
     svg.onmousemove = svg.onmouseleave = null; tip.style.display = "none"; st.innerHTML = ""; return;
   }
   // investments-only line: starting net worth + each day's gain from price moves (money in/out left out)
-  const gainBy = Object.fromEntries((DATA.mgain || []).filter(x => x.base > 0).map(x => [x.date, x]));
+  const gainBy = Object.fromEntries(gainsFor(pfAcct).filter(x => x.base > 0).map(x => [x.date, x]));
   let run = hist[0].value, cum = 1;
   const pts = hist.map((p, i) => { const g = i ? gainBy[p.date] : null;
     if (g) { run += g.gain; cum *= 1 + g.gain / g.base; }
@@ -1950,7 +2070,7 @@ function drawHistory(hist) {
         <line id="xh" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--axis)" style="display:none"/>
         <circle id="dot" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" style="display:none"/>` +
        (showInv ? `<g font-size="11.5"><line x1="${m.l + 8}" x2="${m.l + 26}" y1="${m.t + 8}" y2="${m.t + 8}" stroke="var(--s1)" stroke-width="2.2"/>
-        <text x="${m.l + 30}" y="${m.t + 12}" fill="var(--ink2)">Net worth</text>
+        <text x="${m.l + 30}" y="${m.t + 12}" fill="var(--ink2)">${pfAcct ? "Value" : "Net worth"}</text>
         <line x1="${m.l + 102}" x2="${m.l + 120}" y1="${m.t + 8}" y2="${m.t + 8}" stroke="var(--c3)" stroke-width="2" stroke-dasharray="5 4"/>
         <text x="${m.l + 124}" y="${m.t + 12}" fill="var(--ink2)">Investments only</text></g>` : "");
   svg.innerHTML = g;

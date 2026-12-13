@@ -148,13 +148,17 @@ class DB:
         dates, out = sorted(by), []
         for a, b in zip(dates, dates[1:]):
             g = base = 0.0
+            acc = {}
             for k, (q0, p0) in by[a].items():
                 if k in by[b] and p0 > 0:
                     p1 = by[b][k][1]
                     if 0.7 < p1 / p0 < 1.3:          # skip unit/convention changes between data sources
                         g += q0 * (p1 - p0)
                         base += q0 * p0
-            out.append(dict(date=b, gain=round(g, 2), base=round(base, 2), income=0.0))
+                        e = acc.setdefault(k[0], [0.0, 0.0, 0.0])
+                        e[0] += q0 * (p1 - p0)
+                        e[1] += q0 * p0
+            out.append(dict(date=b, gain=round(g, 2), base=round(base, 2), income=0.0, by=acc))
         # Dividends and interest are part of the return (a broker counts them): the payment shows up as new cash, which the
         # price-only gain above treats as money in. Add them on the first recorded day on/after they were paid.
         if out:
@@ -167,9 +171,14 @@ class DB:
                 row = next((o for o in out if o["date"] >= r["date"]), None)
                 if row:
                     row["income"] += r["amount"]
+                    e = row["by"].setdefault(r["account"], [0.0, 0.0, 0.0])
+                    e[0] += r["amount"]
+                    e[2] += r["amount"]
             for o in out:
                 o["income"] = round(o["income"], 2)
                 o["gain"] = round(o["gain"] + o["income"], 2)
+        for o in out:
+            o["by"] = {k: [round(v[0], 2), round(v[1], 2), round(v[2], 2)] for k, v in o["by"].items()}
         return out
 
     # ------------------------------------------------------------ exports + change log

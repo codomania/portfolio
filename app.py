@@ -55,7 +55,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 79
+VERSION = 80
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1327,6 +1327,24 @@ def cross_account_washes(is_ira, taxable, harvests=(), days=61):
                                + (" Turning off dividend reinvestment for this fund in that account prevents it." if reinv else ""))))
     return out
 
+def ledger(ex, days=800):
+    """[[date, account, "inc"|"fee", amount, source]] - dividends/interest/fund distributions paid and advisory fees."""
+    since = (date.today() - timedelta(days=days)).isoformat()
+    is_dist = lambda x: x["type"] == "ADJUSTMENT" and re.search(r"CAP(ITAL)? GAIN", x["description"] or "", re.I) and (x["amount"] or 0) > 0
+    out = []
+    for x in db.activities(since=since):
+        if x["account"] in ex:
+            continue
+        amt = x["amount"] or 0
+        if x["type"] in INCOME_TYPES and amt > 0 or is_dist(x):
+            s = x["symbol"] or ("Interest" if x["type"] == "INTEREST" else "Other")
+            if CASHLIKE.match(s):
+                s = "Cash / money market"
+            out.append([x["date"], x["account"], "inc", round(amt, 2), s])
+        elif amt < 0 and re.search(r"ADVISORY FEE|MANAGEMENT FEE", x["description"] or "", re.I):
+            out.append([x["date"], x["account"], "fee", round(-amt, 2), ""])
+    return out
+
 def income_received(rows, ex):
     """Dividends, interest and fund distributions actually paid (from trade history), plus fees."""
     today = date.today()
@@ -1442,7 +1460,15 @@ def lookthrough(rows, ex):
         return (r.get("est") or {}).get("mix") or proxy_mix(r.get("name"))
     first = exposure_mod.compute(rows, ex, data, {}, mix_for)
     secs = get_sectors([c["symbol"] for c in first["companies"][:30]] + [r["symbol"] for r in rows if r.get("live") and r.get("qtype") == "EQUITY"])
-    return exposure_mod.compute(rows, ex, data, secs, mix_for)
+    res = exposure_mod.compute(rows, ex, data, secs, mix_for)
+    by = {}
+    names = {r["account"] for r in rows}
+    for a in sorted(names - set(ex)):
+        x = exposure_mod.compute(rows, set(ex) | (names - {a}), data, secs, mix_for)
+        by[a] = dict(total=x["total"], buckets=x["buckets"],
+                     sectors=[{k: s.get(k) for k in ("key", "name", "value", "pct_stocks", "pct_known", "market_pct")} for s in x["sectors"]])
+    res["by_account"] = by
+    return res
 
 # ----------------------------------------------------------------- estimates for funds without a ticker
 PROXIES = ("VTI", "VXUS", "BND", "VOO", "VXF")
@@ -1918,7 +1944,7 @@ def build():
     with _notify_lock:
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
-                positions=rows, market=market, history=history, mgain=db.market_gains(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
+                positions=rows, market=market, history=history, mgain=db.market_gains(ex), ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
                 location=loc, ladder=lad, fees=fee_info, conc=conc, ai=ai_info, spx=spx, scorecard=sc, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
