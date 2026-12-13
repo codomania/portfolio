@@ -264,7 +264,7 @@ build_rows.aliases = set()
 
 def write_csv(folder, broker, rows, when):
     folder.mkdir(parents=True, exist_ok=True)
-    et = when.astimezone(ET)
+    et = when.astimezone()          # local time: same calendar day as the dashboard's snapshots
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow([MARKER])
@@ -272,7 +272,7 @@ def write_csv(folder, broker, rows, when):
     w.writerows(rows)
     w.writerow([])
     h12 = et.hour % 12 or 12
-    w.writerow([f"Date downloaded {et:%b}-{et.day:02d}-{et.year} at {h12}:{et:%M} {'a' if et.hour < 12 else 'p'}.m ET (SnapTrade)"])
+    w.writerow([f"Date downloaded {et:%b}-{et.day:02d}-{et.year} at {h12}:{et:%M} {'a' if et.hour < 12 else 'p'}.m (SnapTrade)"])
     name = f"SnapTrade_{re.sub(r'[^A-Za-z]', '', broker)}_{et:%Y-%m-%d}.csv"      # one per day, updated each sync
     p = folder / name
     tmp = p.with_suffix(".tmp")

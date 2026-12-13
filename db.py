@@ -254,6 +254,12 @@ class DB:
                         for r in c.execute("SELECT * FROM export_positions WHERE file=? AND account=?", (f, acct)).fetchall():
                             c.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?,?,?,?,?,?,?)",
                                       (d, acct, r["symbol"], r["name"], None, r["qty"], r["price"], r["value"], r["cost"], "export"))
+                    prevd = c.execute("SELECT max(date) d FROM snapshots WHERE date < ?", (d,)).fetchone()["d"]
+                    if prevd:
+                        for r in c.execute("SELECT * FROM snapshots WHERE date=?", (prevd,)).fetchall():
+                            if r["account"] not in pick:
+                                c.execute("INSERT OR IGNORE INTO snapshots VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                          (d, r["account"], r["symbol"], r["name"], r["asset_class"], r["qty"], r["price"], r["value"], r["cost"], "export"))
                 added.append(path.name)
             return added
 
