@@ -55,7 +55,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 82
+VERSION = 83
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1872,7 +1872,6 @@ def build():
         gains = dict(error=str(e))
     try:
         ai_info = ai_mod.compute(expo, ai_hist(ai_mod.symbols(expo)), settings["alerts"].get("ai_drawdown", 10)) if expo.get("total") else None
-        alert_list += ai_mod.alerts(ai_info)
     except Exception as e:
         ai_info = dict(error=str(e)[:200])
     received = inc.get("received") if isinstance(inc, dict) else None

@@ -543,11 +543,9 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <section id="rebal" class="pane" data-view="invest" hidden></section>
     <section id="tlh" class="pane" data-view="harvest" hidden></section>
     <section id="gains" class="pane" data-view="taxyear" hidden></section>
-    <section id="ai" class="pane" data-view="allocation" hidden></section>
     <section id="expo" class="pane" data-view="allocation" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
     <section id="loc" class="pane" data-view="allocation" hidden></section>
-    <section id="stresscard" class="pane" data-view="allocation" hidden></section>
     <section id="ladder" class="pane" data-view="ladder" hidden></section>
     <section id="score" class="pane" data-view="retired" hidden></section>
     <section id="feespane" class="pane" data-view="retired" hidden></section>
@@ -590,7 +588,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
       <label>Rebalance band (± points)<input name="drift_band" inputmode="decimal"></label>
       <label>Max % in one company<input name="single_stock_max" inputmode="decimal"></label>
       <label>Drawdown warning (% below 52-wk high)<input name="drawdown_pct" inputmode="decimal"></label>
-      <label>AI holdings warning (% below 3-month high)<input name="ai_drawdown" inputmode="decimal"></label>
       <label>Unusual move (× normal daily swing)<input name="unusual_mult" inputmode="decimal"></label>
       <label>Tax-loss harvest minimum ($)<input name="tlh_min" inputmode="decimal"></label>
       <label>Idle cash warning (% of account)<input name="idle_cash_pct" inputmode="decimal"></label>
@@ -676,7 +673,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 82;
+const APP_VERSION = 83;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -828,12 +825,10 @@ function render() {
   renderTop5(P, total);
   renderMoves();
   renderTreemap(P, total, extLbl === "Pre-market" ? extLbl : null);
-  renderStressCard(P, total);
   renderAlerts();
   renderRebal();
   renderTLH();
   renderGains();
-  renderAI();
   renderExposure();
   renderLocation();
   renderLadder();
@@ -1465,8 +1460,6 @@ function renderStory(P, total) {
     bits.push(`<b>${n} change${n === 1 ? "" : "s"}</b> to your holdings – the biggest: ${verb[m.kind]} ${Math.abs(m.qty).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${esc(m.symbol)} (${usd(Math.abs(m.value))}) in ${esc(m.account)}.`);
   }
   (M.managed || []).filter(m => m.trades).forEach(m => bits.push(`<b>${esc(m.account)}</b> (managed) made ${m.trades} trade${m.trades === 1 ? "" : "s"}: bought ${usd(m.bought)}, sold ${usd(m.sold)}.`));
-  const ai = (DATA.alerts || []).find(a => a.id.startsWith("ai:"));
-  if (ai) bits.push(`<b>Watch:</b> ${esc(ai.title)}.`);
   el.innerHTML = bits.length ? `<div class="card story"><ul style="margin-top:0">${bits.map(b => `<li>${b}</li>`).join("")}</ul></div>` : "";
 }
 function renderTop5(P, total) {
