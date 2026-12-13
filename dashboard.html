@@ -198,11 +198,6 @@ h3.sub { font-size: 12px; font-weight: 500; color: var(--ink2); margin: 0 0 8px;
 .ev-t { font-weight: 600; font-size: 13px; margin-top: 2px; } .ev-ic { margin-right: 5px; color: var(--muted); }
 .ev-d { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .empty-ev { color: var(--muted); font-size: 13px; border-left-color: var(--border); }
-.treemap { position: relative; width: 100%; }
-.tile { position: absolute; border-radius: 4px; overflow: hidden; padding: 5px 7px; color: var(--ink); cursor: default; display: flex; flex-direction: column; font-size: 12px; line-height: 1.25; }
-.tile b { font-size: 13px; } .tile small { color: var(--ink2); font-size: 11px; margin-top: auto; }
-.tile:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
-#tmTip { position: absolute; }
 .ringwrap { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: center; }
 .ringwrap svg { width: 200px; height: 200px; }
 .ringleg { display: grid; gap: 8px; }
@@ -223,7 +218,7 @@ h3.sub { font-size: 12px; font-weight: 500; color: var(--ink2); margin: 0 0 8px;
   #mini { padding: 8px 12px; gap: 8px; } #mini .mini-t { display: none; }
   #histPeriod button, #histMode button { padding: 5px 8px; }
   #accounts { overflow-x: auto; } .accts .broker { display: none; }
-  .tile small { display: none; } .stress-head h2 .meta, .card > h2 .meta { display: none; }
+  .stress-head h2 .meta, .card > h2 .meta { display: none; }
 }
 #mini { position: fixed; top: 0; left: 0; right: 0; z-index: 15; display: flex; align-items: center; gap: 12px; padding: 8px 24px;
   background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -332,8 +327,6 @@ body { --side: 228px; }
   .pane { padding: 14px; }
 }
 /* motion */
-.tile { transition: left .45s ease, top .45s ease, width .45s ease, height .45s ease, background-color .5s ease; }
-@media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
 footer { margin-top: 16px; color: var(--muted); font-size: 12px; }
 .warn { color: var(--down); }
 /* location / ladder / new cash / scorecard */
@@ -494,14 +487,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <section class="row2" data-view="overview">
     <div class="card" id="top5"></div>
     <div class="card" id="moves"></div>
-  </section>
-  <section class="card" id="tmCard" data-view="holdings" style="margin-bottom:12px">
-    <div class="stress-head" style="margin-bottom:10px">
-      <h2 style="flex:1;margin:0">Holdings map <span class="meta">tile size = value · color = <span id="tmLbl">today's move</span></span></h2>
-      <div class="seg" id="tmSeg"><button data-tm="move" class="on">Move</button><button data-tm="gain">Total gain</button></div>
-    </div>
-    <div id="treemap" class="treemap"></div>
-    <div class="tip" id="tmTip"></div>
   </section>
   <section class="card" id="accounts" data-view="holdings" style="margin-bottom:12px"></section>
 
@@ -669,7 +654,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 85;
+const APP_VERSION = 86;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -820,7 +805,6 @@ function render() {
   renderStory(P, total);
   renderTop5(P, total);
   renderMoves();
-  renderTreemap(P, total, extLbl === "Pre-market" ? extLbl : null);
   renderAlerts();
   renderRebal();
   renderTLH();
@@ -1277,7 +1261,7 @@ function renderTLH() {
   el.querySelectorAll("[data-acct]").forEach(b => b.onclick = async () => { await api("/api/harvest", { action: "account", account: b.dataset.acct, mode: b.dataset.mode }); load(); });
 }
 
-// ---------------- hero, calendar, ring, treemap
+// ---------------- hero, calendar, ring
 let lastTotal = null;
 function animateNumber(el, from, to, fmt) {
   if (from == null || from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = fmt(to); return; }
@@ -1413,54 +1397,6 @@ function renderRing(total, k = null) {
     return `<div class="rl"><i style="background:${C[i]}"></i><span>${b}</span><b>${n.toFixed(1)}%</b><span class="flat">target ${t < 1 ? t.toFixed(1) : t.toFixed(0)}%</span><span class="${Math.abs(off) > (DATA.settings.alerts.drift_band || 5) ? "down" : "flat"}">${off > 0 ? "+" : off < 0 ? "−" : ""}${Math.abs(off).toFixed(1)}</span></div>`; }).join("");
   $("#ring").innerHTML = g; $("#ringLegend").innerHTML = legHtml;
 }
-let tmMode = "move";
-function squarify(items, x, y, w, h) {
-  const out = [], total = items.reduce((t, i) => t + i.v, 0); if (!total) return out;
-  const scale = w * h / total; let rest = items.map(i => ({ ...i, a: i.v * scale }));
-  while (rest.length) {
-    const short = Math.min(w, h); let row = [], best = Infinity;
-    for (const it of rest) { const tr = [...row, it], s = tr.reduce((t, i) => t + i.a, 0), mx = Math.max(...tr.map(i => i.a)), mn = Math.min(...tr.map(i => i.a));
-      const worst = Math.max(short * short * mx / (s * s), s * s / (short * short * mn)); if (worst > best) break; best = worst; row = tr; }
-    const s = row.reduce((t, i) => t + i.a, 0);
-    if (w >= h) { const cw = s / h; let cy = y; for (const it of row) { const ch = it.a / cw; out.push({ ...it, x, y: cy, w: cw, h: ch }); cy += ch; } x += cw; w -= cw; }
-    else { const ch = s / w; let cx = x; for (const it of row) { const cw = it.a / ch; out.push({ ...it, x: cx, y, w: cw, h: ch }); cx += cw; } y += ch; h -= ch; }
-    rest = rest.slice(row.length);
-  }
-  return out;
-}
-function renderTreemap(P, total, extLbl) {
-  const el = $("#treemap"), W = el.clientWidth || 1200, H = Math.max(260, Math.min(420, W * 0.36));
-  const agg = {};
-  P.forEach(p => { const k = p.cash ? "Cash" : p.symbol; const a = (agg[k] ??= { s: k, v: 0, day: 0, ext: 0, cost: 0, costKnown: true, name: p.cash ? "Cash & money market" : p.name });
-    a.v += p.value; a.day += p.day; a.ext += p.ext_move || 0; a.live = a.live || p.live; if (p.cost == null || p.cash) a.costKnown = false; else a.cost += p.cost; });
-  let items = Object.values(agg).filter(a => a.v > 0).sort((a, b) => b.v - a.v);
-  if (items.length > 40) { const o = items.slice(39); items = items.slice(0, 39); items.push({ s: `+${o.length} more`, v: o.reduce((t, a) => t + a.v, 0), day: o.reduce((t, a) => t + a.day, 0), ext: 0, cost: 0, costKnown: false, name: o.map(a => a.s).slice(0, 12).join(", ") + "…" }); }
-  const tiles = squarify(items, 0, 0, W, H);
-  const metric = a => tmMode === "gain" ? (a.costKnown && a.cost ? (a.v / a.cost - 1) * 100 : null) : (a.live && a.v - a.day ? a.day / (a.v - a.day) * 100 : null);
-  const cap = tmMode === "gain" ? 60 : 3;
-  const color = m => { if (m == null || Math.abs(m) < 0.02) return "var(--mid)"; const k = Math.min(1, Math.abs(m) / cap); return `color-mix(in srgb, ${m >= 0 ? "var(--up-fill)" : "var(--down-fill)"} ${Math.round(18 + 70 * k)}%, var(--surface))`; };
-  $("#tmLbl").textContent = tmMode === "gain" ? "total gain %" : "today's move";
-  el.style.height = H + "px";
-  // reuse tiles by symbol so size and color changes animate instead of redrawing
-  const old = {}; el.querySelectorAll(".tile").forEach(d => old[d.dataset.k] = d);
-  const seen = new Set();
-  tiles.forEach((t, i) => { const m = metric(t), big = t.w > 64 && t.h > 38, mid = t.w > 40 && t.h > 22;
-    let d = old[t.s];
-    if (!d) { d = document.createElement("div"); d.className = "tile"; d.dataset.k = t.s;
-      Object.assign(d.style, { left: t.x + "px", top: t.y + "px", width: Math.max(0, t.w - 2) + "px", height: Math.max(0, t.h - 2) + "px", backgroundColor: "var(--mid)" }); el.appendChild(d); }
-    seen.add(t.s); d.dataset.i = i;
-    d.innerHTML = `${mid ? `<b>${esc(t.s)}</b>` : ""}${big ? `<span>${m == null ? "" : (m > 0 ? "+" : m < 0 ? "−" : "") + Math.abs(m).toFixed(tmMode === "gain" ? 0 : 2) + "%"}</span><small>${usd(t.v)}</small>` : ""}`;
-    requestAnimationFrame(() => Object.assign(d.style, { left: t.x + "px", top: t.y + "px", width: Math.max(0, t.w - 2) + "px", height: Math.max(0, t.h - 2) + "px", backgroundColor: color(m) }));
-  });
-  Object.entries(old).forEach(([k, d]) => { if (!seen.has(k)) d.remove(); });
-  const tip = $("#tmTip");
-  el.onmousemove = e => { const tEl = e.target.closest(".tile"); if (!tEl) { tip.style.display = "none"; return; } const t = tiles[+tEl.dataset.i], m = metric(t);
-    tip.innerHTML = `<b>${esc(t.s)}</b> <span class="flat">${esc(String(t.name).slice(0, 40))}</span><br>${usd(t.v)} · ${(t.v / total * 100).toFixed(1)}% of portfolio<br>
-      today <span class="${cls(t.day)}">${sgn(t.day)}</span>${t.costKnown && t.cost ? ` · gain <span class="${cls(t.v - t.cost)}">${sgn(t.v - t.cost)}</span>` : ""}`;
-    const r = el.getBoundingClientRect(); tip.style.display = "block"; tip.style.left = Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth) + "px"; tip.style.top = (e.clientY - r.top + el.offsetTop + 14) + "px"; };
-  el.onmouseleave = () => tip.style.display = "none";
-}
-document.querySelectorAll("#tmSeg button").forEach(b => b.onclick = () => { tmMode = b.dataset.tm; document.querySelectorAll("#tmSeg button").forEach(x => x.classList.toggle("on", x === b)); if (DATA) render(); });
 function setPrivacy(on) {
   PRIV = on; try { localStorage.setItem("privacy", on ? "1" : "0"); } catch (e) {}
   $("#privacy").setAttribute("aria-pressed", on ? "true" : "false"); document.getElementById("privSlash").style.display = on ? "" : "none";
