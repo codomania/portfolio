@@ -434,7 +434,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <a href="#/alerts" data-nav="alerts"><i>!</i>Alerts<span class="badge" id="alertBadge" hidden></span></a>
   <div class="grp">Portfolio</div>
   <a href="#/holdings" data-nav="holdings"><i>≡</i>Holdings</a>
-  <a href="#/allocation" data-nav="allocation"><i>◎</i>Allocation</a>
+  <a href="#/allocation" data-nav="allocation"><i>◎</i>Asset location</a>
   <a href="#/ladder" data-nav="ladder"><i>▥</i>Bonds, CDs &amp; Cash</a>
   <a href="#/performance" data-nav="performance"><i>↗</i>Performance</a>
   <div class="grp">Plan</div>
@@ -543,8 +543,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <section id="rebal" class="pane" data-view="invest" hidden></section>
     <section id="tlh" class="pane" data-view="harvest" hidden></section>
     <section id="gains" class="pane" data-view="taxyear" hidden></section>
-    <section id="allocring" class="pane" data-view="allocation" hidden><h2>Asset allocation <span class="meta">ring = now · ticks = your targets</span></h2><div class="ringwrap"><svg id="ring2" viewBox="0 0 220 220" role="img" aria-label="Allocation by asset class"></svg><div id="ringLegend2" class="ringleg"></div></div></section>
-    <section id="expo" class="pane" data-view="allocation" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
     <section id="loc" class="pane" data-view="allocation" hidden></section>
     <section id="ladder" class="pane" data-view="ladder" hidden></section>
@@ -671,7 +669,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 84;
+const APP_VERSION = 85;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -827,7 +825,6 @@ function render() {
   renderRebal();
   renderTLH();
   renderGains();
-  renderExposure();
   renderLocation();
   renderLadder();
   if (VIEW === "invest" && !$("#newcash").contains(document.activeElement)) renderNewCash();
@@ -1414,7 +1411,7 @@ function renderRing(total, k = null) {
   g += `<text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="26" font-weight="600" fill="var(--ink)">${st.toFixed(0)}%</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" font-size="12" fill="var(--muted)">stocks</text>`;
   const legHtml = B.map((b, i) => { const n = R.current[b] / T * 100, t = R.target[b] / T * 100, off = n - t;
     return `<div class="rl"><i style="background:${C[i]}"></i><span>${b}</span><b>${n.toFixed(1)}%</b><span class="flat">target ${t < 1 ? t.toFixed(1) : t.toFixed(0)}%</span><span class="${Math.abs(off) > (DATA.settings.alerts.drift_band || 5) ? "down" : "flat"}">${off > 0 ? "+" : off < 0 ? "−" : ""}${Math.abs(off).toFixed(1)}</span></div>`; }).join("");
-  [["#ring", "#ringLegend"], ["#ring2", "#ringLegend2"]].forEach(([r, l]) => { if ($(r)) $(r).innerHTML = g; if ($(l)) $(l).innerHTML = legHtml; });
+  $("#ring").innerHTML = g; $("#ringLegend").innerHTML = legHtml;
 }
 let tmMode = "move";
 function squarify(items, x, y, w, h) {
@@ -1598,49 +1595,6 @@ function cashBreakdown(P, total) {
   }
   return n ? html : "";
 }
-function renderExposure() {
-  const X = DATA.exposure, el = $("#expo");
-  if (!X || X.error) { el.innerHTML = `<h2>True exposure</h2><div class="empty">${esc(X?.error || "Not available yet.")}</div>`; return; }
-  const B = X.buckets, T = X.total, us = Math.max(0, B.stocks - B.intl);
-  const parts = [["US stocks", us, "var(--c1)"], ["International stocks", B.intl, "var(--c2)"], ["Bonds", B.bonds, "var(--c3)"], ["Cash", B.cash + B.other, "var(--c4)"]];
-  const seg = parts.filter(p => p[1] > 0).map(([n, v, c]) => `<i style="flex:${v};background:${c}" data-tip="<b>${n}</b><br>${usd(v)} · ${(v / T * 100).toFixed(1)}%"></i>`).join("");
-  const target = DATA.settings?.alerts || {};
-  const intlShare = B.stocks ? B.intl / B.stocks * 100 : 0;
-  const cos = X.companies.slice(0, 15), maxC = Math.max(...cos.map(c => c.pct), 1);
-  const coRows = cos.map(c => {
-    const via = c.via.slice(0, 6).map(([f, v]) => `${esc(f)}: ${usd(v)}`).join("<br>");
-    const tip = `<b>${esc(c.name)}</b><br>Owned directly: ${usd(c.direct)}<br>Through funds: ${usd(c.funds)}${via ? "<br><span class='flat'>" + via + "</span>" : ""}<br><b>${c.pct.toFixed(1)}%</b> of everything · ${c.pct_stocks.toFixed(1)}% of your stocks`;
-    return `<div class="nm" data-tip="${esc(tip)}"><b>${esc(c.symbol)}</b> <span>${esc(c.name === c.symbol ? "" : c.name)}</span></div>
-      <div class="mtrack" data-tip="${esc(tip)}">${c.direct > 0 ? `<i style="width:${c.direct / T * 100 / maxC * 100}%;background:var(--c1)"></i>` : ""}${c.funds > 0 ? `<i style="width:${c.funds / T * 100 / maxC * 100}%;background:var(--c3)"></i>` : ""}</div>
-      <div class="fig">${c.pct.toFixed(1)}%</div>`;
-  }).join("");
-  const secs = X.sectors.filter(s => s.key !== "unknown"), unk = X.sectors.find(s => s.key === "unknown");
-  const maxS = Math.max(...secs.map(s => Math.max(s.pct_known || 0, s.market_pct || 0)), 1);
-  const secRows = secs.map(s => {
-    const d = s.market_pct != null ? s.pct_known - s.market_pct : null;
-    const tip = `<b>${esc(s.name)}</b><br>You: ${s.pct_known.toFixed(1)}% of classified stocks (${usd(s.value)})${s.market_pct != null ? `<br>US market (VTI): ${s.market_pct.toFixed(1)}%<br>${d >= 0 ? "Over" : "Under"}weight by ${Math.abs(d).toFixed(1)} pts` : ""}`;
-    return `<div class="nm" data-tip="${esc(tip)}">${esc(s.name)}</div>
-      <div class="mtrack" data-tip="${esc(tip)}"><i style="width:${s.pct_known / maxS * 100}%;background:var(--c1);border-radius:0 4px 4px 0"></i>${s.market_pct != null ? `<span class="ref" style="left:calc(${s.market_pct / maxS * 100}% - 1px)"></span>` : ""}</div>
-      <div class="fig">${s.pct_known.toFixed(1)}%${d != null && Math.abs(d) >= 3 ? `<div class="flat" style="font-size:11px">${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(0)} vs mkt</div>` : ""}</div>`;
-  }).join("");
-  el.innerHTML = `<h2>True exposure <span class="meta">looking inside your funds, 529s and 401(k)s</span></h2>
-    <div class="segbar" role="img" aria-label="Look-through mix">${seg}</div>
-    <div class="legend">${parts.filter(p => p[1] > 0).map(([n, v, c]) => `<span><b style="background:${c}"></b>${n} ${(v / T * 100).toFixed(0)}%</span>`).join("")}
-      <span class="flat">· international is ${intlShare.toFixed(0)}% of your stocks (target ${target.intl_pct ?? 20}%)</span></div>
-    <div class="expo-grid">
-      <div><h3 class="sub">Biggest companies you own <span class="meta">directly + through funds</span></h3>
-        <div class="legend" style="margin:4px 0 10px"><span><b style="background:var(--c1)"></b>Owned directly</span><span><b style="background:var(--c3)"></b>Through funds</span></div>
-        <div class="mlist">${coRows}</div></div>
-      <div><h3 class="sub">Sectors vs the US market <span class="meta">% of your stocks</span></h3>
-        <div class="legend" style="margin:4px 0 10px"><span><b style="background:var(--c1)"></b>You</span>${X.have_market ? `<span><b style="background:var(--ink);width:2px;border-radius:1px"></b>US market (VTI)</span>` : ""}</div>
-        <div class="mlist">${secRows || `<div class="flat" style="grid-column:1/-1">Sector data is loading (fetched once a week).</div>`}</div>
-        ${unk && unk.pct_stocks > 1 ? `<p class="hint">${unk.pct_stocks.toFixed(0)}% of your stocks couldn't be classified yet (no sector data); sector shares above are of the rest.</p>` : ""}</div>
-    </div>
-    <p class="hint">Fund holdings and sector mixes come from Yahoo and refresh weekly. Only each fund's <b>top ~10 holdings</b> are published there, so the "through funds" part of each company is a floor (the real figure is a bit higher); sector figures cover whole funds.
-      529 and 401(k) funds without a ticker are opened up through the index funds that track them (VTI / VXUS / BND).${X.missing.length ? ` No data yet for: ${X.missing.map(esc).join(", ")}.` : ""}</p>`;
-  hoverTips(el);
-}
-
 let showAllAlerts = false;
 const AL_ICON = { high: "▲", medium: "●", info: "ℹ" }, AL_WORD = { high: "Important", medium: "Warning", info: "FYI" };
 function renderOpps() {
