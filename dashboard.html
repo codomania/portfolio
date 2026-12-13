@@ -525,7 +525,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <section id="alerts" class="pane" data-view="alerts" hidden></section>
     <section id="conc" class="pane" data-view="invest" hidden></section>
     <section id="newcash" class="pane" data-view="invest" hidden></section>
-    <section id="rebal" class="pane" data-view="invest" hidden></section>
     <section id="tlh" class="pane" data-view="harvest" hidden></section>
     <section id="gains" class="pane" data-view="taxyear" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
@@ -654,7 +653,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 86;
+const APP_VERSION = 87;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -806,7 +805,6 @@ function render() {
   renderTop5(P, total);
   renderMoves();
   renderAlerts();
-  renderRebal();
   renderTLH();
   renderGains();
   renderLocation();
@@ -957,28 +955,6 @@ function drawTable(hs, extLbl, dayLbl) {
 }
 
 const BUCKETS = ["US stocks", "International", "Bonds", "Cash"];
-function renderRebal() {
-  const R = DATA.plan, el = $("#rebal");
-  if (!R || R.error) { el.innerHTML = `<h2>Rebalance plan</h2><div class="empty">${R?.error ? "Couldn't build a plan: " + esc(R.error) : "No data yet."}</div>`; return; }
-  const S = DATA.settings.alerts, T = R.total, pc = v => (v / T * 100).toFixed(1) + "%";
-  const rows = BUCKETS.map(b => {
-    const off = (R.current[b] - R.target[b]) / T * 100;
-    return `<tr><td>${b}</td><td>${pc(R.current[b])} <span class="flat">${usd(R.current[b])}</span></td>
-      <td>${pc(R.target[b])}</td><td class="${Math.abs(off) > S.drift_band ? "down" : "flat"}">${off > 0 ? "+" : off < 0 ? "−" : ""}${Math.abs(off).toFixed(1)} pts</td>
-      <td><b>${pc(R.after[b])}</b></td></tr>`; }).join("");
-  const byAcct = {};
-  R.trades.forEach(t => (byAcct[t.account] ??= []).push(t));
-  const trades = Object.entries(byAcct).map(([a, ts]) => `<div class="rb-acct"><div class="rb-name">${esc(a)}</div>` +
-    ts.map(t => `<div class="rb-t"><span class="tag ${t.action === "Sell" ? "sell" : "buy"}">${t.action}</span><b>${esc(t.symbol)}</b>
-      <span class="num">${usd(t.amount)}</span><span class="d">${esc(t.why)}</span></div>`).join("") + `</div>`).join("");
-  el.innerHTML = `<h2>Rebalance plan <span class="meta">to reach ${S.stock_pct}% stocks · ${S.intl_pct}% of stocks international · max ${S.single_stock_max}% in one company</span></h2>
-    <table class="list rb-tbl"><thead><tr><th>Bucket</th><th>Now</th><th>Target</th><th>Off by</th><th>After</th></tr></thead><tbody>${rows}</tbody></table>
-    <h3 class="sub" style="margin-top:16px">Suggested trades ${R.trades.length ? "" : "– none needed"}</h3>
-    ${trades}
-    ${R.realized_gain > 0 ? `<p class="hint">Taxable gains realized by these trades: about <b>${usd(R.realized_gain)}</b> (long-term rates if held over a year). Everything else happens inside IRAs/HSA – no tax.</p>` : `<p class="hint">All trades are inside IRAs/HSA – no tax.</p>`}
-    ${R.notes.map(n => `<p class="hint">• ${esc(n)}</p>`).join("")}
-    <p class="hint">Targets and limits: Import / add → Alert settings. Amounts are rounded estimates at current prices – check them before trading. Not tax or investment advice.</p>`;
-}
 // ---- Location, Bonds & CDs, New cash, Scorecard, Fees
 const BCOL = { "US stocks": "var(--c1)", "International": "var(--c2)", "Bonds": "var(--c3)", "Cash": "var(--c4)" };
 const IDEAL = { taxable: "International, US stocks", deferred: "Bonds", taxfree: "US stocks (highest growth)", edu: "—", bank: "Cash" };
@@ -2103,7 +2079,7 @@ function renderSetup() {
     <div class="su-intro"><div><h2 style="margin:0">Set up your dashboard</h2>
       <p>Everything runs on this computer, and your holdings are saved only in this app's folder. The app contacts Yahoo Finance for prices (ticker symbols only) and, only if you connect it, SnapTrade. About 5 minutes.</p></div></div>
     ${step(1, SU_SAVED, "Your targets", `
-      <p class="hint">Used for drift alerts, the rebalance plan and tax estimates. Change them any time.</p>
+      <p class="hint">Used for drift alerts, the allocation ring, new-cash suggestions and tax estimates. Change them any time.</p>
       <form class="su-form" id="suTargets">
         <label>Stocks (% of everything)<input name="stock_pct" inputmode="decimal" value="${A.stock_pct ?? 80}"></label>
         <label>International (% of stocks)<input name="intl_pct" inputmode="decimal" value="${A.intl_pct ?? 20}"></label>
