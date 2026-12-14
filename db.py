@@ -131,6 +131,28 @@ class DB:
                 res.append({"date": d, "accounts": accts})
         return res
 
+    def cash_streaks(self, minimum=5000):
+        """{account: days in a row (up to the latest snapshot) that the account held at least `minimum` in cash}."""
+        with self.conn() as c:
+            rows = c.execute("SELECT date, account, SUM(value) v FROM snapshots WHERE symbol='CASH' GROUP BY date, account").fetchall()
+        dates = sorted({r["date"] for r in rows})
+        if not dates:
+            return {}
+        by = {}
+        for r in rows:
+            by.setdefault(r["account"], {})[r["date"]] = r["v"] or 0
+        out = {}
+        for a, m in by.items():
+            start = None
+            for d in reversed(dates):
+                if (m.get(d) or 0) >= minimum:
+                    start = d
+                else:
+                    break
+            if start:
+                out[a] = (date.fromisoformat(dates[-1]) - date.fromisoformat(start)).days
+        return out
+
     def market_gains(self, excluded=(), days=400):
         """Day-by-day gain from price moves only: yesterday's shares x today's price change, for holdings present on
         both days. New accounts, deposits, vests and sales change share counts, not prices, so they don't count.

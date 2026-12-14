@@ -7,6 +7,7 @@ serves a dashboard at http://127.0.0.1:8765
 """
 import csv, ipaddress, json, os, re, socket, subprocess, sys, threading, time, webbrowser, random
 import hashlib, hmac, secrets
+import gzip
 from datetime import timedelta
 import alerts as alerts_mod
 import planner
@@ -55,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 88
+VERSION = 89
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -498,6 +499,7 @@ def load_settings():
     s.setdefault("excluded", [])
     s["alerts"] = {**alerts_mod.DEFAULTS, **(s.get("alerts") or {})}
     s.setdefault("harvests", [])
+    s.setdefault("todos", [])
     s["tax"] = {**dict(filing="mfj", other_income=None, deduction=None, state_rate=0, year=date.today().year),
                 **(s.get("tax") or {})}
     s.setdefault("tlh_accounts", {})
@@ -1346,6 +1348,8 @@ def ledger(ex, days=800):
             out.append([x["date"], x["account"], "inc", round(amt, 2), s])
         elif amt < 0 and re.search(r"ADVISORY FEE|MANAGEMENT FEE", x["description"] or "", re.I):
             out.append([x["date"], x["account"], "fee", round(-amt, 2), ""])
+        elif x["type"] in ("CONTRIBUTION", "WITHDRAWAL", "TRANSFER") and amt:
+            out.append([x["date"], x["account"], "flow", round(amt, 2), x["type"].lower()])
     return out
 
 def income_received(rows, ex):
@@ -1618,7 +1622,18 @@ def calendar_events(rows, settings, ex, days=30):
                       (date(y + 1, 1, 15), "Q4 estimated tax due", f"for {y}"), (date(y, 12, 31), "Last day for tax-loss harvesting", f"{y} sales")):
         if today <= d and d.toordinal() <= end:
             ev.append(dict(date=d.isoformat(), kind="tax", title=t, detail=det))
+    for t in settings.get("todos") or []:
+        if not t.get("done") and t.get("date") and date.fromisoformat(t["date"]).toordinal() <= end:
+            ev.append(dict(date=max(t["date"], today.isoformat()), kind="todo", title=t["title"], detail=t.get("detail", "")))
     return sorted(ev, key=lambda e: e["date"])
+
+def todo_action(b):
+    s = load_settings()
+    for t in s["todos"]:
+        if t["id"] == b.get("id"):
+            t["done"] = date.today().isoformat() if b.get("action") == "done" else None
+    save_settings(s)
+    return s["todos"]
 
 def money_short(v):
     return alerts_mod.money(v)
@@ -1768,7 +1783,7 @@ def build():
     hist_totals = [(h["date"], h["value"] if "value" in h else sum(v for k, v in h["accounts"].items() if k not in ex))
                    for h in history]
     alert_list = alerts_mod.compute(rows, settings["alerts"], excluded=ex, price_stats=price_stats(rows),
-                                    history=hist_totals if quotes_ok else None, market_state=state)
+                                    history=hist_totals if quotes_ok else None, market_state=state, cash_days=db.cash_streaks())
     harvest_syms = {r["symbol"] for r in rows if r.get("gain") is not None and r["gain"] <= -settings["alerts"]["tlh_min"]
                     and alerts_mod.is_taxable(r["account"], rows)}
     # funds inside an open wash-sale window must not be bought anywhere either
@@ -1796,7 +1811,7 @@ def build():
                                    title=f"Tax-loss harvest: {money_short(-tlh['total_loss'])} of losses available "
                                          f"({len(tlh['candidates'])} positions)",
                                    detail=f"Worth about {money_short(tlh['total_save'])} in tax at {tlh['tax_rate']:g}%. "
-                                          "See Taxes → Tax harvest."))
+                                          "See Taxes."))
         alert_list += harvest_mod.window_alerts(settings["harvests"], rows)
         is_tax = lambda a: alerts_mod.is_taxable(a, rows)
         found = auto_harvests(is_tax, settings["harvests"])
@@ -1902,6 +1917,10 @@ def build():
         alert_list += payout_alerts(ex)
     except Exception as e:
         print("payout alerts failed:", str(e)[:150])
+    for t in settings.get("todos") or []:
+        if not t.get("done") and t.get("date") and t["date"] <= date.today().isoformat():
+            alert_list.append(dict(id=f"todo:{t['id']}", level="medium", category="Plan", title=f"Plan step due: {t['title']}",
+                                   detail=t.get("detail", "") + " Tick it off on the Alerts page when done."))
     dismissed = settings.get("dismissed") or {}
     alerts_done = [dict(a, done_at=dismissed[a["id"]].get("at")) for a in alert_list if a["id"] in dismissed]
     alert_list = [a for a in alert_list if a["id"] not in dismissed]
@@ -2128,8 +2147,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, body, ctype, code=200):
         b = body.encode() if isinstance(body, str) else body
+        gz = len(b) > 2048 and "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if gz:
+            b = gzip.compress(b, 5)
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
@@ -2315,6 +2340,8 @@ def _post(self):
             res = set_tax(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/alert":
             res = alert_action(json.loads(_json_body(self) or b"{}"))
+        elif u.path == "/api/todo":
+            res = todo_action(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/harvest":
             res = harvest_action(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/settings":

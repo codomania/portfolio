@@ -65,7 +65,7 @@ def maturity(r):
     return None
 
 
-def compute(rows, cfg, *, excluded=(), price_stats=None, history=None, today=None, market_state=""):
+def compute(rows, cfg, *, excluded=(), price_stats=None, history=None, today=None, market_state="", cash_days=None):
     cfg = {**DEFAULTS, **(cfg or {})}
     today = today or date.today()
     price_stats = price_stats or {}
@@ -215,9 +215,11 @@ def compute(rows, cfg, *, excluded=(), price_stats=None, history=None, today=Non
         c = sum(r["value"] for r in rs if r["cash"])
         if all(r.get("bank") or r["cash"] or r.get("symbol") == "CD" for r in rs):
             continue                      # a bank (checking / savings / CDs) is supposed to hold cash
-        if v and c >= 5000 and c / v * 100 > cfg["idle_cash_pct"]:
-            add(f"idle:{a}", "info", "Housekeeping", f"{money(c)} in cash in {a} ({c / v * 100:.0f}%)",
-                "Money market is fine for short-term needs; otherwise consider investing it.")
+        # taxable cash is often a deliberate reserve; cash inside an IRA / HSA can only be invested there
+        days = (cash_days or {}).get(a, 0)
+        if not is_taxable(a, P) and v and c >= 5000 and c / v * 100 > cfg["idle_cash_pct"] and days >= 30:
+            add(f"idle:{a}", "info", "Housekeeping", f"{money(c)} has sat in cash in {a} for {days} days",
+                "It can only be invested inside this account – put it to work toward your targets.")
 
     # ---------------- data
     for a in sorted({r["account"] for r in P}):

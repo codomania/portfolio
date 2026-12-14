@@ -240,6 +240,13 @@ body.covered > *:not(#lockCover) { visibility: hidden !important; }
 .pf-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .pf-ctl select, .pf-ctl input { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
 .pf-ctl select { min-width: 240px; max-width: 100%; }
+.pf-big4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 700px) { .pf-big4 { grid-template-columns: repeat(2, 1fr); } }
+.todo { display: flex; gap: 10px; align-items: flex-start; padding: 10px 4px; border-top: 1px solid var(--border); cursor: pointer; }
+.todo input { margin-top: 3px; } .todo-t { font-weight: 600; font-size: 14px; } .todo-t span { font-weight: 500; font-size: 12px; margin-right: 4px; }
+.todo-d { font-size: 12.5px; color: var(--ink2); margin-top: 2px; } .todo.done .todo-t { text-decoration: line-through; color: var(--muted); }
+.todo-done summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 8px; }
+.ev-todo { border-left-color: var(--s1); }
 .pf-pick { position: relative; }
 .pf-pick > button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); min-width: 240px; text-align: left; cursor: pointer; }
 .pf-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 8px; min-width: 340px; max-width: calc(100vw - 24px); max-height: 440px; overflow: auto; }
@@ -433,8 +440,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <div class="grp">Plan</div>
   <a href="#/invest" data-nav="invest"><i>+</i>Invest</a>
   <div class="grp">Taxes</div>
-  <a href="#/harvest" data-nav="harvest"><i>✂</i>Tax harvest</a>
-  <a href="#/taxyear" data-nav="taxyear"><i>✓</i>Tax year</a>
+  <a href="#/taxyear" data-nav="taxyear"><i>%</i>Taxes</a>
   <div class="sp"></div>
   <a href="#/setup" data-nav="setup"><i>?</i>Setup guide</a>
   <a href="#" id="sideManage"><i>⤓</i>Import / add &amp; settings</a>
@@ -443,7 +449,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <button data-tab="overview"><b>⌂</b>Home</button>
   <button data-sheet="Portfolio"><b>≡</b>Portfolio</button>
   <button data-tab="invest"><b>+</b>Invest</button>
-  <button data-sheet="Taxes"><b>%</b>Taxes</button>
+  <button data-tab="taxyear"><b>%</b>Taxes</button>
   <button data-tab="alerts"><b>!</b>Alerts<span class="badge" id="tabBadge" hidden></span></button>
 </nav>
 <div id="sheet" hidden><div class="sheet-panel" role="dialog" aria-label="Section menu"><div class="grab"></div><div id="sheetBody"></div></div></div>
@@ -510,6 +516,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <div class="card" id="pfMoney"></div>
     <div class="card" id="pfSectors"></div>
   </section>
+  <section class="card" id="pfFlows" data-view="performance" style="margin-bottom:12px"></section>
 
   <section class="card" data-view="holdings">
     <div class="stress-head" style="margin-bottom:10px">
@@ -522,11 +529,12 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
 
 
     <section class="pane" data-view="alerts" hidden><h2>Coming up <span class="meta">next 45 days</span></h2><div class="calstrip" id="calstrip" aria-label="Upcoming events" style="margin:8px 0 0"></div></section>
+    <section id="todos" class="pane" data-view="alerts" hidden></section>
     <section id="alerts" class="pane" data-view="alerts" hidden></section>
     <section id="conc" class="pane" data-view="invest" hidden></section>
     <section id="newcash" class="pane" data-view="invest" hidden></section>
-    <section id="tlh" class="pane" data-view="harvest" hidden></section>
     <section id="gains" class="pane" data-view="taxyear" hidden></section>
+    <section id="tlh" class="pane" data-view="taxyear" hidden></section>
     <section id="setup" class="pane" data-view="setup" hidden></section>
     <section id="loc" class="pane" data-view="allocation" hidden></section>
     <section id="ladder" class="pane" data-view="ladder" hidden></section>
@@ -653,7 +661,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 88;
+const APP_VERSION = 89;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -731,6 +739,7 @@ function render() {
     const dates = a.rows.map(r => r.data_date).filter(Boolean).sort();
     return { name, broker: a.broker, v, d, x, g, c, ex: EX.has(name), dataDate: dates[0] || null, est: a.rows.some(r => r.est), synced: a.rows.some(r => r.synced) };
   }).sort((a, b) => (a.ex - b.ex) || (b.v - a.v));
+  const CL = closedAccounts(), shown = showClosed ? A : A.filter(a => !CL.has(a.name));
   const ageDays = d => d ? Math.round((new Date(DATA.today + "T12:00:00") - new Date(d + "T12:00:00")) / 864e5) : null;
   const ageCell = a => {
     const n = ageDays(a.dataDate);
@@ -742,15 +751,16 @@ function render() {
   };
   const stale = A.filter(a => !a.ex && ageDays(a.dataDate) > STALE_DAYS).length;
   const pc = (a, b) => `<td class="${cls(a)}">${sgn(a)}</td><td class="${cls(a)}">${pct(b)}</td>`;
-  $("#accounts").innerHTML = `<h2>Accounts <span class="meta">${A.length} accounts across ${new Set(A.map(a => a.broker)).size} sources · untick to leave an account out of net worth${stale ? ` · <span class="down">⚠ ${stale} with data older than ${STALE_DAYS} days – download a fresh export</span>` : ""}</span>${syncBtn()}</h2>
+  $("#accounts").innerHTML = `<h2>Accounts <span class="meta">${shown.length} accounts across ${new Set(shown.map(a => a.broker)).size} sources${CL.size ? ` · <button class="link" id="toggleClosed">${showClosed ? "hide" : "show"} ${CL.size} closed</button>` : ""} · untick to leave an account out of net worth${stale ? ` · <span class="down">⚠ ${stale} with data older than ${STALE_DAYS} days – download a fresh export</span>` : ""}</span>${syncBtn()}</h2>
     <table class="accts"><thead><tr><th class="ck" title="Include in net worth">✓</th><th>Account</th><th>Data</th><th>Value</th><th>Share</th><th colspan="2">Total gain</th><th colspan="2">${dayLbl}</th>${extLbl ? `<th colspan="2">${extLbl}</th>` : ""}</tr></thead><tbody>` +
-    A.map(a => `<tr class="${a.ex ? "excluded" : ""}"><td class="ck"><input type="checkbox" data-acct="${esc(a.name)}" ${a.ex ? "" : "checked"} aria-label="Include ${esc(a.name)} in net worth"></td>
+    shown.map(a => `<tr class="${a.ex ? "excluded" : ""}${CL.has(a.name) ? " excluded" : ""}"><td class="ck"><input type="checkbox" data-acct="${esc(a.name)}" ${a.ex ? "" : "checked"} aria-label="Include ${esc(a.name)} in net worth"></td>
       <td><span class="broker">${esc(a.broker)}</span> ${esc(a.name.replace(a.broker + " ", ""))}${a.ex ? ' <span class="tag">excluded</span>' : ""}</td>
       ${ageCell(a)}
       <td><b>${usd(a.v)}</b></td>
       <td>${a.ex ? '<span class="flat">—</span>' : `<span class="wt"><i style="width:${a.v / Math.max(...A.filter(x => !x.ex).map(x => x.v), 1) * 60}px"></i>${(a.v / total * 100).toFixed(1)}%</span>`}</td>
       ${a.c ? pc(a.g, a.g / a.c * 100) : "<td>—</td><td></td>"}${pc(a.d, a.d / (a.v - a.d) * 100)}${extLbl ? pc(a.x, a.x / a.v * 100) : ""}</tr>`).join("") +
     `</tbody></table>`;
+  if ($("#toggleClosed")) $("#toggleClosed").onclick = () => { showClosed = !showClosed; render(); };
   $("#accounts").querySelectorAll("input[data-acct]").forEach(cb => cb.onchange = async () => {
     cb.disabled = true;
     try { DATA.settings = await api("/api/exclude", { account: cb.dataset.acct, excluded: !cb.checked }); render(); load(); }
@@ -805,6 +815,7 @@ function render() {
   renderTop5(P, total);
   renderMoves();
   renderAlerts();
+  renderTodos();
   renderTLH();
   renderGains();
   renderLocation();
@@ -838,9 +849,19 @@ $("#expandAll").onclick = () => {
   render();
 };
 const openLots = new Set();
+let showClosed = false;
+// accounts at $0 today and on every recorded day of the last 2 weeks (closed / emptied)
+function closedAccounts() {
+  const V = {}; DATA.positions.forEach(p => V[p.account] = (V[p.account] || 0) + p.value);
+  const t = new Date(DATA.today + "T12:00:00"); t.setDate(t.getDate() - 14); const since = t.toISOString().slice(0, 10);
+  if (!DATA.history.length || DATA.history[0].date > since) return new Set();
+  const recent = DATA.history.filter(e => e.accounts && e.date >= since);
+  return new Set(Object.keys(V).filter(a => Math.abs(V[a]) < 1 && recent.every(e => Math.abs(e.accounts[a] || 0) < 1)));
+}
 function drawByAccount(P, total, extLbl, dayLbl) {
-  const accts = {};
+  const accts = {}, CL = showClosed ? new Set() : closedAccounts();
   for (const p of P) {
+    if (CL.has(p.account)) continue;
     const A = (accts[p.account] ??= { name: p.account, broker: p.broker, items: {}, v: 0, d: 0, x: 0, g: 0, c: 0 });
     A.v += p.value; A.d += p.day; A.x += p.ext_move || 0;
     if (p.gain != null) { A.g += p.gain; A.c += p.cost; }
@@ -1279,7 +1300,24 @@ function renderHero(P, total, day, ext, dayLbl, extLbl, EX) {
       (G.length ? ` · <span title="Gain from price moves only: each day, yesterday's shares × today's price change. Money moved in or out and accounts added don't count.">investment gain <b class="${cls(mg)}">${sgn(mg)} (${pct(mr)})</b></span>` : "");
   } else { svg.innerHTML = ""; $("#sparkLbl").textContent = "Trend appears after a few days of history."; }
 }
-const EV_ICON = { earnings: "◆", dividend: "$", maturity: "◎", tax: "§" };
+const EV_ICON = { earnings: "◆", dividend: "$", maturity: "◎", tax: "§", todo: "✓" };
+function renderTodos() {
+  const el = $("#todos"), T = (DATA.settings?.todos || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  el.style.display = T.length ? "" : "none";
+  if (!T.length) { el.innerHTML = ""; return; }
+  const open = T.filter(t => !t.done), done = T.filter(t => t.done);
+  const row = t => { const d = new Date(t.date + "T12:00:00"), due = !t.done && t.date <= DATA.today;
+    return `<label class="todo${t.done ? " done" : ""}"><input type="checkbox" data-todo="${esc(t.id)}"${t.done ? " checked" : ""}>
+      <div><div class="todo-t"><span class="${due ? "down" : "flat"}">${d.toLocaleDateString([], { month: "short", day: "numeric" })}${due ? " · due" : ""}</span> ${esc(t.title)}</div>
+      <div class="todo-d">${esc(t.detail || "")}</div></div></label>`; };
+  el.innerHTML = `<h2>Your plan <span class="meta">${open.length} open · tick a step off when it's done</span></h2>${open.map(row).join("") || `<div class="flat" style="padding:8px 4px">All done.</div>`}
+    ${done.length ? `<details class="todo-done"><summary>${done.length} done</summary>${done.map(row).join("")}</details>` : ""}`;
+  el.querySelectorAll("input[data-todo]").forEach(i => i.onchange = async () => {
+    i.disabled = true;
+    try { DATA.settings.todos = await api("/api/todo", { id: i.dataset.todo, action: i.checked ? "done" : "undo" }); renderTodos(); load(); }
+    catch (e) { alert("Couldn't save: " + e.message); i.checked = !i.checked; i.disabled = false; }
+  });
+}
 function renderCalendar() {
   const E = DATA.events || [], el = $("#calstrip");
   if (!E.length) { el.innerHTML = `<div class="ev empty-ev">Nothing scheduled in the next 45 days.</div>`; return; }
@@ -1310,10 +1348,6 @@ function renderStory(P, total) {
   const verb = { new: "bought", added: "added", trimmed: "trimmed", exited: "sold all of" };
   const bits = [];
   if (G.length) bits.push(`<b>This week</b> your investments ${wg >= 0 ? "gained" : "lost"} <b class="${cls(wg)}">${usd(Math.abs(wg))}</b> (${pct(wr)})${spw != null ? ` vs ${pct(spw)} for the S&amp;P 500` : ""}${inc > 1 ? `, including ${usd(inc)} of dividends and interest` : ""}.`);
-  if (mv.length) {
-    const m = mv[0], n = mv.length;
-    bits.push(`<b>${n} change${n === 1 ? "" : "s"}</b> to your holdings – the biggest: ${verb[m.kind]} ${Math.abs(m.qty).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${esc(m.symbol)} (${usd(Math.abs(m.value))}) in ${esc(m.account)}.`);
-  }
   (M.managed || []).filter(m => m.trades).forEach(m => bits.push(`<b>${esc(m.account)}</b> (managed) made ${m.trades} trade${m.trades === 1 ? "" : "s"}: bought ${usd(m.bought)}, sold ${usd(m.sold)}.`));
   el.innerHTML = bits.length ? `<div class="card story"><ul style="margin-top:0">${bits.map(b => `<li>${b}</li>`).join("")}</ul></div>` : "";
 }
@@ -1532,12 +1566,12 @@ function renderOpps() {
   el.innerHTML = `<div class="card opp">
     <div class="opp-h"><b>Tax-loss harvest available</b> <span class="flat">${C.length} position${C.length === 1 ? "" : "s"} · ${sgn(tot)} of losses ·
       saves about <b class="up">${usd(-tot * rate)}</b> in tax at this year's ${(rate * 100).toFixed(1)}% rate</span>
-      <a href="#/harvest" class="opp-go">Review →</a></div>
+      <a href="#/taxyear" class="opp-go">Review →</a></div>
     ${C.slice(0, 3).map(c => { const o = others(c);
       return `<div class="opp-row"><span class="tag sell">Sell</span><b>${esc(c.symbol)}</b> <span class="flat">in ${esc(c.account)}</span>
         <span class="down">${sgn(c.loss)}</span> <span class="flat">→</span> <span class="tag buy">Buy</span><b>${esc(c.replacement || "a similar fund")}</b>
         <span class="flat">· saves ~${usd(-c.loss * rate)}${o.length ? ` · first turn off dividend reinvestment for ${esc(c.symbol)} in ${o.map(esc).join(", ")}` : ""}</span></div>`; }).join("")}
-    ${C.length > 3 ? `<div class="hint">+${C.length - 3} more on the Tax harvest page</div>` : ""}</div>`;
+    ${C.length > 3 ? `<div class="hint">+${C.length - 3} more on the Taxes page</div>` : ""}</div>`;
 }
 function renderAlertLine() {
   renderOpps();
@@ -1652,7 +1686,7 @@ function drawHistArea() {
   if (!perf) return drawHistory(historyPoints(pfSel).filter(p => p.date >= from && p.date <= to));
   drawPerf(perfPoints(pfSel).filter(p => p.date >= from && p.date <= to));
 }
-function pfUpdate() { drawHistArea(); renderPfMoney(); renderPfSectors(); }
+function pfUpdate() { drawHistArea(); renderPfMoney(); renderPfFlows(); renderPfSectors(); }
 function renderPfPicker() {
   const A = pfAccounts(), V = Object.fromEntries(A), names = A.map(x => x[0]), menu = $("#pfMenu");
   if (pfSel) { pfSel = new Set([...pfSel].filter(a => V[a] != null)); if (pfSel.size === names.length) pfSel = null; }
@@ -1687,9 +1721,9 @@ document.querySelectorAll("#pfRange button").forEach(b => b.onclick = () => {
   pfRange = b.dataset.r; document.querySelectorAll("#pfRange button").forEach(x => x.classList.toggle("on", x === b));
   $("#pfCustom").hidden = pfRange !== "custom";
   if (pfRange === "custom" && !pfFrom) { const t = new Date(DATA.today + "T12:00:00"); t.setDate(t.getDate() - 30); pfFrom = $("#pfFrom").value = t.toISOString().slice(0, 10); pfTo = $("#pfTo").value = DATA.today; }
-  drawHistArea(); renderPfMoney();
+  drawHistArea(); renderPfMoney(); renderPfFlows();
 });
-["pfFrom", "pfTo"].forEach(id => $("#" + id).onchange = e => { if (id === "pfFrom") pfFrom = e.target.value; else pfTo = e.target.value; drawHistArea(); renderPfMoney(); });
+["pfFrom", "pfTo"].forEach(id => $("#" + id).onchange = e => { if (id === "pfFrom") pfFrom = e.target.value; else pfTo = e.target.value; drawHistArea(); renderPfMoney(); renderPfFlows(); });
 document.querySelectorAll("#histMode button").forEach(b => b.onclick = () => { histMode = b.dataset.hm; document.querySelectorAll("#histMode button").forEach(x => x.classList.toggle("on", x === b)); drawHistArea(); });
 function pfCombine(by) {
   const out = { total: 0, buckets: { stocks: 0, intl: 0, bonds: 0, cash: 0, other: 0 }, sectors: [] }, sec = {}; let any = false;
@@ -1702,6 +1736,37 @@ function pfCombine(by) {
   return out;
 }
 
+function renderPfFlows() {
+  const el = $("#pfFlows"), [from, to] = pfWindow(), mine = pfMine, fd = d => fmtDate(d);
+  // everything that changed the balance other than market moves: value change minus investment gain
+  const hp = historyPoints(pfSel).filter(p => p.date >= from && p.date <= to);
+  const G = hp.length ? gainsFor(pfSel).filter(x => x.date > hp[0].date && x.date <= to) : [];
+  const net = hp.length > 1 ? hp[hp.length - 1].value - hp[0].value - G.reduce((t, x) => t + x.gain, 0) : null;
+  // from the brokers' trade history
+  const F = (DATA.ledger || []).filter(x => x[2] === "flow" && x[0] >= from && x[0] <= to && mine(x[1]));
+  const add = f => F.filter(f).reduce((t, x) => t + x[3], 0);
+  const contrib = add(x => x[4] === "contribution"), wd = add(x => x[4] === "withdrawal");
+  const tin = add(x => x[4] === "transfer" && x[3] > 0), tout = add(x => x[4] === "transfer" && x[3] < 0);
+  const first = F.length ? F.reduce((m, x) => x[0] < m ? x[0] : m, F[0][0]) : null;
+  const M = {}; F.forEach(x => M[x[0].slice(0, 7)] = (M[x[0].slice(0, 7)] || 0) + x[3]);
+  const months = Object.keys(M).sort().slice(-12), mx = Math.max(1, ...months.map(k => Math.abs(M[k])));
+  let bars = "";
+  if (months.length) {
+    const W = 600, bw = W / months.length, z = 58;
+    bars = `<svg viewBox="0 0 ${W} 128" style="width:100%;height:128px;display:block;margin-top:10px" role="img" aria-label="Net money in or out by month">
+      <line x1="0" x2="${W}" y1="${z}" y2="${z}" stroke="var(--axis)"/>` + months.map((k, i) => { const v = M[k], h = Math.max(1, Math.abs(v) / mx * 50);
+        return `<rect x="${(i * bw + bw * 0.18).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" y="${(v >= 0 ? z - h : z).toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${v >= 0 ? "var(--up-fill)" : "var(--down-fill)"}"><title>${new Date(k + "-15T12:00").toLocaleDateString([], { month: "short", year: "numeric" })}: ${PRIV ? "•••" : (v >= 0 ? "+" : "−") + "$" + Math.round(Math.abs(v)).toLocaleString()}</title></rect>
+          <text x="${(i * bw + bw / 2).toFixed(1)}" y="124" text-anchor="middle" font-size="11" fill="var(--muted)">${new Date(k + "-15T12:00").toLocaleDateString([], { month: "short" })}</text>`; }).join("") + `</svg>`;
+  }
+  el.innerHTML = `<h2>Money in &amp; out <span class="meta">${esc(pfLabel())}</span></h2>
+    <div class="pf-big pf-big4">
+      <div><div class="lbl">Net added, all sources</div><div class="num ${net == null ? "" : cls(net)}">${net == null ? "—" : sgn(net)}</div><div class="sub">${hp.length > 1 ? `${fd(hp[0].date)} – ${fd(hp[hp.length - 1].date)} · balance change minus market gain` : "needs two recorded days"}</div></div>
+      <div><div class="lbl">Contributions</div><div class="num">${usd(contrib)}</div><div class="sub">401(k), IRA, HSA and other deposits</div></div>
+      <div><div class="lbl">Transfers</div><div class="num ${cls(tin + tout)}">${sgn(tin + tout)}</div><div class="sub">in ${usd(tin)} · out ${usd(-tout)}</div></div>
+      <div><div class="lbl">Withdrawals</div><div class="num ${wd ? "down" : ""}">${usd(-wd)}</div><div class="sub">${first ? `trade history since ${fd(from > "0000" ? from : first)}` : "none in this range"}</div></div>
+    </div>${bars}
+    <p class="hint">"Net added" covers everything that moved your balance other than the market – RSU vests, new accounts and bank transfers included – but only for days the dashboard recorded. The other boxes come from your brokers' trade history${pfSel ? "" : "; a move between two of your own accounts shows as both a transfer out and a transfer in"}.</p>`;
+}
 function renderPfMoney() {
   const el = $("#pfMoney"), [from, to] = pfWindow(), A = pfSel;
   const mine = pfMine;
@@ -1879,11 +1944,11 @@ function drawHistory(hist) {
 $("#refresh").onclick = load;
 
 // ---- navigation (hash routes: #overview, #holdings, #yearend …)
-const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "performance", "invest", "harvest", "taxyear", "setup"];
-const OLD = { rebal: "invest", tlh: "harvest", proj: "overview", histpane: "performance", expo: "allocation",      // old links & bookmarks
+const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "performance", "invest", "taxyear", "setup"];
+const OLD = { rebal: "invest", tlh: "taxyear", harvest: "taxyear", proj: "overview", histpane: "performance", expo: "allocation",      // old links & bookmarks
   accounts: "holdings", exposure: "allocation", location: "allocation", stress: "allocation", rebalance: "invest", newcash: "invest",
   projection: "overview", income: "performance", gains: "taxyear", yearend: "taxyear" };
-const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance"], Taxes: ["harvest", "taxyear"] };
+const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance"] };
 let VIEW = "overview";
 function openDrawer(pane) { location.hash = "/" + (OLD[pane] || pane); }
 const route = () => location.hash.replace(/^#\/?/, "");      // older links inside panes
