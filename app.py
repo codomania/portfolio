@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 90
+VERSION = 91
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1817,6 +1817,19 @@ def build():
         found = auto_harvests(is_tax, settings["harvests"])
         # loss sales found in the trade history open a wash-sale window too: don't suggest buying them anywhere
         recent = {f["symbol"] for f in found if harvest_mod.window_end(date.fromisoformat(f["date"])) > date.today()}
+        # never suggest a replacement you sold at a loss within the last 30 days (any account, managed ones too):
+        # buying it back would wash that loss
+        no_buy = {}
+        for h in settings["harvests"] + found:
+            end = harvest_mod.window_end(date.fromisoformat(h["date"]))
+            if end > date.today():
+                no_buy[h["symbol"]] = max(no_buy.get(h["symbol"], end), end)
+        for c in tlh.get("candidates", []):
+            if c["replacement"] in no_buy:
+                old = c["replacement"]
+                c["replacement"], c["alternative"] = (c["alternative"], None) if c.get("alternative") and c["alternative"] not in no_buy else ("SGOV", None)
+                c["conflicts"] = c.get("conflicts", []) + [f"{old} was sold at a loss recently – don't buy it before {no_buy[old]:%b %-d} "
+                                                           f"or that loss is washed; {c['replacement']} instead."]
         if recent - harvest_syms:
             harvest_syms |= recent
             try:
