@@ -240,6 +240,26 @@ body.covered > *:not(#lockCover) { visibility: hidden !important; }
 .pf-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .pf-ctl select, .pf-ctl input { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
 .pf-ctl select { min-width: 240px; max-width: 100%; }
+.badge-sym { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; font-style: normal; color: #fff; flex: none; letter-spacing: -.2px; }
+.symcell2 { display: flex; align-items: center; gap: 10px; }
+.symcell2 .nm { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.symcell2 .nm span { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+.two { display: flex; flex-direction: column; line-height: 1.3; }
+.two small { font-size: 11.5px; color: var(--muted); }
+td.up .two small, td.down .two small { color: inherit; opacity: .8; }
+#holdings tr.hrow { cursor: pointer; } #holdings tr.hrow td { padding-top: 9px; padding-bottom: 9px; }
+.drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,.28); z-index: 60; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); background: var(--surface); color: var(--ink); z-index: 61; box-shadow: -10px 0 30px rgba(0,0,0,.2); overflow: auto; padding: 20px 22px 28px; }
+.drawer[hidden], .drawer-bg[hidden] { display: none; }
+.drawer .x { position: absolute; top: 12px; right: 14px; font-size: 18px; }
+.dr-h { display: flex; gap: 12px; align-items: center; padding-right: 30px; }
+.dr-spark { margin: 14px 0 6px; } .dr-spark svg { width: 100%; height: 90px; display: block; }
+.dr-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin: 8px 0 14px; }
+.dr-kv .lbl { font-size: 12px; color: var(--muted); } .dr-kv .v { font-weight: 600; font-size: 16px; }
+.dr-t { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 12px; } .dr-t td { padding: 6px 4px; border-top: 1px solid var(--border); }
+.dr-t td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .drawer { top: auto; height: 86vh; width: 100vw; border-radius: 16px 16px 0 0; } }
+#histStack[hidden] { display: none; }
 .pf-big4 { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 700px) { .pf-big4 { grid-template-columns: repeat(2, 1fr); } }
 .todo { display: flex; gap: 10px; align-items: flex-start; padding: 10px 4px; border-top: 1px solid var(--border); cursor: pointer; }
@@ -452,6 +472,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <button data-tab="taxyear"><b>%</b>Taxes</button>
   <button data-tab="alerts"><b>!</b>Alerts<span class="badge" id="tabBadge" hidden></span></button>
 </nav>
+<div class="drawer-bg" id="drBg" hidden></div><aside class="drawer" id="drawer" hidden role="dialog" aria-label="Holding details"></aside>
 <div id="sheet" hidden><div class="sheet-panel" role="dialog" aria-label="Section menu"><div class="grab"></div><div id="sheetBody"></div></div></div>
 <div class="wrap">
   <header>
@@ -494,6 +515,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <div class="card" id="top5"></div>
     <div class="card" id="moves"></div>
   </section>
+  <section class="kpis4" id="retStrip" data-view="holdings" style="margin-top:0"></section>
   <section class="card" id="accounts" data-view="holdings" style="margin-bottom:12px"></section>
 
   <div class="pf-ctl" data-view="performance">
@@ -504,6 +526,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <section class="card" data-view="performance" style="margin-bottom:12px">
     <div class="stress-head" style="margin-bottom:10px">
       <h2 style="flex:1;margin:0" id="histTitle">Net worth over time</h2>
+      <div class="seg" id="histStack"><button data-st="combined" class="on">Combined</button><button data-st="stacked">Stacked</button></div>
       <div class="seg" id="histMode"><button data-hm="value" class="on">Value</button><button data-hm="perf">vs S&amp;P 500</button></div>
     </div>
     <div id="histStats"></div>
@@ -661,7 +684,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 89;
+const APP_VERSION = 90;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -823,8 +846,9 @@ function render() {
   if (VIEW === "invest" && !$("#newcash").contains(document.activeElement)) renderNewCash();
   if (VIEW === "invest" && !$("#conc").contains(document.activeElement)) renderConc();
   drawPerfPage();
+  renderReturns(P);
   if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
-  $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a row to see the split";
+  $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a holding for details";
   $("#expandAll").hidden = groupMode !== "account";
 
   const used = DATA.files.filter(x => x.positions > 0), all = DATA.files.map(x => `${x.file} (${x.positions})`).join("\n");
@@ -922,11 +946,15 @@ function drawByAccount(P, total, extLbl, dayLbl) {
   $("#expandAll").textContent = openAccts.size >= list.length ? "Collapse all" : "Expand all";
 }
 
+const symColor = sym => { let h = 0; for (const ch of String(sym)) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 52% 46%)`; };
+const symBadge = (sym, size) => { const t = /^\d/.test(sym) ? "T" : sym === "CASH" ? "$" : sym.length > 5 ? sym.slice(0, 2) : sym.slice(0, 4);
+  return `<i class="badge-sym"${size ? ` style="width:${size}px;height:${size}px;font-size:${Math.round(size / 3)}px;background:${symColor(sym)}"` : ` style="background:${symColor(sym)}"`}>${esc(t)}</i>`; };
+const two = (top, bottom) => `<div class="two"><span>${top}</span><small>${bottom}</small></div>`;
 function drawTable(hs, extLbl, dayLbl) {
   const cols = [
-    ["symbol", "Holding"], ["qty", "Shares"], ["price", "Price"],
+    ["symbol", "Holding"], ["price", "Price"],
     ...(!extLbl ? [["dayPct", dayLbl]] : extLbl === "Pre-market" ? [["extPct", extLbl], ["dayPct", dayLbl]] : [["dayPct", dayLbl], ["extPct", extLbl]]),
-    ["value", "Value"], ["cost", "Cost basis"], ["gain", "Gain $"], ["gainPct", "Gain %"], ["weight", "Weight"]];
+    ["value", "Value / cost"], ["gainPct", "Total gain"], ["weight", "Weight"]];
   hs.sort((a, b) => {
     const x = a[sortKey], y = b[sortKey];
     const r = typeof x === "string" ? x.localeCompare(y) : (x ?? -Infinity) - (y ?? -Infinity);
@@ -935,44 +963,93 @@ function drawTable(hs, extLbl, dayLbl) {
   const wmax = Math.max(...hs.map(h => h.weight), 1);
   const cell = (h, k) => {
     switch (k) {
-      case "symbol": return `<td class="symcell"><span class="caret">${h.rows.length > 1 ? (open.has(h.symbol) ? "▾" : "▸") : ""}</span><b>${esc(h.symbol)}</b> <span>${esc(String(h.name).slice(0, 34))}</span></td>`;
-      case "qty": return `<td>${shares(h.qty)}</td>`;
-      case "price": return `<td>${usd(h.price, 2)}${h.est ? ` <span class="tag est" title="${esc(h.est)}">est.</span>` : priceTag(h)}</td>`;
-      case "extPct": return `<td class="${cls(h.extPct)}">${pct(h.extPct)}${h.ext_price ? ` <span class="flat">${usd(h.ext_price, 2)}</span>` : ""}</td>`;
-      case "dayPct": return `<td class="${cls(h.dayPct)}">${pct(h.dayPct)}</td>`;
-      case "value": return `<td>${usd(h.value)}</td>`;
-      case "cost": return `<td>${h.costKnown ? usd(h.cost) : "—"}</td>`;
-      case "gain": return `<td class="${cls(h.gain)}">${h.gain == null ? "—" : sgn(h.gain)}</td>`;
-      case "gainPct": return `<td class="${cls(h.gainPct)}">${pct(h.gainPct)}</td>`;
+      case "symbol": return `<td><div class="symcell2">${symBadge(h.symbol)}<div class="nm"><b>${esc(h.symbol)}</b><span>${esc(String(h.name || ""))}</span></div></div></td>`;
+      case "price": return `<td>${two(`${usd(h.price, 2)}${h.est ? ` <span class="tag est" title="${esc(h.est)}">est.</span>` : priceTag(h)}`, `${shares(h.qty)} sh`)}</td>`;
+      case "extPct": return `<td class="${cls(h.extPct)}">${two(pct(h.extPct), h.ext_price ? usd(h.ext_price, 2) : "&nbsp;")}</td>`;
+      case "dayPct": return `<td class="${cls(h.dayPct)}">${two(pct(h.dayPct), h.day ? sgn(h.day) : "&nbsp;")}</td>`;
+      case "value": return `<td>${two(`<b>${usd(h.value)}</b>`, h.costKnown ? usd(h.cost) : "—")}</td>`;
+      case "gainPct": return `<td class="${cls(h.gainPct)}">${two(pct(h.gainPct), h.gain == null ? "—" : sgn(h.gain))}</td>`;
       case "weight": return `<td><span class="wt"><i style="width:${h.weight / wmax * 60}px"></i>${h.weight.toFixed(1)}%</span></td>`;
     }
   };
   let html = "<thead><tr>" + cols.map(([k, l]) => `<th data-k="${k}" class="${k === sortKey ? "sorted" + (sortAsc ? " asc" : "") : ""}">${l}</th>`).join("") + "</tr></thead><tbody>";
-  for (const h of hs) {
-    html += `<tr class="main" data-s="${esc(h.symbol)}">` + cols.map(([k]) => cell(h, k)).join("") + "</tr>";
-    if (open.has(h.symbol) && h.rows.length > 1) {
-      for (const r of h.rows) {
-        const g = r.gain;
-        html += `<tr class="sub">` + cols.map(([k]) => {
-          if (k === "symbol") return `<td>${esc(r.account)}</td>`;
-          if (k === "qty") return `<td>${shares(r.qty)}</td>`;
-          if (k === "value") return `<td>${usd(r.value)}</td>`;
-          if (k === "cost") return `<td>${r.cost == null ? "—" : usd(r.cost)}</td>`;
-          if (k === "gain") return `<td class="${cls(g)}">${g == null ? "—" : sgn(g)}</td>`;
-          if (k === "gainPct") return `<td class="${cls(g)}">${g == null || !r.cost ? "—" : pct((r.value / r.cost - 1) * 100)}</td>`;
-          return "<td></td>";
-        }).join("") + "</tr>";
-      }
-    }
-  }
+  for (const h of hs) html += `<tr class="main hrow" data-s="${esc(h.symbol)}" tabindex="0">` + cols.map(([k]) => cell(h, k)).join("") + "</tr>";
   $("#holdings").innerHTML = html + "</tbody>";
   $("#holdings").querySelectorAll("th").forEach(th => th.onclick = () => {
     const k = th.dataset.k; if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = k === "symbol"; }
     render();
   });
-  $("#holdings").querySelectorAll("tr.main").forEach(tr => tr.onclick = () => {
-    const s = tr.dataset.s; open.has(s) ? open.delete(s) : open.add(s); render();
-  });
+  $("#holdings").querySelectorAll("tr.main").forEach(tr => { tr.onclick = () => openHolding(tr.dataset.s); tr.onkeydown = e => { if (e.key === "Enter") openHolding(tr.dataset.s); }; });
+}
+
+// ======================= holding details drawer
+function expDiv(r) {               // expected yearly income from a position (rough: current dividend rate, CD APY, bond coupon)
+  if (r.apy) return r.value * r.apy / 100;
+  if (r.cash) return 0;
+  if (r.div_rate) return (r.qty || 0) * r.div_rate;
+  if (r.fixed || r.sector === "Bonds & CDs") { const m = String(r.name || "").match(/(\d+\.\d+)\s*%/); if (m) return r.value * parseFloat(m[1]) / 100; }
+  return r.yield ? r.value * (r.yield > 1 ? r.yield / 100 : r.yield) : 0;
+}
+function closeHolding() { $("#drawer").hidden = $("#drBg").hidden = true; document.body.style.overflow = ""; }
+function openHolding(sym) {
+  const EX = new Set(DATA.settings?.excluded || []);
+  const R = DATA.positions.filter(p => p.symbol === sym && !EX.has(p.account));
+  if (!R.length) return;
+  const total = sum(DATA.positions.filter(p => !EX.has(p.account)), p => p.value);
+  const v = sum(R, r => r.value), q = sum(R, r => r.qty), d = sum(R, r => r.day), wc = R.filter(r => r.gain != null), g = sum(wc, r => r.gain), c = sum(wc, r => r.cost);
+  const p0 = R[0], dp = v - d ? d / (v - d) * 100 : 0;
+  const y = new Date(DATA.today + "T12:00:00"); y.setFullYear(y.getFullYear() - 1); const y0 = y.toISOString().slice(0, 10);
+  const got = sum((DATA.ledger || []).filter(x => x[2] === "inc" && x[4] === sym && x[0] >= y0 && !EX.has(x[1])), x => x[3]);
+  const exp = sum(R, expDiv), ch = (DATA.changes || []).filter(x => x.symbol === sym).slice(0, 6);
+  const short = a => a.replace(/^Fidelity /, "").replace(/ - TOD/, "");
+  const kv = (l, val, sub) => `<div><div class="lbl">${l}</div><div class="v">${val}</div>${sub ? `<div class="flat" style="font-size:12px">${sub}</div>` : ""}</div>`;
+  const facts = [p0.stock_sector || p0.sector, p0.earnings ? `earnings ${fmtDate(p0.earnings)}` : "", p0.exdiv ? `ex-dividend ${fmtDate(p0.exdiv)}` : "", p0.matures ? `matures ${fmtDate(p0.matures)}` : ""].filter(Boolean);
+  $("#drawer").innerHTML = `<button class="x link" aria-label="Close" id="drX">✕</button>
+    <div class="dr-h">${symBadge(sym, 44)}<div><div style="font-size:20px;font-weight:600">${esc(sym)}</div><div class="flat" style="font-size:13px">${esc(p0.name || "")}</div></div></div>
+    <div style="margin-top:12px;font-size:22px;font-weight:600">${usd(p0.price, 2)} <span class="${cls(dp)}" style="font-size:15px">${pct(dp)} today</span></div>
+    ${facts.length ? `<div class="flat" style="font-size:12.5px;margin-top:2px">${facts.map(esc).join(" · ")}</div>` : ""}
+    <div class="dr-spark"><svg id="drSpark" viewBox="0 0 400 90" preserveAspectRatio="none"></svg><div class="flat" id="drSparkLbl" style="font-size:12px">Loading history…</div></div>
+    <h3 class="sub">Your position</h3>
+    <div class="dr-kv">
+      ${kv("Value", usd(v), `${(v / total * 100).toFixed(1)}% of your portfolio`)}
+      ${kv("Shares", shares(q), R.length > 1 ? `in ${R.length} accounts` : esc(short(p0.account)))}
+      ${kv("Cost basis", wc.length ? usd(c) : "—", wc.length && wc.length < R.length ? "some lots unknown" : "")}
+      ${kv("Total gain", wc.length ? `<span class="${cls(g)}">${sgn(g)}</span>` : "—", wc.length && c ? `<span class="${cls(g)}">${pct(g / c * 100)}</span>` : "")}
+      ${kv("Today", `<span class="${cls(d)}">${sgn(d)}</span>`, "")}
+      ${kv("Income", exp ? `${usd(exp)}/yr` : "—", got ? `received ${usd(got)} in the last 12 months` : "none received in the last 12 months")}
+    </div>
+    ${R.length > 1 ? `<h3 class="sub">By account</h3><table class="dr-t"><tbody>${R.slice().sort((a, b) => b.value - a.value).map(r => `<tr><td>${esc(short(r.account))}</td><td>${shares(r.qty)}</td><td>${usd(r.value)}</td><td class="${cls(r.gain)}">${r.gain == null ? "—" : sgn(r.gain)}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${ch.length ? `<h3 class="sub">Recent changes</h3><table class="dr-t"><tbody>${ch.map(x => `<tr><td>${fmtDate(x.date)}</td><td>${esc(short(x.account))}</td><td class="${x.qty_delta >= 0 ? "up" : "down"}">${x.qty_delta >= 0 ? "+" : "−"}${shares(Math.abs(x.qty_delta))} sh</td><td>${usd(Math.abs(x.approx_value || 0))}</td></tr>`).join("")}</tbody></table>` : ""}`;
+  $("#drawer").hidden = $("#drBg").hidden = false; document.body.style.overflow = "hidden";
+  $("#drX").onclick = closeHolding; $("#drX").focus();
+  fetch("/api/symbol?symbol=" + encodeURIComponent(sym)).then(r => r.json()).then(Hs => {
+    const P = (Hs || []).filter(h => h.qty > 0 && h.value > 0).map(h => ({ date: h.date, px: h.price || h.value / h.qty }));
+    const svg = $("#drSpark"), lbl = $("#drSparkLbl"); if (!svg) return;
+    if (P.length < 2) { lbl.textContent = "Price history fills in as daily snapshots accumulate."; return; }
+    const lo = Math.min(...P.map(p => p.px)), hi = Math.max(...P.map(p => p.px)), r = hi - lo || 1;
+    const X = i => i / (P.length - 1) * 400, Y = v => 84 - (v - lo) / r * 78, up = P[P.length - 1].px >= P[0].px;
+    const dd = P.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p.px).toFixed(1)).join("");
+    svg.innerHTML = `<path d="${dd} L400,90 L0,90Z" fill="${up ? "var(--up-fill)" : "var(--down-fill)"}" opacity=".1"/><path d="${dd}" fill="none" stroke="${up ? "var(--up-fill)" : "var(--down-fill)"}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    const chg = (P[P.length - 1].px / P[0].px - 1) * 100;
+    lbl.innerHTML = `Price since ${fmtDate(P[0].date)}: <span class="${cls(chg)}">${pct(chg)}</span>`;
+  }).catch(() => { const l = $("#drSparkLbl"); if (l) l.textContent = ""; });
+}
+
+// ======================= returns strip (Holdings)
+function renderReturns(P) {
+  const EX = new Set(DATA.settings?.excluded || []);
+  const box = (l, val, sub, tip) => `<div class="card kpi"${tip ? ` title="${esc(tip)}"` : ""}><div class="label">${l}</div><div class="value">${val}</div><div class="sub">${sub || "&nbsp;"}</div></div>`;
+  const wc = P.filter(p => p.gain != null && !p.cash), ug = sum(wc, p => p.gain), uc = sum(wc, p => p.cost);
+  const G = DATA.gains || {}, thisYear = +DATA.today.slice(0, 4), rz = G.year === thisYear && !G.error ? (G.net || 0) : null;
+  const y = new Date(DATA.today + "T12:00:00"); y.setFullYear(y.getFullYear() - 1); const y0 = y.toISOString().slice(0, 10);
+  const got = sum((DATA.ledger || []).filter(x => x[2] === "inc" && x[0] >= y0 && !EX.has(x[1])), x => x[3]);
+  const exp = sum(P, expDiv), tot = sum(P, p => p.value);
+  $("#retStrip").innerHTML =
+    box("Unrealized gain", `<span class="${cls(ug)}">${sgn(ug)}</span>`, `<span class="${cls(ug)}">${uc ? pct(ug / uc * 100) : ""}</span> <span class="flat">on holdings with a known cost</span>`) +
+    box(`Realized ${thisYear}`, rz == null ? "—" : `<span class="${cls(rz)}">${sgn(rz)}</span>`, rz == null ? "import realized gain/loss files on Taxes" : `<span class="flat">short ${sgn(G.st || 0)} · long ${sgn(G.lt || 0)}</span>`) +
+    box("Dividends &amp; interest", usd(got), `<span class="flat">received in the last 12 months</span>`) +
+    box("Expected income", `${usd(exp)}<span class="flat" style="font-size:14px;font-weight:400"> /yr</span>`, `<span class="flat">${tot ? (exp / tot * 100).toFixed(1) + "% yield" : ""} · current dividend rates, CD &amp; bond coupons</span>`,
+        "Estimate: each holding's current annual dividend rate, CD APYs and Treasury coupons. Money-market interest isn't included.");
 }
 
 const BUCKETS = ["US stocks", "International", "Bonds", "Cash"];
@@ -1683,7 +1760,8 @@ function drawHistArea() {
   $("#perfStats").hidden = $("#perfNote").hidden = !perf;
   $("#histStats").hidden = perf;
   const [from, to] = pfWindow();
-  if (!perf) return drawHistory(historyPoints(pfSel).filter(p => p.date >= from && p.date <= to));
+  $("#histStack").hidden = perf;
+  if (!perf) { drawHistory(historyPoints(pfSel).filter(p => p.date >= from && p.date <= to)); if (stackMode === "stacked") drawStacked(from, to); return; }
   drawPerf(perfPoints(pfSel).filter(p => p.date >= from && p.date <= to));
 }
 function pfUpdate() { drawHistArea(); renderPfMoney(); renderPfFlows(); renderPfSectors(); }
@@ -1724,6 +1802,43 @@ document.querySelectorAll("#pfRange button").forEach(b => b.onclick = () => {
   drawHistArea(); renderPfMoney(); renderPfFlows();
 });
 ["pfFrom", "pfTo"].forEach(id => $("#" + id).onchange = e => { if (id === "pfFrom") pfFrom = e.target.value; else pfTo = e.target.value; drawHistArea(); renderPfMoney(); renderPfFlows(); });
+let stackMode = "combined";
+document.querySelectorAll("#histStack button").forEach(b => b.onclick = () => { stackMode = b.dataset.st; document.querySelectorAll("#histStack button").forEach(x => x.classList.toggle("on", x === b)); drawHistArea(); });
+const GCOL = { taxable: "var(--c1)", retire: "var(--c3)", hsa: "var(--c4)", edu: "var(--c2)", bank: "#8a93a3" };
+function drawStacked(from, to) {
+  const svg = $("#hist"), tip = $("#tip"), EX = new Set(DATA.settings?.excluded || []);
+  const sel = a => pfSel ? pfSel.has(a) : !EX.has(a), G = PF_GROUPS.map(g => g[0]);
+  const rows = DATA.history.filter(e => e.accounts && e.date >= from && e.date <= to).map(e => { const v = Object.fromEntries(G.map(g => [g, 0]));
+    Object.entries(e.accounts).forEach(([a, x]) => { if (sel(a)) v[pfGroupOf(a)] += x; }); return { date: e.date, d: new Date(e.date + "T12:00:00"), v }; });
+  const used = G.filter(g => rows.some(r => r.v[g] > 1));
+  if (rows.length < 2 || !used.length) return;
+  const W = svg.clientWidth || 800, Hh = 220, m = { l: 64, r: 16, t: 30, b: 24 };
+  const tot = r => used.reduce((t, g) => t + r.v[g], 0), hi = Math.max(...rows.map(tot)) * 1.05 || 1;
+  const t0 = rows[0].d, t1 = rows[rows.length - 1].d;
+  const X = d => m.l + (d - t0) / (t1 - t0 || 1) * (W - m.l - m.r), Y = v => m.t + (1 - v / hi) * (Hh - m.t - m.b);
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = hi * i / 4; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="11">${mny(v >= 1e6 ? "$" + (v / 1e6).toFixed(2) + "M" : "$" + Math.round(v / 1000) + "k")}</text>`; }
+  const base = rows.map(() => 0);
+  used.forEach(k => {
+    const top = rows.map((r, i) => base[i] + r.v[k]);
+    const up = rows.map((r, i) => `${X(r.d).toFixed(1)},${Y(top[i]).toFixed(1)}`), dn = rows.map((r, i) => `${X(r.d).toFixed(1)},${Y(base[i]).toFixed(1)}`).reverse();
+    g += `<path d="M${up.join("L")}L${dn.join("L")}Z" fill="${GCOL[k]}" opacity=".78"/>`;
+    top.forEach((v, i) => base[i] = v);
+  });
+  let lx = m.l + 4;
+  used.forEach(k => { const n = PF_GROUPS.find(x => x[0] === k)[1]; g += `<rect x="${lx}" y="8" width="10" height="10" rx="2" fill="${GCOL[k]}"/><text x="${lx + 14}" y="17" font-size="11.5" fill="var(--ink2)">${n}</text>`; lx += 24 + n.length * 6.6; });
+  g += `<text x="${m.l}" y="${Hh - 6}" fill="var(--muted)" font-size="11">${fmtDate(rows[0].date)}</text><text x="${W - m.r}" y="${Hh - 6}" text-anchor="end" fill="var(--muted)" font-size="11">${fmtDate(rows[rows.length - 1].date)}</text>
+    <line id="sxh" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--axis)" style="display:none"/>`;
+  svg.innerHTML = g;
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * W / r.width;
+    let bi = 0; rows.forEach((p, i) => { if (Math.abs(X(p.d) - x) < Math.abs(X(rows[bi].d) - x)) bi = i; });
+    const p = rows[bi], xh = svg.querySelector("#sxh"); xh.setAttribute("x1", X(p.d)); xh.setAttribute("x2", X(p.d)); xh.style.display = "";
+    tip.innerHTML = `<b>${p.d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</b><br>` + used.slice().reverse().map(k => `<span style="color:${GCOL[k]}">●</span> ${PF_GROUPS.find(x => x[0] === k)[1]} ${usd(p.v[k])}`).join("<br>") + `<br><b>Total ${usd(tot(p))}</b>`;
+    tip.style.display = "block"; tip.style.left = Math.min(X(p.d) * r.width / W + 12, r.width - tip.offsetWidth) + "px"; tip.style.top = "10px";
+  };
+  svg.onmouseleave = () => { tip.style.display = "none"; svg.querySelector("#sxh").style.display = "none"; };
+}
 document.querySelectorAll("#histMode button").forEach(b => b.onclick = () => { histMode = b.dataset.hm; document.querySelectorAll("#histMode button").forEach(x => x.classList.toggle("on", x === b)); drawHistArea(); });
 function pfCombine(by) {
   const out = { total: 0, buckets: { stocks: 0, intl: 0, bonds: 0, cash: 0, other: 0 }, sectors: [] }, sec = {}; let any = false;
@@ -1942,6 +2057,8 @@ function drawHistory(hist) {
 }
 
 $("#refresh").onclick = load;
+$("#drBg").onclick = closeHolding;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#drawer").hidden) closeHolding(); });
 
 // ---- navigation (hash routes: #overview, #holdings, #yearend …)
 const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "performance", "invest", "taxyear", "setup"];
