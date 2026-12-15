@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 93
+VERSION = 94
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1058,7 +1058,7 @@ def _load_stats(symbols):
     try:
         if MOCK:
             rnd = random.Random(1)
-            data = {s: dict(high=_mock_quote(s)["price"] * rnd.uniform(1.0, 1.4), vol=rnd.uniform(0.8, 2.5)) for s in symbols}
+            data = {s: dict(high=_mock_quote(s)["price"] * rnd.uniform(1.0, 1.4), low=_mock_quote(s)["price"] * rnd.uniform(0.6, 1.0), vol=rnd.uniform(0.8, 2.5)) for s in symbols}
         else:
             import yfinance as yf
             df = yf.download([yahoo_symbol(s) for s in symbols], period="1y", interval="1d", auto_adjust=False,
@@ -1071,7 +1071,7 @@ def _load_stats(symbols):
                 if len(ser) < 30:
                     continue
                 rets = ser.pct_change().dropna().tail(60) * 100
-                data[ymap.get(col, col)] = dict(high=float(ser.max()), vol=float(rets.std()))
+                data[ymap.get(col, col)] = dict(high=float(ser.max()), low=float(ser.min()), vol=float(rets.std()))
         _stats.update(data=data, at=time.time(), symbols=tuple(symbols))
     except Exception as e:
         print("price history failed:", str(e)[:150])
@@ -1951,7 +1951,7 @@ def build():
     with _notify_lock:
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
-                positions=rows, market=market, history=history, mgain=db.market_gains(ex), ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
+                positions=rows, market=market, history=history, mgain=db.market_gains(ex), stats={k: dict(high=v.get('high'), low=v.get('low')) for k, v in (_stats.get('data') or {}).items()}, ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
                 location=loc, ladder=lad, fees=fee_info, conc=conc, spx=spx, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 

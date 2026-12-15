@@ -253,6 +253,9 @@ td.up .two small, td.down .two small { color: inherit; opacity: .8; }
 .drawer[hidden], .drawer-bg[hidden] { display: none; }
 .drawer .x { position: absolute; top: 12px; right: 14px; font-size: 18px; }
 .dr-h { display: flex; gap: 12px; align-items: center; padding-right: 30px; }
+.rng { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink2); margin-top: 10px; }
+.rng-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--mid); position: relative; }
+.rng-bar i { position: absolute; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--s1); border: 2px solid var(--surface); transform: translateX(-50%); }
 .dr-spark { margin: 14px 0 6px; } .dr-spark svg { width: 100%; height: 90px; display: block; }
 .dr-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin: 8px 0 14px; }
 .dr-kv .lbl { font-size: 12px; color: var(--muted); } .dr-kv .v { font-weight: 600; font-size: 16px; }
@@ -684,7 +687,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 93;
+const APP_VERSION = 94;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -990,6 +993,7 @@ function expDiv(r) {               // expected yearly income from a position (ro
   if (r.fixed || r.sector === "Bonds & CDs") { const m = String(r.name || "").match(/(\d+\.\d+)\s*%/); if (m) return r.value * parseFloat(m[1]) / 100; }
   return r.yield ? r.value * (r.yield > 1 ? r.yield / 100 : r.yield) : 0;
 }
+const isoDay = v => v == null || v === "" ? null : typeof v === "number" || /^\d{9,}$/.test(String(v)) ? new Date(+v * 1000).toISOString().slice(0, 10) : /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10) : null;
 function closeHolding() { $("#drawer").hidden = $("#drBg").hidden = true; document.body.style.overflow = ""; }
 function openHolding(sym) {
   const EX = new Set(DATA.settings?.excluded || []);
@@ -1003,22 +1007,31 @@ function openHolding(sym) {
   const exp = sum(R, expDiv), ch = (DATA.changes || []).filter(x => x.symbol === sym).slice(0, 6);
   const short = a => a.replace(/^Fidelity /, "").replace(/ - TOD/, "");
   const kv = (l, val, sub) => `<div><div class="lbl">${l}</div><div class="v">${val}</div>${sub ? `<div class="flat" style="font-size:12px">${sub}</div>` : ""}</div>`;
-  const facts = [p0.stock_sector || p0.sector, p0.earnings ? `earnings ${fmtDate(p0.earnings)}` : "", p0.exdiv ? `ex-dividend ${fmtDate(p0.exdiv)}` : "", p0.matures ? `matures ${fmtDate(p0.matures)}` : ""].filter(Boolean);
+  const ed = isoDay(p0.earnings), xd = isoDay(p0.exdiv), md = isoDay(p0.matures);
+  const facts = [p0.stock_sector || p0.sector, ed && ed >= DATA.today ? `earnings ${fmtDate(ed)}` : "", xd && xd >= DATA.today ? `ex-dividend ${fmtDate(xd)}` : "", md ? `matures ${fmtDate(md)}` : ""].filter(Boolean);
+  const S = (DATA.stats || {})[sym];
+  const rng = S && S.low && S.high && S.high > S.low ? `<div class="rng"><span>52-wk ${usd(S.low, 2)}</span><div class="rng-bar"><i style="left:${Math.max(0, Math.min(100, (p0.price - S.low) / (S.high - S.low) * 100)).toFixed(1)}%"></i></div><span>${usd(S.high, 2)}</span></div>
+    <div class="flat" style="font-size:12px;margin-top:2px">${p0.price >= S.high ? "at its 52-week high" : `${pct((p0.price / S.high - 1) * 100)} from the high`} · ${pct((p0.price / S.low - 1) * 100)} vs the low</div>` : "";
+  // one row per account (hand-entered RSU lots are separate positions in the same account)
+  const byA = {};
+  R.forEach(r => { const x = (byA[r.account] ??= { account: r.account, qty: 0, value: 0, gain: 0, known: true, lots: 0 });
+    x.qty += r.qty || 0; x.value += r.value; x.lots++; if (r.gain == null) x.known = false; else x.gain += r.gain; });
+  const accts = Object.values(byA).sort((a, b) => b.value - a.value);
   $("#drawer").innerHTML = `<button class="x link" aria-label="Close" id="drX">✕</button>
     <div class="dr-h">${symBadge(sym, 44)}<div><div style="font-size:20px;font-weight:600">${esc(sym)}</div><div class="flat" style="font-size:13px">${esc(p0.name || "")}</div></div></div>
     <div style="margin-top:12px;font-size:22px;font-weight:600">${usd(p0.price, 2)} <span class="${cls(dp)}" style="font-size:15px">${pct(dp)} today</span></div>
-    ${facts.length ? `<div class="flat" style="font-size:12.5px;margin-top:2px">${facts.map(esc).join(" · ")}</div>` : ""}
+    ${facts.length ? `<div class="flat" style="font-size:12.5px;margin-top:2px">${facts.map(esc).join(" · ")}</div>` : ""}${rng}
     <div class="dr-spark"><svg id="drSpark" viewBox="0 0 400 90" preserveAspectRatio="none"></svg><div class="flat" id="drSparkLbl" style="font-size:12px">Loading history…</div></div>
     <h3 class="sub">Your position</h3>
     <div class="dr-kv">
       ${kv("Value", usd(v), `${(v / total * 100).toFixed(1)}% of your portfolio`)}
-      ${kv("Shares", shares(q), R.length > 1 ? `in ${R.length} accounts` : esc(short(p0.account)))}
+      ${kv("Shares", shares(q), accts.length > 1 ? `in ${accts.length} accounts` : esc(short(p0.account)) + (R.length > 1 ? ` · ${R.length} lots` : ""))}
       ${kv("Cost basis", wc.length ? usd(c) : "—", wc.length && wc.length < R.length ? "some lots unknown" : "")}
       ${kv("Total gain", wc.length ? `<span class="${cls(g)}">${sgn(g)}</span>` : "—", wc.length && c ? `<span class="${cls(g)}">${pct(g / c * 100)}</span>` : "")}
       ${kv("Today", `<span class="${cls(d)}">${sgn(d)}</span>`, "")}
       ${kv("Income", exp ? `${usd(exp)}/yr` : "—", got ? `received ${usd(got)} in the last 12 months` : "none received in the last 12 months")}
     </div>
-    ${R.length > 1 ? `<h3 class="sub">By account</h3><table class="dr-t"><tbody>${R.slice().sort((a, b) => b.value - a.value).map(r => `<tr><td>${esc(short(r.account))}</td><td>${shares(r.qty)}</td><td>${usd(r.value)}</td><td class="${cls(r.gain)}">${r.gain == null ? "—" : sgn(r.gain)}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${accts.length > 1 ? `<h3 class="sub">By account</h3><table class="dr-t"><tbody>${accts.map(x => `<tr><td>${esc(short(x.account))}${x.lots > 1 ? ` <span class="flat" style="font-size:11.5px">${x.lots} lots</span>` : ""}</td><td>${shares(x.qty)}</td><td>${usd(x.value)}</td><td class="${x.known ? cls(x.gain) : ""}">${x.known ? sgn(x.gain) : "—"}</td></tr>`).join("")}</tbody></table>` : ""}
     ${ch.length ? `<h3 class="sub">Recent changes</h3><table class="dr-t"><tbody>${ch.map(x => `<tr><td>${fmtDate(x.date)}</td><td>${esc(short(x.account))}</td><td class="${x.qty_delta >= 0 ? "up" : "down"}">${x.qty_delta >= 0 ? "+" : "−"}${shares(Math.abs(x.qty_delta))} sh</td><td>${usd(Math.abs(x.approx_value || 0))}</td></tr>`).join("")}</tbody></table>` : ""}`;
   $("#drawer").hidden = $("#drBg").hidden = false; document.body.style.overflow = "hidden";
   $("#drX").onclick = closeHolding; $("#drX").focus();
