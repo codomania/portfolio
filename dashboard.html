@@ -460,6 +460,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <a href="#/allocation" data-nav="allocation"><i>◎</i>Asset location</a>
   <a href="#/ladder" data-nav="ladder"><i>▥</i>Bonds, CDs &amp; Cash</a>
   <a href="#/performance" data-nav="performance"><i>↗</i>Performance</a>
+  <a href="#/awards" data-nav="awards"><i>▲</i>Stock awards</a>
   <div class="grp">Plan</div>
   <a href="#/invest" data-nav="invest"><i>+</i>Invest</a>
   <div class="grp">Taxes</div>
@@ -519,7 +520,12 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <div class="card" id="moves"></div>
   </section>
   <section class="kpis4" id="retStrip" data-view="holdings" style="margin-top:0"></section>
-  <section class="card" id="unvested" data-view="holdings" style="margin-bottom:12px"></section>
+  <div class="pf-ctl" data-view="awards">
+    <div class="seg" id="awRange"><button data-r="91">3M</button><button data-r="182">6M</button><button data-r="365" class="on">1Y</button><button data-r="all">All</button><button data-r="custom">Custom</button></div>
+    <span id="awCustom" hidden><input type="date" id="awFrom" aria-label="From"> – <input type="date" id="awTo" aria-label="To"></span>
+  </div>
+  <section class="card" id="awChart" data-view="awards" style="margin-bottom:12px"></section>
+  <section class="card" id="unvested" data-view="awards" style="margin-bottom:12px"></section>
   <section class="card" id="accounts" data-view="holdings" style="margin-bottom:12px"></section>
 
   <div class="pf-ctl" data-view="performance">
@@ -688,7 +694,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 96;
+const APP_VERSION = 97;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -852,6 +858,7 @@ function render() {
   drawPerfPage();
   renderReturns(P);
   renderUnvested(P);
+  renderAwardsChart();
   if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
   $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a holding for details";
   $("#expandAll").hidden = groupMode !== "account";
@@ -1055,8 +1062,7 @@ function renderUnvested(P) {
   const el = $("#unvested"), G = DATA.settings?.grants || [];
   const V = [];
   G.forEach(g => (g.vests || []).forEach(v => { if (v.date >= DATA.today) V.push({ ...v, symbol: g.symbol, name: g.name || g.symbol }); }));
-  el.style.display = V.length ? "" : "none";
-  if (!V.length) { el.innerHTML = ""; return; }
+  if (!V.length) { el.innerHTML = `<h2>Unvested stock</h2><div class="empty">No upcoming vests recorded. Send Claude your vest schedule (dates and units) and it shows up here – never counted in net worth.</div>`; return; }
   V.sort((a, b) => a.date.localeCompare(b.date));
   const px = {}; P.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
   const rate = DATA.rsu_rate, after = v => rate ? v * (1 - rate) : null;
@@ -1079,6 +1085,75 @@ function renderUnvested(P) {
       <table class="dr-t" style="margin-top:6px"><tbody>${V.map(v => `<tr><td>${new Date(v.date + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</td><td>${esc(v.symbol)}</td><td>${v.units.toLocaleString()} units</td><td>${usd(val(v))}</td></tr>`).join("")}</tbody></table></details>
     <p class="hint">Values move with the stock price. Sell-to-cover usually withholds 22% federal (37% above $1M of supplemental pay in a year), which can fall short of your actual rate – check after each vest.</p>`;
 }
+
+// ======================= vesting schedule chart (Stock awards page)
+let awRange = "365", awFrom = "", awTo = "";
+const AW_COL = ["var(--c1)", "var(--c3)", "var(--c2)", "var(--c4)"];
+function awWindow() {
+  if (awRange === "custom") return [awFrom || DATA.today, awTo || "9999-12-31"];
+  if (awRange === "all") return [DATA.today, "9999-12-31"];
+  const t = new Date(DATA.today + "T12:00:00"); t.setDate(t.getDate() + +awRange); return [DATA.today, t.toISOString().slice(0, 10)];
+}
+function renderAwardsChart() {
+  const el = $("#awChart"); if (!el) return;
+  const G = (DATA.settings?.grants || []).filter(g => (g.vests || []).length);
+  if (!G.length) { el.innerHTML = ""; el.style.display = "none"; return; }
+  el.style.display = "";
+  const [from, to] = awWindow(), rate = DATA.rsu_rate;
+  const px = {}; DATA.positions.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
+  const dates = {};
+  G.forEach((g, gi) => g.vests.forEach(v => { if (v.date >= from && v.date <= to) { const d = (dates[v.date] ??= { date: v.date, parts: [], units: 0, value: 0 });
+    d.parts.push({ gi, units: v.units }); d.units += v.units; d.value += v.units * (px[g.symbol] || 0); } }));
+  const D = Object.values(dates).sort((a, b) => a.date.localeCompare(b.date));
+  const units = sum(D, d => d.units), value = sum(D, d => d.value);
+  const label = awRange === "custom" ? `${fmtDate(from)} – ${to.startsWith("9999") ? "end" : fmtDate(to)}` : awRange === "all" ? "all remaining" : `next ${awRange === "91" ? "3 months" : awRange === "182" ? "6 months" : "12 months"}`;
+  let chart = `<div class="empty">No vests in this range.</div>`;
+  if (D.length) {
+    const svgW = 900, Hh = 230, m = { l: 58, r: 16, t: 26, b: 34 };
+    const t0 = new Date(D[0].date + "T12:00:00"), t1 = new Date(D[D.length - 1].date + "T12:00:00"), span = Math.max(1, t1 - t0);
+    const n = D.length, bw = Math.min(46, (svgW - m.l - m.r) / Math.max(n, 1) * 0.6);
+    const X = d => n === 1 ? (m.l + svgW - m.r) / 2 : m.l + bw / 2 + (new Date(d + "T12:00:00") - t0) / span * (svgW - m.l - m.r - bw);
+    const hi = Math.max(...D.map(d => d.value)) * 1.15 || 1, Y = v => m.t + (1 - v / hi) * (Hh - m.t - m.b);
+    let g = "";
+    for (let i = 0; i <= 3; i++) { const v = hi * i / 3; g += `<line x1="${m.l}" x2="${svgW - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${mny("$" + Math.round(v / 1000) + "k")}</text>`; }
+    let lastLbl = -1e9;
+    D.forEach((d, i) => {
+      const x = X(d.date); let base = 0;
+      d.parts.forEach(p => { const v = p.units * (px[G[p.gi].symbol] || 0);
+        g += `<rect x="${(x - bw / 2).toFixed(1)}" y="${Y(base + v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Y(base) - Y(base + v)).toFixed(1)}" fill="${AW_COL[p.gi % AW_COL.length]}" rx="2"/>`; base += v; });
+      g += `<text x="${x.toFixed(1)}" y="${(Y(d.value) - 6).toFixed(1)}" text-anchor="middle" font-size="11" fill="var(--ink2)">${mny("$" + (d.value >= 1e5 ? Math.round(d.value / 1000) : (d.value / 1000).toFixed(1)) + "k")}</text>`;
+      if (x - lastLbl > 52 || i === D.length - 1) { g += `<text x="${x.toFixed(1)}" y="${Hh - 14}" text-anchor="middle" font-size="11" fill="var(--muted)">${new Date(d.date + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" })}</text>`;
+        if (D.some(o => o.date.slice(0, 4) !== D[0].date.slice(0, 4))) g += `<text x="${x.toFixed(1)}" y="${Hh - 2}" text-anchor="middle" font-size="10" fill="var(--muted)">${d.date.slice(0, 4)}</text>`; lastLbl = x; }
+      g += `<rect class="awhit" data-i="${i}" x="${(x - Math.max(bw, 24) / 2).toFixed(1)}" y="${m.t}" width="${Math.max(bw, 24).toFixed(1)}" height="${Hh - m.t - m.b}" fill="transparent"/>`;
+    });
+    let lx = m.l + 4; G.forEach((gr, gi) => { if (!D.some(d => d.parts.some(p => p.gi === gi))) return; const nm = `Award ${gr.id}`;
+      g += `<rect x="${lx}" y="6" width="10" height="10" rx="2" fill="${AW_COL[gi % AW_COL.length]}"/><text x="${lx + 14}" y="15" font-size="11.5" fill="var(--ink2)">${esc(nm)}</text>`; lx += 30 + nm.length * 6.4; });
+    chart = `<div class="histwrap"><svg id="awSvg" viewBox="0 0 ${svgW} ${Hh}" style="width:100%;height:auto;display:block" role="img" aria-label="Vesting schedule">${g}</svg><div class="tip" id="awTip"></div></div>`;
+  }
+  el.innerHTML = `<h2>Vesting schedule <span class="meta">${label} · at today's price</span></h2>
+    <div class="pf-big pf-big4">
+      <div><div class="lbl">Vesting</div><div class="num">${units.toLocaleString()} units</div><div class="sub">${D.length} vest date${D.length === 1 ? "" : "s"}</div></div>
+      <div><div class="lbl">Value</div><div class="num">${usd(value)}</div><div class="sub">before tax</div></div>
+      <div><div class="lbl">After est. tax</div><div class="num">${rate ? usd(value * (1 - rate)) : "—"}</div><div class="sub">${rate ? `at ${(rate * 100).toFixed(1)}%` : "set income on Taxes"}</div></div>
+      <div><div class="lbl">Next vest</div><div class="num">${D.length ? fmtDate(D[0].date) : "—"}</div><div class="sub">${D.length ? `${D[0].units.toLocaleString()} units · ${usd(D[0].value)}` : "none in range"}</div></div>
+    </div>${chart}`;
+  const svg = $("#awSvg"), tip = $("#awTip");
+  if (svg) svg.querySelectorAll(".awhit").forEach(r => {
+    r.onmouseenter = r.onclick = () => { const d = D[+r.dataset.i], b = svg.getBoundingClientRect(), x = (+r.getAttribute("x") + +r.getAttribute("width") / 2) / 900 * b.width;
+      tip.innerHTML = `<b>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</b><br>` +
+        d.parts.map(p => `<span style="color:${AW_COL[p.gi % AW_COL.length]}">●</span> Award ${esc(G[p.gi].id)}: ${p.units.toLocaleString()} units`).join("<br>") +
+        `<br><b>${d.units.toLocaleString()} units · ${usd(d.value)}</b>${rate ? `<br><span class="flat">≈ ${usd(d.value * (1 - rate))} after tax</span>` : ""}`;
+      tip.style.display = "block"; tip.style.left = Math.max(0, Math.min(x + 12, b.width - tip.offsetWidth)) + "px"; tip.style.top = "10px"; };
+    r.onmouseleave = () => tip.style.display = "none";
+  });
+}
+document.querySelectorAll("#awRange button").forEach(b => b.onclick = () => {
+  awRange = b.dataset.r; document.querySelectorAll("#awRange button").forEach(x => x.classList.toggle("on", x === b));
+  $("#awCustom").hidden = awRange !== "custom";
+  if (awRange === "custom" && !awFrom) { const t = new Date(DATA.today + "T12:00:00"); t.setFullYear(t.getFullYear() + 1); awFrom = $("#awFrom").value = DATA.today; awTo = $("#awTo").value = t.toISOString().slice(0, 10); }
+  renderAwardsChart();
+});
+["awFrom", "awTo"].forEach(id => $("#" + id).onchange = e => { if (id === "awFrom") awFrom = e.target.value; else awTo = e.target.value; renderAwardsChart(); });
 
 // ======================= returns strip (Holdings)
 function renderReturns(P) {
@@ -2106,11 +2181,11 @@ $("#drBg").onclick = closeHolding;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#drawer").hidden) closeHolding(); });
 
 // ---- navigation (hash routes: #overview, #holdings, #yearend …)
-const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "performance", "invest", "taxyear", "setup"];
+const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "performance", "awards", "invest", "taxyear", "setup"];
 const OLD = { rebal: "invest", tlh: "taxyear", harvest: "taxyear", proj: "overview", histpane: "performance", expo: "allocation",      // old links & bookmarks
   accounts: "holdings", exposure: "allocation", location: "allocation", stress: "allocation", rebalance: "invest", newcash: "invest",
   projection: "overview", income: "performance", gains: "taxyear", yearend: "taxyear" };
-const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance"] };
+const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance", "awards"] };
 let VIEW = "overview";
 function openDrawer(pane) { location.hash = "/" + (OLD[pane] || pane); }
 const route = () => location.hash.replace(/^#\/?/, "");      // older links inside panes
