@@ -269,7 +269,7 @@ td.up .two small, td.down .two small { color: inherit; opacity: .8; }
 .todo input { margin-top: 3px; } .todo-t { font-weight: 600; font-size: 14px; } .todo-t span { font-weight: 500; font-size: 12px; margin-right: 4px; }
 .todo-d { font-size: 12.5px; color: var(--ink2); margin-top: 2px; } .todo.done .todo-t { text-decoration: line-through; color: var(--muted); }
 .todo-done summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 8px; }
-.ev-todo { border-left-color: var(--s1); }
+.ev-todo { border-left-color: var(--s1); } .ev-vest { border-left-color: var(--c3); }
 .pf-pick { position: relative; }
 .pf-pick > button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); min-width: 240px; text-align: left; cursor: pointer; }
 .pf-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 8px; min-width: 340px; max-width: calc(100vw - 24px); max-height: 440px; overflow: auto; }
@@ -519,6 +519,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <div class="card" id="moves"></div>
   </section>
   <section class="kpis4" id="retStrip" data-view="holdings" style="margin-top:0"></section>
+  <section class="card" id="unvested" data-view="holdings" style="margin-bottom:12px"></section>
   <section class="card" id="accounts" data-view="holdings" style="margin-bottom:12px"></section>
 
   <div class="pf-ctl" data-view="performance">
@@ -687,7 +688,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 95;
+const APP_VERSION = 96;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -850,6 +851,7 @@ function render() {
   if (VIEW === "invest" && !$("#conc").contains(document.activeElement)) renderConc();
   drawPerfPage();
   renderReturns(P);
+  renderUnvested(P);
   if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
   $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a holding for details";
   $("#expandAll").hidden = groupMode !== "account";
@@ -1046,6 +1048,36 @@ function openHolding(sym) {
     const chg = (P[P.length - 1].px / P[0].px - 1) * 100;
     lbl.innerHTML = `Price since ${fmtDate(P[0].date)}: <span class="${cls(chg)}">${pct(chg)}</span>`;
   }).catch(() => { const l = $("#drSparkLbl"); if (l) l.textContent = ""; });
+}
+
+// ======================= unvested stock (grants) – shown, never counted in net worth
+function renderUnvested(P) {
+  const el = $("#unvested"), G = DATA.settings?.grants || [];
+  const V = [];
+  G.forEach(g => (g.vests || []).forEach(v => { if (v.date >= DATA.today) V.push({ ...v, symbol: g.symbol, name: g.name || g.symbol }); }));
+  el.style.display = V.length ? "" : "none";
+  if (!V.length) { el.innerHTML = ""; return; }
+  V.sort((a, b) => a.date.localeCompare(b.date));
+  const px = {}; P.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
+  const rate = DATA.rsu_rate, after = v => rate ? v * (1 - rate) : null;
+  const val = v => v.units * (px[v.symbol] || 0);
+  const units = sum(V, v => v.units), value = sum(V, val), nw = sum(P, p => p.value);
+  const next = V[0], year = DATA.today.slice(0, 4);
+  const byYear = {}; V.forEach(v => { const y = v.date.slice(0, 4); (byYear[y] ??= { u: 0, v: 0 }); byYear[y].u += v.units; byYear[y].v += val(v); });
+  const box = (l, v, sub) => `<div><div class="lbl">${l}</div><div class="num">${v}</div><div class="sub">${sub}</div></div>`;
+  const syms = [...new Set(V.map(v => v.symbol))];
+  el.innerHTML = `<h2>Unvested stock <span class="meta">${syms.join(", ")} · not counted in net worth</span></h2>
+    <div class="pf-big pf-big4">
+      ${box("Unvested value", usd(value), `${units.toLocaleString()} units at today's price`)}
+      ${box("After est. tax", rate ? usd(after(value)) : "—", rate ? `at ${(rate * 100).toFixed(1)}% (your bracket + Medicare)` : "set your income on Taxes")}
+      ${box("Next vest", fmtDate(next.date), `${next.units.toLocaleString()} units · ${usd(val(next))}`)}
+      ${box("vs net worth", nw ? (value / nw * 100).toFixed(1) + "%" : "—", "if it all vested today")}
+    </div>
+    <h3 class="sub" style="margin-top:12px">By year</h3>
+    <div class="pf-rows">${Object.entries(byYear).map(([y, x]) => `<div class="k">${y}${y === year ? " (rest of year)" : ""} · ${x.u.toLocaleString()} units</div><div class="v">${usd(x.v)}${rate ? ` <span class="flat">→ ${usd(after(x.v))} after tax</span>` : ""}</div>`).join("")}</div>
+    <details style="margin-top:10px"><summary class="flat" style="cursor:pointer;font-size:13px">All ${V.length} vest dates</summary>
+      <table class="dr-t" style="margin-top:6px"><tbody>${V.map(v => `<tr><td>${new Date(v.date + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}</td><td>${esc(v.symbol)}</td><td>${v.units.toLocaleString()} units</td><td>${usd(val(v))}</td></tr>`).join("")}</tbody></table></details>
+    <p class="hint">Values move with the stock price. Sell-to-cover usually withholds 22% federal (37% above $1M of supplemental pay in a year), which can fall short of your actual rate – check after each vest.</p>`;
 }
 
 // ======================= returns strip (Holdings)
@@ -1390,7 +1422,7 @@ function renderHero(P, total, day, ext, dayLbl, extLbl, EX) {
       (G.length ? ` · <span title="Gain from price moves only: each day, yesterday's shares × today's price change. Money moved in or out and accounts added don't count.">investment gain <b class="${cls(mg)}">${sgn(mg)} (${pct(mr)})</b></span>` : "");
   } else { svg.innerHTML = ""; $("#sparkLbl").textContent = "Trend appears after a few days of history."; }
 }
-const EV_ICON = { earnings: "◆", dividend: "$", maturity: "◎", tax: "§", todo: "✓" };
+const EV_ICON = { earnings: "◆", dividend: "$", maturity: "◎", tax: "§", todo: "✓", vest: "▲" };
 function renderTodos() {
   const el = $("#todos"), T = (DATA.settings?.todos || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   el.style.display = T.length ? "" : "none";

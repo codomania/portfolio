@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 95
+VERSION = 96
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -500,6 +500,7 @@ def load_settings():
     s["alerts"] = {**alerts_mod.DEFAULTS, **(s.get("alerts") or {})}
     s.setdefault("harvests", [])
     s.setdefault("todos", [])
+    s.setdefault("grants", [])          # [{id, symbol, name, vests: [{date, units}]}] – unvested stock, not in net worth
     s["tax"] = {**dict(filing="mfj", other_income=None, deduction=None, state_rate=0, year=date.today().year),
                 **(s.get("tax") or {})}
     s.setdefault("tlh_accounts", {})
@@ -1624,10 +1625,30 @@ def calendar_events(rows, settings, ex, days=30):
                       (date(y + 1, 1, 15), "Q4 estimated tax due", f"for {y}"), (date(y, 12, 31), "Last day for tax-loss harvesting", f"{y} sales")):
         if today <= d and d.toordinal() <= end:
             ev.append(dict(date=d.isoformat(), kind="tax", title=t, detail=det))
+    px = {}
+    for r in P:
+        if r.get("price"):
+            px.setdefault(r["symbol"], r["price"])
+    for g in settings.get("grants") or []:
+        for v in g.get("vests") or []:
+            d = date.fromisoformat(v["date"])
+            if today <= d and d.toordinal() <= end:
+                p = px.get(g["symbol"])
+                ev.append(dict(date=v["date"], kind="vest", title=f"{g['symbol']} vest: {v['units']:,.0f} units",
+                               detail=(f"≈ {money_short(v['units'] * p)} before tax at today's price" if p else "") + " – sell-to-cover withholds tax"))
     for t in settings.get("todos") or []:
         if not t.get("done") and t.get("date") and date.fromisoformat(t["date"]).toordinal() <= end:
             ev.append(dict(date=max(t["date"], today.isoformat()), kind="todo", title=t["title"], detail=t.get("detail", "")))
     return sorted(ev, key=lambda e: e["date"])
+
+def rsu_tax_rate(cfg):
+    """Federal bracket at your expected income (Tax settings) + 2.35% Medicare + state: tax on each extra $ of vest income."""
+    st, inc = cfg.get("filing", "mfj"), cfg.get("other_income")
+    if not inc:
+        return None
+    ti = max(0.0, inc - (cfg.get("deduction") or realized_mod.STD_DEDUCTION[st]))
+    r = next(rt for top, rt in realized_mod.BRACKETS[st] if ti <= top)
+    return r + 0.0235 + (cfg.get("state_rate") or 0) / 100
 
 def todo_action(b):
     s = load_settings()
@@ -1958,7 +1979,7 @@ def build():
     with _notify_lock:
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
-                positions=rows, market=market, history=history, mgain=db.market_gains(ex), stats={k: dict(high=v.get('high'), low=v.get('low')) for k, v in (_stats.get('data') or {}).items()}, ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
+                positions=rows, market=market, history=history, mgain=db.market_gains(ex), rsu_rate=rsu_tax_rate(settings['tax']), stats={k: dict(high=v.get('high'), low=v.get('low')) for k, v in (_stats.get('data') or {}).items()}, ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
                 location=loc, ladder=lad, fees=fee_info, conc=conc, spx=spx, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
