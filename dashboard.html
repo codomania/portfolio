@@ -699,7 +699,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 98;
+const APP_VERSION = 99;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1436,7 +1436,8 @@ function renderTLH() {
   const cards = C.map((c, i) => `<div class="rb-acct">
       <div class="rb-name">${esc(c.account)}</div>
       <div class="rb-t"><span class="tag sell">Sell</span><b>${esc(c.symbol)}</b><span class="num">${usd(c.value)}</span>
-        <span class="d">loss lots only – <span class="down">${sgn(c.loss)} (${pct(c.loss_pct)})</span> · saves about <b>${usd(c.save)}</b> in tax</span></div>
+        <span class="d"><span class="down">${sgn(c.loss)} (${pct(c.loss_pct)})</span> · saves about <b>${usd(c.save)}</b> in tax</span></div>
+      <div class="hint" style="margin:2px 0 6px">Sell only the lots that are at a loss: choose <b>Specific shares / Specific lot</b> on the sell screen and pick lots bought above today's price. The broker's default (oldest first) may sell lots at a gain.</div>
       <div class="rb-t"><span class="tag buy">Buy</span><b>${esc(c.replacement)}</b><span class="num">${usd(c.value)}</span>
         <span class="d">${esc(c.why)}${c.alternative ? ` · or ${esc(c.alternative)}` : ""}</span></div>
       ${c.conflicts.map(x => `<div class="hint warnline">⚠ ${esc(x)}</div>`).join("")}
@@ -1824,7 +1825,7 @@ function renderOpps() {
     ${C.slice(0, 3).map(c => { const o = others(c);
       return `<div class="opp-row"><span class="tag sell">Sell</span><b>${esc(c.symbol)}</b> <span class="flat">in ${esc(c.account)}</span>
         <span class="down">${sgn(c.loss)}</span> <span class="flat">→</span> <span class="tag buy">Buy</span><b>${esc(c.replacement || "a similar fund")}</b>
-        <span class="flat">· saves ~${usd(-c.loss * rate)}${o.length ? ` · first turn off dividend reinvestment for ${esc(c.symbol)} in ${o.map(esc).join(", ")}` : ""}</span></div>`; }).join("")}
+        <span class="flat">· saves ~${usd(-c.loss * rate)} · sell only lots at a loss (choose specific lots)${o.length ? ` · first turn off dividend reinvestment for ${esc(c.symbol)} in ${o.map(esc).join(", ")}` : ""}</span></div>`; }).join("")}
     ${C.length > 3 ? `<div class="hint">+${C.length - 3} more on the Taxes page</div>` : ""}</div>`;
 }
 function renderAlertLine() {
