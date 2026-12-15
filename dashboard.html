@@ -699,7 +699,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 99;
+const APP_VERSION = 100;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1434,7 +1434,7 @@ function renderTLH() {
   if (!H || H.error) { el.innerHTML = `<h2>Tax harvest</h2><div class="empty">${esc(H?.error || "No data yet.")}</div>`; return; }
   const C = H.candidates;
   const cards = C.map((c, i) => `<div class="rb-acct">
-      <div class="rb-name">${esc(c.account)}</div>
+      <div class="rb-name">${esc(c.account)}${c.companion ? ' <span class="tag">same fund, smaller loss</span>' : ""}</div>
       <div class="rb-t"><span class="tag sell">Sell</span><b>${esc(c.symbol)}</b><span class="num">${usd(c.value)}</span>
         <span class="d"><span class="down">${sgn(c.loss)} (${pct(c.loss_pct)})</span> · saves about <b>${usd(c.save)}</b> in tax</span></div>
       <div class="hint" style="margin:2px 0 6px">Sell only the lots that are at a loss: choose <b>Specific shares / Specific lot</b> on the sell screen and pick lots bought above today's price. The broker's default (oldest first) may sell lots at a gain.</div>

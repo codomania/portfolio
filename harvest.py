@@ -92,6 +92,18 @@ def plan(rows, cfg, *, excluded=(), harvests=(), account_modes=None, sectors=Non
             cands.append(dict(account=a, symbol=s, name=r["name"], value=r["value"], cost=r["cost"], loss=r["gain"],
                               loss_pct=r["gain"] / r["cost"] * 100, replacement=rep, alternative=alt, why=why,
                               conflicts=conflicts, save=-r["gain"] * rate, rebuy=window_end(today).isoformat()))
+    # once a fund qualifies in one taxable account, also suggest it wherever else it sits at a loss in a taxable
+    # account you manage yourself – even below the minimums – so you sell it everywhere at once
+    for c in list(cands):
+        for r in P:
+            a = r["account"]
+            if (r["symbol"] != c["symbol"] or a == c["account"] or not taxable.get(a) or mode(a)[0] == "skip" or r["cash"]
+                    or r.get("gain") is None or r["gain"] >= 0 or not r["cost"] or (a, r["symbol"]) in active
+                    or any(x["account"] == a and x["symbol"] == r["symbol"] for x in cands)):
+                continue
+            cands.append(dict(c, account=a, value=r["value"], cost=r["cost"], loss=r["gain"], loss_pct=r["gain"] / r["cost"] * 100,
+                              save=-r["gain"] * rate, companion=True,
+                              why=f"Same fund as your {c['account']} harvest – sell it here too while you're at it"))
     cands.sort(key=lambda c: c["loss"])
 
     act = []
