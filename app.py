@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 100
+VERSION = 101
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -628,6 +628,12 @@ def realized_summary(settings, rows):
     t = settings["tax"]
     lots, files, errors, dupes, summaries = realized_mod.load(REALIZED_DIR, int(t.get("year") or date.today().year))
     lots = lots + realized_mod.reconcile(lots, summaries)
+    yr = int(t.get("year") or date.today().year)
+    for m in settings.get("manual_realized") or []:
+        sold = realized_mod.pdate(m["sold"])
+        if sold and sold.year == yr:
+            lots.append(realized_mod.lot(m.get("source", "Manual"), m["account"], m["symbol"], m.get("desc", ""), m["qty"],
+                                         m.get("acquired"), sold, m["proceeds"], m["cost"], m["proceeds"] - m["cost"], m["term"], note=m.get("note", "")))
     # show Fidelity/E*TRADE lots under the dashboard's account names (matched on the last 4 digits)
     names = {}
     for r in rows:
@@ -800,6 +806,65 @@ def set_excluded(account, excluded):
 MANUAL_FILE = ROOT / "manual_holdings.json"
 
 _basis_overrides = {}
+VEST_PX_FILE = ROOT / "vest_prices.json"
+_vest_busy = set()
+
+def _vest_closes(sym, since):
+    """Daily closes for `sym` from `since` (cached in vest_prices.json; fetched in the background when missing)."""
+    try:
+        cache = json.loads(VEST_PX_FILE.read_text())
+    except Exception:
+        cache = {}
+    have = cache.get(sym) or {}
+    if (not have or min(have) > since or max(have) < (date.today() - timedelta(days=5)).isoformat()) and sym not in _vest_busy:
+        _vest_busy.add(sym)
+        def work():
+            try:
+                h = scorecard_mod.price_history([sym], date.fromisoformat(since) - timedelta(days=7), yahoo_symbol).get(sym) or {}
+                try:
+                    c = json.loads(VEST_PX_FILE.read_text())
+                except Exception:
+                    c = {}
+                c.setdefault(sym, {}).update({d: v[0] for d, v in h.items()})
+                VEST_PX_FILE.write_text(json.dumps(c))
+            except Exception as e:
+                print("vest prices failed:", str(e)[:150])
+            finally:
+                _vest_busy.discard(sym)
+        threading.Thread(target=work, daemon=True).start()
+    return have
+
+def auto_vest_basis():
+    """{account|symbol: per-share basis} for stock-plan shares built only from RSU vests (restricted stock deposits)."""
+    out = {}
+    acts = db.activities(types=("DEPOSIT", "SELL"))
+    by = {}
+    for x in acts:
+        if x["symbol"] and x["units"]:
+            by.setdefault((x["account"], x["symbol"]), []).append(x)
+    for (acct, sym), xs in by.items():
+        dep = [x for x in xs if x["type"] == "DEPOSIT" and (x["units"] or 0) > 0]
+        if not dep or not any(re.search(r"RESTRICTED STOCK", x["description"] or "", re.I) for x in dep):
+            continue
+        lots, sold = [], 0.0
+        for x in sorted(xs, key=lambda x: x["date"]):
+            if x["type"] == "DEPOSIT" and (x["units"] or 0) > 0:
+                lots.append([x["date"], float(x["units"]), bool(re.search(r"RESTRICTED STOCK", x["description"] or "", re.I))])
+            elif x["type"] == "SELL":
+                q = abs(float(x["units"]))
+                while q > 1e-9 and lots:
+                    take = min(q, lots[0][1]); lots[0][1] -= take; q -= take
+                    if lots[0][1] <= 1e-9:
+                        lots.pop(0)
+        lots = [l for l in lots if l[1] > 1e-9]
+        if not lots or not all(l[2] for l in lots):        # ESPP shares need their purchase details – leave to you
+            continue
+        closes = _vest_closes(sym, min(l[0] for l in lots))
+        px = [closes.get(l[0]) for l in lots]
+        if all(px):
+            units = sum(l[1] for l in lots)
+            out[f"{acct}|{sym}"] = dict(per_share=sum(l[1] * p for l, p in zip(lots, px)) / units, units=units, auto=True)
+    return out
 
 def load_manual():
     try:
@@ -1734,7 +1799,12 @@ def notify_new(alerts, enabled):
 
 # ----------------------------------------------------------------- build
 def build():
-    _basis_overrides.clear(); _basis_overrides.update(load_settings().get("cost_basis") or {})
+    _basis_overrides.clear()
+    try:
+        _basis_overrides.update(auto_vest_basis())
+    except Exception as e:
+        print("auto vest basis failed:", str(e)[:150])
+    _basis_overrides.update(load_settings().get("cost_basis") or {})     # what you entered wins
     positions, files, errors = load_positions()
     tickers = sorted({p["symbol"] for p in positions if not p["cash"] and not p.get("option") and not p.get("fixed") and not p.get("unlisted")})
     est_on = load_settings()["alerts"].get("estimate_unlisted", True)
