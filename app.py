@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 94
+VERSION = 95
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -797,6 +797,8 @@ def set_excluded(account, excluded):
 
 # ----------------------------------------------------------------- manual holdings
 MANUAL_FILE = ROOT / "manual_holdings.json"
+
+_basis_overrides = {}
 
 def load_manual():
     try:
@@ -1685,6 +1687,7 @@ def notify_new(alerts, enabled):
 
 # ----------------------------------------------------------------- build
 def build():
+    _basis_overrides.clear(); _basis_overrides.update(load_settings().get("cost_basis") or {})
     positions, files, errors = load_positions()
     tickers = sorted({p["symbol"] for p in positions if not p["cash"] and not p.get("option") and not p.get("fixed") and not p.get("unlisted")})
     est_on = load_settings()["alerts"].get("estimate_unlisted", True)
@@ -1726,6 +1729,10 @@ def build():
                 day = value - value / (1 + dmove) if dmove else 0.0
                 est = dict(since=p["data_date"], factor=factor, mix=est_mix[id(p)], export_price=p["csv_price"])
         cost = p["cost"]
+        if cost is None and not p["cash"]:
+            cps = (_basis_overrides.get(f'{p["account"]}|{p["symbol"]}') or {}).get("per_share")
+            if cps:
+                cost = p["qty"] * cps
         unpriced = not live and not p["cash"] and not p["csv_value"] and not p["csv_price"]
         if unpriced:
             cost = None      # no price at all (e.g. Yahoo unreachable for a manual holding): don't invent a loss

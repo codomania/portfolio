@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 COMMON = set("""fidelity schwab vanguard etrade e*trade trade bank america wells fargo marcus ally chase merrill robinhood
 individual joint wros tod roth ira rollover traditional brokerage account accounts checking savings regular everyday
-advantage plus health hsa 401k 401(k) plan corporation corp inc llc trust cash cd cds rsu demo the and of for
+advantage plus health hsa equity awards award designated beneficiary 401k 401(k) plan corporation corp inc llc trust cash cd cds rsu demo the and of for
 way2save save adv banking local portfolio total home user users localhost localdomain github noreply dashboard portfolio-dashboard""".split())
 # public company names (in code as tickers/fonts) only count when they look like an employer reference
 EMPLOYER_CONTEXT = r"\s*(?:corp\w*\s*)?(?:rsu|401|espp|stock plan|plan\b)"
