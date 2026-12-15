@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 101
+VERSION = 102
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -666,7 +666,7 @@ def realized_summary(settings, rows):
     s["missing_terms"] = [f"{a} – {'long' if 'Short' in t_ else 'short'}-term file" for a, t_ in fid.items() if len(t_) == 1 and "All" not in t_ and a not in summed]
     s["summaries"] = [dict(account=sm["account"], as_of=sm.get("as_of"), file=sm["file"]) for sm in summaries]
     try:
-        s["since"] = sales_since(files, names, rows, int(t.get("year") or date.today().year))
+        s["since"] = sales_since(files, names, rows, int(t.get("year") or date.today().year), settings.get("manual_realized") or [])
     except Exception as e:
         s["since"] = []
         print("sales-since check failed:", str(e)[:150])
@@ -677,7 +677,7 @@ def realized_summary(settings, rows):
     s["missing"] = [a for a in s["missing"] if a in uncovered or (a not in cov and a not in synced)]
     return s
 
-def sales_since(files, names, rows, year):
+def sales_since(files, names, rows, year, recorded=()):
     """Sales in taxable accounts (from the trade history) that came after the newest gain/loss file for that account,
     with a rough gain: proceeds minus the average cost we saw before the sale. No short/long split – an estimate."""
     cover, plan = {}, {}           # newest file date per account; stock-plan files (E*TRADE / Morgan Stanley) per symbol
@@ -695,6 +695,13 @@ def sales_since(files, names, rows, year):
         if acct and p.exists():
             cover[acct] = max(cover.get(acct, ""), date.fromtimestamp(p.stat().st_mtime).isoformat())
     taxable = {r["account"] for r in rows if alerts_mod.is_taxable(r["account"], rows) and not r.get("bank")}
+    # sales you recorded by hand (e.g. Schwab stock-plan sales): units per account/symbol/date already in the totals
+    done = {}
+    for m in recorded:
+        d = realized_mod.pdate(m.get("sold"))
+        if d:
+            k = (m["account"], str(m["symbol"]).upper(), d.isoformat())
+            done[k] = done.get(k, 0) + float(m.get("qty") or 0)
     out = {}
     with db.conn() as c:
         for x in db.activities(since=f"{year}-01-01", types=SELL_TYPES):
@@ -704,6 +711,8 @@ def sales_since(files, names, rows, year):
             since = cover.get(a)
             if since and x["date"] < since:
                 continue                                  # already in a downloaded file
+            if abs(done.get((a, sym, x["date"]), 0) - abs(x["units"] or 0)) < 0.01:
+                continue                                  # recorded by hand
             if not since and "TRADE" in a.upper() and sym in plan and x["date"] < plan[sym]:
                 continue                                  # RSU/ESPP shares sold from the stock plan: in its G&L file
             units, amt = abs(x["units"] or 0), x["amount"] or 0
