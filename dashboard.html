@@ -269,7 +269,11 @@ td.up .two small, td.down .two small { color: inherit; opacity: .8; }
 .todo input { margin-top: 3px; } .todo-t { font-weight: 600; font-size: 14px; } .todo-t span { font-weight: 500; font-size: 12px; margin-right: 4px; }
 .todo-d { font-size: 12.5px; color: var(--ink2); margin-top: 2px; } .todo.done .todo-t { text-decoration: line-through; color: var(--muted); }
 .todo-done summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 8px; }
-.ev-todo { border-left-color: var(--s1); } .ev-vest { border-left-color: var(--c3); }
+.ev-todo { border-left-color: var(--s1); }
+.aw-add { margin-top: 12px; } .aw-add summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.aw-f { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; } .aw-f label { display: flex; flex-direction: column; font-size: 12px; color: var(--ink2); gap: 4px; }
+.aw-f input, #awText { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+#awText { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; } .ev-vest { border-left-color: var(--c3); }
 .pf-pick { position: relative; }
 .pf-pick > button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); min-width: 240px; text-align: left; cursor: pointer; }
 .pf-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 8px; min-width: 340px; max-width: calc(100vw - 24px); max-height: 440px; overflow: auto; }
@@ -526,6 +530,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   </div>
   <section class="card" id="awChart" data-view="awards" style="margin-bottom:12px"></section>
   <section class="card" id="unvested" data-view="awards" style="margin-bottom:12px"></section>
+  <section class="card" id="awEdit" data-view="awards" style="margin-bottom:12px"></section>
   <section class="card" id="accounts" data-view="holdings" style="margin-bottom:12px"></section>
 
   <div class="pf-ctl" data-view="performance">
@@ -694,7 +699,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 97;
+const APP_VERSION = 98;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -859,6 +864,7 @@ function render() {
   renderReturns(P);
   renderUnvested(P);
   renderAwardsChart();
+  renderAwardEditor();
   if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
   $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a holding for details";
   $("#expandAll").hidden = groupMode !== "account";
@@ -1062,7 +1068,7 @@ function renderUnvested(P) {
   const el = $("#unvested"), G = DATA.settings?.grants || [];
   const V = [];
   G.forEach(g => (g.vests || []).forEach(v => { if (v.date >= DATA.today) V.push({ ...v, symbol: g.symbol, name: g.name || g.symbol }); }));
-  if (!V.length) { el.innerHTML = `<h2>Unvested stock</h2><div class="empty">No upcoming vests recorded. Send Claude your vest schedule (dates and units) and it shows up here – never counted in net worth.</div>`; return; }
+  if (!V.length) { el.innerHTML = `<h2>Unvested stock</h2><div class="empty">No upcoming vests recorded yet – add an award below. Unvested stock is never counted in net worth.</div>`; return; }
   V.sort((a, b) => a.date.localeCompare(b.date));
   const px = {}; P.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
   const rate = DATA.rsu_rate, after = v => rate ? v * (1 - rate) : null;
@@ -1154,6 +1160,57 @@ document.querySelectorAll("#awRange button").forEach(b => b.onclick = () => {
   renderAwardsChart();
 });
 ["awFrom", "awTo"].forEach(id => $("#" + id).onchange = e => { if (id === "awFrom") awFrom = e.target.value; else awTo = e.target.value; renderAwardsChart(); });
+
+// ======================= add / update / remove awards
+// accepts Schwab's Equity Award Center text as pasted (one or several "Award ID" blocks) or plain "MM/DD/YYYY units" lines
+function parseAwards(text, fallbackId) {
+  const chunks = /award\s*id/i.test(text) ? text.split(/award\s*id/i).slice(1) : [text];
+  const out = [];
+  for (const c of chunks) {
+    const id = chunks.length > 1 || /award\s*id/i.test(text) ? (c.match(/\b(\d{5,})\b/) || [])[1] : fallbackId;
+    const vests = [], re = /(?:(\d{1,2})\/(\d{1,2})\/(\d{4})|(\d{4})-(\d{2})-(\d{2}))\s+([\d,]+(?:\.\d+)?)(?![\d\/.-])/g;
+    let m;
+    while ((m = re.exec(c))) {
+      const d = m[3] ? `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}` : `${m[4]}-${m[5]}-${m[6]}`;
+      const u = parseFloat(m[7].replace(/,/g, ""));
+      if (u > 0 && u < 1e7) vests.push({ date: d, units: u });
+    }
+    if (vests.length) out.push({ id: id || fallbackId || "", vests });
+  }
+  return out;
+}
+function renderAwardEditor() {
+  const el = $("#awEdit"); if (!el || el.contains(document.activeElement)) return;
+  const G = DATA.settings?.grants || [];
+  const row = g => { const fut = g.vests.filter(v => v.date >= DATA.today), u = sum(fut, v => v.units);
+    return `<div class="todo" style="cursor:default"><div style="flex:1"><div class="todo-t">Award ${esc(g.id)} <span>${esc(g.symbol)}</span></div>
+      <div class="todo-d">${g.vests.length} vest dates · ${fut.length} upcoming · ${u.toLocaleString()} units unvested${fut.length ? ` · last ${fmtDate(fut[fut.length - 1].date)} ${fut[fut.length - 1].date.slice(0, 4)}` : ""}</div></div>
+      <button class="link" data-del="${esc(g.id)}">Remove</button></div>`; };
+  el.innerHTML = `<h2>Your awards <span class="meta">${G.length ? G.length + " recorded" : "none yet"}</span></h2>${G.map(row).join("")}
+    <details class="aw-add"${G.length ? "" : " open"}><summary>Add or update an award</summary>
+      <p class="hint">In Schwab's Equity Award Center, open the award's vesting schedule, select it and paste it below – one award or the whole page with several. Plain lines like <code>03/17/2027 224</code> work too. Pasting an award that's already here replaces it.</p>
+      <div class="aw-f"><label>Symbol<input id="awSym" value="${esc((G[0] && G[0].symbol) || "NVDA")}" maxlength="8"></label>
+        <label>Award ID <span class="flat">(if not in the pasted text)</span><input id="awId" placeholder="e.g. 400999"></label></div>
+      <textarea id="awText" rows="7" placeholder="Award ID  Vested  Unvested  Canceled&#10;400999 …&#10;Vest Date  # of Shares&#10;03/17/2027  224&#10;06/16/2027  224"></textarea>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button id="awSave">Save</button><span id="awMsg" class="flat" style="font-size:13px"></span></div>
+    </details>`;
+  const preview = () => { const A = parseAwards($("#awText").value, $("#awId").value.trim());
+    $("#awMsg").textContent = A.length ? A.map(a => `Award ${a.id || "?"}: ${a.vests.length} vests, ${sum(a.vests, v => v.units).toLocaleString()} units`).join(" · ") : ""; return A; };
+  $("#awText").oninput = $("#awId").oninput = preview;
+  $("#awSave").onclick = async () => {
+    const A = preview(), sym = $("#awSym").value.trim().toUpperCase();
+    if (!A.length) { $("#awMsg").textContent = "Couldn't find any vest dates – paste lines like 03/17/2027 224."; return; }
+    if (A.some(a => !a.id)) { $("#awMsg").textContent = "Add the award ID (or include the Award ID line in the paste)."; return; }
+    $("#awSave").disabled = true;
+    try { for (const a of A) DATA.settings.grants = await api("/api/grants", { action: "save", grant: { id: a.id, symbol: sym, vests: a.vests } });
+      $("#awText").value = ""; document.activeElement.blur(); load(); }
+    catch (e) { $("#awMsg").textContent = "Couldn't save: " + e.message; $("#awSave").disabled = false; }
+  };
+  el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    if (!confirm(`Remove award ${b.dataset.del}? Its vest dates leave the chart and calendar.`)) return;
+    try { DATA.settings.grants = await api("/api/grants", { action: "delete", id: b.dataset.del }); load(); } catch (e) { alert("Couldn't remove: " + e.message); }
+  });
+}
 
 // ======================= returns strip (Holdings)
 function renderReturns(P) {

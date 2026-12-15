@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 97
+VERSION = 98
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1650,6 +1650,32 @@ def rsu_tax_rate(cfg):
     r = next(rt for top, rt in realized_mod.BRACKETS[st] if ti <= top)
     return r + 0.0235 + (cfg.get("state_rate") or 0) / 100
 
+def grant_action(b):
+    """Add or replace an award ({id, symbol, vests:[{date, units}]}) or remove one."""
+    s = load_settings()
+    G = s["grants"]
+    if b.get("action") == "delete":
+        s["grants"] = [g for g in G if g["id"] != str(b.get("id"))]
+    else:
+        g = b.get("grant") or {}
+        gid, sym = str(g.get("id") or "").strip(), str(g.get("symbol") or "").strip().upper()
+        if not gid or not re.fullmatch(r"[A-Z.\-]{1,8}", sym):
+            raise ValueError("Give the award an ID and a stock symbol.")
+        vests = []
+        for v in g.get("vests") or []:
+            d, u = str(v.get("date")), float(v.get("units") or 0)
+            date.fromisoformat(d)
+            if u <= 0:
+                raise ValueError(f"Units for {d} must be more than 0.")
+            vests.append(dict(date=d, units=u))
+        if not vests:
+            raise ValueError("No vest dates found – paste lines like 03/17/2027 224.")
+        vests.sort(key=lambda v: v["date"])
+        new = dict(id=gid, symbol=sym, name=g.get("name") or f"{sym} award {gid}", vests=vests)
+        s["grants"] = [x for x in G if x["id"] != gid] + [new]
+    save_settings(s)
+    return s["grants"]
+
 def todo_action(b):
     s = load_settings()
     for t in s["todos"]:
@@ -2392,6 +2418,8 @@ def _post(self):
             res = set_tax(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/alert":
             res = alert_action(json.loads(_json_body(self) or b"{}"))
+        elif u.path == "/api/grants":
+            res = grant_action(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/todo":
             res = todo_action(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/harvest":
