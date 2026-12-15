@@ -262,6 +262,33 @@ def build_rows(account_name, broker, positions, balances, mode=None, net_value=N
 build_rows.aliases = set()
 
 
+def stale_cash_fix(rows, nv):
+    """SnapTrade's holdings feed can be ahead of its balances feed: right after a buy, the new shares show up while the
+    cash that paid for them is still listed - counting the money twice. When holdings + cash overshoot SnapTrade's own
+    account value and the stocks/funds alone already account for it, trim the cash to what the account value leaves.
+    (A deposit doesn't trip this: cash and account value come from the same feed and move together.)"""
+    if not nv:
+        return rows, None
+    cash = sum(float(r[7]) for r in rows if r[9] == "1")
+    other = sum(float(r[7]) for r in rows if r[9] != "1")
+    total = cash + other
+    if cash < 1000 or total - nv <= max(500, 0.02 * nv) or other > nv * 1.02:
+        return rows, None
+    keep = max(0.0, nv - other)
+    cut = cash - keep
+    if cut < 500:
+        return rows, None
+    out = [list(r) for r in rows]
+    for r in sorted((r for r in out if r[9] == "1"), key=lambda r: -float(r[7])):
+        take = min(cut, float(r[7]))
+        v = float(r[7]) - take
+        r[5] = r[7] = r[8] = f"{v:.2f}"
+        cut -= take
+        if cut <= 0:
+            break
+    return out, (f"{{name}}: SnapTrade still lists ${cash:,.0f} of cash that already paid for new holdings – "
+                 f"counting ${keep:,.0f} until its balances catch up")
+
 def write_csv(folder, broker, rows, when):
     folder.mkdir(parents=True, exist_ok=True)
     et = when.astimezone()          # local time: same calendar day as the dashboard's snapshots
@@ -429,6 +456,9 @@ class Sync:
                 if voted:
                     broker_mode.setdefault(broker, voted)
                 notes += n
+                rows, fixed = stale_cash_fix(rows, _f((a.get("net_value") or {}).get("amount")))
+                if fixed:
+                    notes.append(fixed.replace("{name}", name))
                 cost_kinds |= kinds
                 daily, synced = _ts((a.get("sync_status") or {}).get("positions")), fetched
                 g = per_broker.setdefault(broker, {"rows": [], "when": synced})

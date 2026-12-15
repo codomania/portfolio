@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 91
+VERSION = 93
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1930,6 +1930,17 @@ def build():
         alert_list += payout_alerts(ex)
     except Exception as e:
         print("payout alerts failed:", str(e)[:150])
+    # synced bank balances that haven't moved in a week usually mean the bank link is stuck, not a quiet account
+    try:
+        banks = sorted({r["account"] for r in rows if r.get("bank") and r.get("synced") and r["account"] not in ex})
+        for a, n in db.unchanged_days(banks).items():
+            if n >= 7:
+                alert_list.append(dict(id=f"bankstale:{a}", level="info", category="Data",
+                                       title=f"{a}: balance unchanged for {n} days",
+                                       detail="SnapTrade keeps sending the same balance. If you've had transactions since, the bank link is stuck – "
+                                              "reconnect that bank in SnapTrade (remove and add it again)."))
+    except Exception as e:
+        print("bank staleness check failed:", str(e)[:150])
     for t in settings.get("todos") or []:
         if not t.get("done") and t.get("date") and t["date"] <= date.today().isoformat():
             alert_list.append(dict(id=f"todo:{t['id']}", level="medium", category="Plan", title=f"Plan step due: {t['title']}",

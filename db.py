@@ -131,6 +131,22 @@ class DB:
                 res.append({"date": d, "accounts": accts})
         return res
 
+    def unchanged_days(self, accounts):
+        """{account: days its recorded balance has stayed exactly the same, up to the latest day}."""
+        out = {}
+        with self.conn() as c:
+            for a in accounts:
+                rows = c.execute("SELECT date, value FROM account_daily WHERE account=? ORDER BY date DESC LIMIT 60", (a,)).fetchall()
+                if len(rows) < 2:
+                    continue
+                last, since = rows[0]["value"], rows[0]["date"]
+                for r in rows[1:]:
+                    if abs((r["value"] or 0) - (last or 0)) > 0.005:
+                        break
+                    since = r["date"]
+                out[a] = (date.fromisoformat(rows[0]["date"]) - date.fromisoformat(since)).days
+        return out
+
     def cash_streaks(self, minimum=5000):
         """{account: days in a row (up to the latest snapshot) that the account held at least `minimum` in cash}."""
         with self.conn() as c:
