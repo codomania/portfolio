@@ -256,7 +256,8 @@ td.up .two small, td.down .two small { color: inherit; opacity: .8; }
 .rng { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink2); margin-top: 10px; }
 .rng-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--mid); position: relative; }
 .rng-bar i { position: absolute; top: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--s1); border: 2px solid var(--surface); transform: translateX(-50%); }
-.dr-spark { margin: 14px 0 6px; } .dr-spark svg { width: 100%; height: 90px; display: block; }
+.dr-per { margin-top: 14px; } .dr-per .seg button { padding: 4px 9px; }
+.dr-spark { margin: 8px 0 6px; } .dr-spark svg { width: 100%; height: 90px; display: block; }
 .dr-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin: 8px 0 14px; }
 .dr-kv .lbl { font-size: 12px; color: var(--muted); } .dr-kv .v { font-weight: 600; font-size: 16px; }
 .dr-t { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 12px; } .dr-t td { padding: 6px 4px; border-top: 1px solid var(--border); }
@@ -560,8 +561,6 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <div class="stress-head" style="margin-bottom:10px">
       <h2 style="flex:1;margin:0">Holdings <span class="meta" id="holdMeta">combined across accounts — click a row to see the split</span></h2>
       <button class="link" id="expandAll" hidden>Expand all</button>
-      <div class="seg" id="retSeg"><button data-rp="1D" class="on">1D</button><button data-rp="1W">1W</button><button data-rp="1M">1M</button><button data-rp="3M">3M</button><button data-rp="YTD">YTD</button><button data-rp="1Y">1Y</button><button data-rp="custom">Custom</button></div>
-      <span id="retCustom" class="pf-ctl" style="margin:0" hidden><input type="date" id="retFrom" aria-label="From"> – <input type="date" id="retTo" aria-label="To"></span>
       <div class="seg" id="groupSeg"><button data-g="holding" class="on">By holding</button><button data-g="account">By account</button></div>
     </div>
     <table id="holdings"></table>
@@ -701,7 +700,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 104;
+const APP_VERSION = 105;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1027,14 +1026,6 @@ async function loadCustomRefs() {
   try { const r = await fetch(`/api/refprices?from=${retFrom}${retTo ? "&to=" + retTo : ""}`).then(x => x.json()); retCustom = { from: r.from || {}, to: r.to || null }; } catch (e) { retCustom = { from: {}, to: null }; }
   render();
 }
-document.querySelectorAll("#retSeg button").forEach(b => b.onclick = () => {
-  retPeriod = b.dataset.rp; document.querySelectorAll("#retSeg button").forEach(x => x.classList.toggle("on", x === b));
-  $("#retCustom").hidden = retPeriod !== "custom";
-  if (retPeriod === "custom") { if (!retFrom) { const t = new Date(DATA.today + "T12:00:00"); t.setMonth(t.getMonth() - 6); retFrom = $("#retFrom").value = t.toISOString().slice(0, 10); } loadCustomRefs(); }
-  else render();
-});
-["retFrom", "retTo"].forEach(id => $("#" + id).onchange = e => { if (id === "retFrom") retFrom = e.target.value; else retTo = e.target.value; loadCustomRefs(); });
-
 // ======================= holding details drawer
 function expDiv(r) {               // expected yearly income from a position (rough: current dividend rate, CD APY, bond coupon)
   if (r.apy) return r.value * r.apy / 100;
@@ -1071,6 +1062,8 @@ function openHolding(sym) {
     <div class="dr-h">${symBadge(sym, 44)}<div><div style="font-size:20px;font-weight:600">${esc(sym)}</div><div class="flat" style="font-size:13px">${esc(p0.name || "")}</div></div></div>
     <div style="margin-top:12px;font-size:22px;font-weight:600">${usd(p0.price, 2)} <span class="${cls(dp)}" style="font-size:15px">${pct(dp)} today</span></div>
     ${facts.length ? `<div class="flat" style="font-size:12.5px;margin-top:2px">${facts.map(esc).join(" · ")}</div>` : ""}${rng}
+    <div class="dr-per"><div class="seg" id="drSeg">${["1W", "1M", "3M", "YTD", "1Y", "custom"].map(p => `<button data-dp="${p}" class="${p === drPeriod ? "on" : ""}">${p === "custom" ? "Custom" : p}</button>`).join("")}</div>
+      <span id="drCustom" class="pf-ctl" style="margin:6px 0 0"${drPeriod === "custom" ? "" : " hidden"}><input type="date" id="drFrom" value="${drFrom}" aria-label="From"> – <input type="date" id="drTo" value="${drTo}" aria-label="To"></span></div>
     <div class="dr-spark"><svg id="drSpark" viewBox="0 0 400 90" preserveAspectRatio="none"></svg><div class="flat" id="drSparkLbl" style="font-size:12px">Loading history…</div></div>
     <h3 class="sub">Your position</h3>
     <div class="dr-kv">
@@ -1085,19 +1078,44 @@ function openHolding(sym) {
     ${ch.length ? `<h3 class="sub">Recent changes</h3><table class="dr-t"><tbody>${ch.map(x => `<tr><td>${fmtDate(x.date)}</td><td>${esc(short(x.account))}</td><td class="${x.qty_delta >= 0 ? "up" : "down"}">${x.qty_delta >= 0 ? "+" : "−"}${shares(Math.abs(x.qty_delta))} sh</td><td>${usd(Math.abs(x.approx_value || 0))}</td></tr>`).join("")}</tbody></table>` : ""}`;
   $("#drawer").hidden = $("#drBg").hidden = false; document.body.style.overflow = "hidden";
   $("#drX").onclick = closeHolding; $("#drX").focus();
-  const liveSym = R.some(r => r.live), pst = retStart();
-  fetch(liveSym ? "/api/pricehist?symbol=" + encodeURIComponent(sym) : "/api/symbol?symbol=" + encodeURIComponent(sym)).then(r => r.json()).then(Hs => {
-    const P = liveSym ? Object.entries(Hs || {}).filter(([d]) => d >= pst && (retPeriod !== "custom" || !retTo || d <= retTo)).sort().map(([d, px]) => ({ date: d, px }))
-      : (Hs || []).filter(h => h.qty > 0 && h.value > 0 && h.date >= pst).map(h => ({ date: h.date, px: h.price || h.value / h.qty }));
-    const svg = $("#drSpark"), lbl = $("#drSparkLbl"); if (!svg) return;
-    if (P.length < 2) { lbl.textContent = "Price history fills in as daily snapshots accumulate."; return; }
-    const lo = Math.min(...P.map(p => p.px)), hi = Math.max(...P.map(p => p.px)), r = hi - lo || 1;
-    const X = i => i / (P.length - 1) * 400, Y = v => 84 - (v - lo) / r * 78, up = P[P.length - 1].px >= P[0].px;
-    const dd = P.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p.px).toFixed(1)).join("");
-    svg.innerHTML = `<path d="${dd} L400,90 L0,90Z" fill="${up ? "var(--up-fill)" : "var(--down-fill)"}" opacity=".1"/><path d="${dd}" fill="none" stroke="${up ? "var(--up-fill)" : "var(--down-fill)"}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
-    const chg = (P[P.length - 1].px / P[0].px - 1) * 100;
-    lbl.innerHTML = `Price since ${fmtDate(P[0].date)}: <span class="${cls(chg)}">${pct(chg)}</span>`;
-  }).catch(() => { const l = $("#drSparkLbl"); if (l) l.textContent = ""; });
+  const liveSym = R.some(r => r.live);
+  const go = () => drSpark(sym, liveSym, q, p0.price);
+  $("#drawer").querySelectorAll("#drSeg button").forEach(btn => btn.onclick = () => {
+    drPeriod = btn.dataset.dp; $("#drawer").querySelectorAll("#drSeg button").forEach(x => x.classList.toggle("on", x === btn));
+    $("#drCustom").hidden = drPeriod !== "custom";
+    if (drPeriod === "custom" && !drFrom) { const t = new Date(DATA.today + "T12:00:00"); t.setMonth(t.getMonth() - 6); drFrom = $("#drFrom").value = t.toISOString().slice(0, 10); }
+    go();
+  });
+  ["drFrom", "drTo"].forEach(id => $("#" + id).onchange = e => { if (id === "drFrom") drFrom = e.target.value; else drTo = e.target.value; go(); });
+  go();
+}
+// price chart + return for the panel's period: market history for priced holdings, the dashboard's daily values otherwise
+let drPeriod = "3M", drFrom = "", drTo = "";
+const _drCache = {};
+async function drSpark(sym, liveSym, qty, price) {
+  const svg = $("#drSpark"), lbl = $("#drSparkLbl"); if (!svg) return;
+  const t = new Date(DATA.today + "T12:00:00");
+  const start = drPeriod === "custom" ? (drFrom || DATA.today) : drPeriod === "YTD" ? `${+DATA.today.slice(0, 4) - 1}-12-31`
+    : (t.setDate(t.getDate() - { "1W": 7, "1M": 30, "3M": 91, "1Y": 365 }[drPeriod]), t.toISOString().slice(0, 10));
+  const end = drPeriod === "custom" && drTo ? drTo : "9999";
+  const key = (liveSym ? "p:" : "s:") + sym;
+  try {
+    _drCache[key] ??= await fetch(liveSym ? "/api/pricehist?symbol=" + encodeURIComponent(sym) : "/api/symbol?symbol=" + encodeURIComponent(sym)).then(r => r.json());
+  } catch (e) { lbl.textContent = ""; return; }
+  const Hs = _drCache[key];
+  const all = liveSym ? Object.entries(Hs || {}).sort().map(([d, px]) => ({ date: d, px }))
+    : (Hs || []).filter(h => h.qty > 0 && h.value > 0).map(h => ({ date: h.date, px: h.price || h.value / h.qty }));
+  const before = all.filter(p => p.date <= start).pop();               // the close the period starts from
+  let P = all.filter(p => p.date > start && p.date <= end);
+  if (before) P.unshift(before);
+  if (end === "9999" && price && P.length && P[P.length - 1].date < DATA.today) P.push({ date: DATA.today, px: price });
+  if (P.length < 2) { svg.innerHTML = ""; lbl.textContent = liveSym ? "No price history for this period." : "History for this fund starts Nov 23 – it fills in as daily values accumulate."; return; }
+  const lo = Math.min(...P.map(p => p.px)), hi = Math.max(...P.map(p => p.px)), r = hi - lo || 1;
+  const X = i => i / (P.length - 1) * 400, Y = v => 84 - (v - lo) / r * 78, up = P[P.length - 1].px >= P[0].px;
+  const dd = P.map((p, i) => (i ? "L" : "M") + X(i).toFixed(1) + "," + Y(p.px).toFixed(1)).join("");
+  svg.innerHTML = `<path d="${dd} L400,90 L0,90Z" fill="${up ? "var(--up-fill)" : "var(--down-fill)"}" opacity=".1"/><path d="${dd}" fill="none" stroke="${up ? "var(--up-fill)" : "var(--down-fill)"}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  const p0 = P[0].px, p1 = P[P.length - 1].px, chg = (p1 / p0 - 1) * 100;
+  lbl.innerHTML = `${fmtDate(P[0].date)} – ${fmtDate(P[P.length - 1].date)}: <b class="${cls(chg)}">${pct(chg)}</b> · <span class="${cls(chg)}">${sgn(qty * (p1 - p0))}</span> <span class="flat">on your ${shares(qty)} sh today (price only)</span>`;
 }
 
 // ======================= unvested stock (grants) – shown, never counted in net worth
