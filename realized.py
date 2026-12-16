@@ -274,6 +274,10 @@ def reconcile(lots, summaries):
         mine = [l for l in lots if re.sub(r"\D", "", l["account"])[-4:] == d4 and l["source"] == "Fidelity"]
         acct = mine[0]["account"] if mine else sm["account"]
         for term, k in (("Short", "st"), ("Long", "lt")):
+            # an older summary can't overrule lot files that already include later sales
+            newest = max((l["sold"] for l in mine if l["term"] == term and l["sold"]), default=None)
+            if sm.get("as_of") and newest and newest.isoformat() > sm["as_of"]:
+                continue
             have = sum(l["gain"] for l in mine if l["term"] == term)
             diff = round(sm.get(k, 0.0) - have, 2)
             if abs(diff) >= 1:

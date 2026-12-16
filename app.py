@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 105
+VERSION = 107
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -666,7 +666,7 @@ def realized_summary(settings, rows):
     s["missing_terms"] = [f"{a} – {'long' if 'Short' in t_ else 'short'}-term file" for a, t_ in fid.items() if len(t_) == 1 and "All" not in t_ and a not in summed]
     s["summaries"] = [dict(account=sm["account"], as_of=sm.get("as_of"), file=sm["file"]) for sm in summaries]
     try:
-        s["since"] = sales_since(files, names, rows, int(t.get("year") or date.today().year), settings.get("manual_realized") or [])
+        s["since"] = sales_since(files, names, rows, int(t.get("year") or date.today().year), settings.get("manual_realized") or [], settings.get("harvests") or [])
     except Exception as e:
         s["since"] = []
         print("sales-since check failed:", str(e)[:150])
@@ -677,7 +677,7 @@ def realized_summary(settings, rows):
     s["missing"] = [a for a in s["missing"] if a in uncovered or (a not in cov and a not in synced)]
     return s
 
-def sales_since(files, names, rows, year, recorded=()):
+def sales_since(files, names, rows, year, recorded=(), harvests=()):
     """Sales in taxable accounts (from the trade history) that came after the newest gain/loss file for that account,
     with a rough gain: proceeds minus the average cost we saw before the sale. No short/long split – an estimate."""
     cover, plan = {}, {}           # newest file date per account; stock-plan files (E*TRADE / Morgan Stanley) per symbol
@@ -724,6 +724,15 @@ def sales_since(files, names, rows, year, recorded=()):
                     est = amt - snap[1] / snap[0] * units
             g = out.setdefault(a, dict(account=a, file_date=since, sales=[]))
             g["sales"].append(dict(date=x["date"], symbol=sym, units=units, proceeds=amt, est_gain=est))
+    # harvests you recorded show up right away, before the broker's trade history catches up (their loss is your estimate)
+    for h in harvests:
+        a, sym, d = h.get("account"), str(h.get("symbol") or "").upper(), h.get("date") or ""
+        if a not in taxable or not d.startswith(str(year)) or (cover.get(a) and d <= cover[a]):
+            continue
+        g = out.setdefault(a, dict(account=a, file_date=cover.get(a), sales=[]))
+        if any(z["symbol"] == sym and z["date"] == d for z in g["sales"]):
+            continue
+        g["sales"].append(dict(date=d, symbol=sym, units=None, proceeds=0, est_gain=h.get("loss"), harvest=True))
     res = []
     for g in out.values():
         g["sales"].sort(key=lambda z: z["date"])
