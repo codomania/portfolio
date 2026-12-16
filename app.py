@@ -1420,7 +1420,7 @@ def get_industries(symbols):
 
 # ----------------------------------------------------------------- SnapTrade brokerage sync
 SYNC = snaptrade_mod.Sync(ROOT, SNAP_DIR, YAHOO_ALIASES.keys())
-SYNC_EVERY = 3 * 3600          # SnapTrade refreshes brokerage data about once a day
+SYNC_EVERY = 3600              # hourly: banks refresh at SnapTrade during the day, so pick changes up within an hour
 _sync_lock = threading.Lock()
 _sync_last = {"at": 0.0}
 
