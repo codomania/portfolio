@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 103
+VERSION = 104
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -815,6 +815,59 @@ def set_excluded(account, excluded):
 MANUAL_FILE = ROOT / "manual_holdings.json"
 
 _basis_overrides = {}
+# ---- daily closes for every holding with a market price (for "return over a period" on Holdings)
+PHIST_FILE = ROOT / "price_hist.json"
+_phist = dict(at=0.0, data=None, running=False)
+
+def _load_phist(syms):
+    try:
+        start = date(date.today().year - 1, 1, 1)
+        h = scorecard_mod.price_history(syms, start, yahoo_symbol)
+        data = {s: {d: v[0] for d, v in x.items()} for s, x in h.items()}
+        PHIST_FILE.write_text(json.dumps(dict(at=time.time(), data=data)))
+        _phist.update(at=time.time(), data=data)
+    except Exception as e:
+        print("price history (holdings) failed:", str(e)[:150])
+        _phist["at"] = time.time() - 20 * 3600       # retry in ~4h
+    finally:
+        _phist["running"] = False
+
+def price_hist(rows):
+    """{symbol: {date: close}} for live holdings, refreshed once a day in the background."""
+    if _phist["data"] is None:
+        try:
+            j = json.loads(PHIST_FILE.read_text()); _phist.update(at=j.get("at", 0), data=j.get("data") or {})
+        except Exception:
+            _phist["data"] = {}
+    syms = sorted({r["symbol"] for r in rows if r.get("live") and not r["cash"]})
+    missing = [s for s in syms if s not in _phist["data"]]
+    if syms and (time.time() - _phist["at"] > 24 * 3600 or len(missing) > 3) and not _phist["running"] and not MOCK:
+        _phist["running"] = True
+        threading.Thread(target=_load_phist, args=(syms,), daemon=True).start()
+    return _phist["data"]
+
+def ref_prices(rows, ex, day):
+    """{symbol: price at the close on/before `day`} – market history, else the dashboard's own daily snapshots."""
+    H = price_hist(rows)
+    out = {}
+    for s in {r["symbol"] for r in rows if not r["cash"]}:
+        h = H.get(s)
+        if h:
+            ks = [k for k in h if k <= day]
+            if ks:
+                out[s] = h[max(ks)]
+    with db.conn() as c:
+        for r in c.execute("SELECT s.symbol, SUM(s.value) v, SUM(s.qty) q FROM snapshots s JOIN (SELECT MAX(date) d FROM snapshots "
+                           "WHERE date <= ?) m ON s.date = m.d GROUP BY s.symbol", (day,)).fetchall():
+            if r["symbol"] not in out and r["q"] and r["v"]:
+                out[r["symbol"]] = r["v"] / r["q"]
+    return out
+
+def period_refs(rows, ex):
+    t = date.today()
+    days = {"1W": t - timedelta(days=7), "1M": t - timedelta(days=30), "3M": t - timedelta(days=91),
+            "YTD": date(t.year - 1, 12, 31), "1Y": t - timedelta(days=365)}
+    return {k: ref_prices(rows, ex, d.isoformat()) for k, d in days.items()}
 VEST_PX_FILE = ROOT / "vest_prices.json"
 _vest_busy = set()
 
@@ -2084,7 +2137,7 @@ def build():
     with _notify_lock:
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
-                positions=rows, market=market, history=history, mgain=db.market_gains(ex), rsu_rate=rsu_tax_rate(settings['tax']), stats={k: dict(high=v.get('high'), low=v.get('low')) for k, v in (_stats.get('data') or {}).items()}, ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
+                positions=rows, market=market, history=history, mgain=db.market_gains(ex), refpx=period_refs(rows, ex), rsu_rate=rsu_tax_rate(settings['tax']), stats={k: dict(high=v.get('high'), low=v.get('low')) for k, v in (_stats.get('data') or {}).items()}, ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
                 location=loc, ladder=lad, fees=fee_info, conc=conc, spx=spx, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
@@ -2334,6 +2387,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(json.dumps(d), "application/json")
             except Exception as e:
                 self._send(json.dumps({"error": str(e)}), "application/json", 500)
+        elif self.path.startswith("/api/refprices"):
+            from urllib.parse import urlparse, parse_qs
+            q = parse_qs(urlparse(self.path).query)
+            rows = (_last or {}).get("rows") or []
+            ex = load_settings()["excluded"]
+            res = {k: ref_prices(rows, ex, q[k][0]) for k in ("from", "to") if q.get(k) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", q[k][0])}
+            self._send(json.dumps(res), "application/json")
+        elif self.path.startswith("/api/pricehist"):
+            from urllib.parse import urlparse, parse_qs
+            sym = parse_qs(urlparse(self.path).query).get("symbol", [""])[0].upper()
+            self._send(json.dumps((_phist.get("data") or {}).get(sym) or {}), "application/json")
         elif self.path.startswith("/api/symbol"):
             from urllib.parse import urlparse, parse_qs
             sym = parse_qs(urlparse(self.path).query).get("symbol", [""])[0].upper()
