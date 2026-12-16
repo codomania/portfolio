@@ -699,7 +699,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 102;
+const APP_VERSION = 103;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1697,14 +1697,33 @@ function renderGains() {
   }
   const k = (l, v, sub) => `<div><div class="lbl">${l}</div><div class="v">${v}</div><div class="flat">${sub || "&nbsp;"}</div></div>`;
   const ltRate = Math.round((G.marginal_lt || 0) * 1000) / 10, noInc = !T.other_income;
-  const hold = G.by_symbol.slice().sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
+  // account filter: everything below follows the picked accounts; the tax estimate stays household-wide
+  const ACCTS = [...new Set(G.lots.map(l => l.account))];
+  if (txSel) { txSel = new Set([...txSel].filter(a => ACCTS.includes(a))); if (txSel.size === ACCTS.length) txSel = null; }
+  const L = txSel ? G.lots.filter(l => txSel.has(l.account)) : G.lots;
+  const V = { st: txSel ? sum(L.filter(l => l.term !== "Long"), l => l.gain) : G.st, lt: txSel ? sum(L.filter(l => l.term === "Long"), l => l.gain) : G.lt };
+  V.net = txSel ? V.st + V.lt : G.net;
+  let by = G.by_symbol;
+  if (txSel) { const m = {}; L.forEach(l => { const b = (m[l.symbol + "|" + l.term] ??= { symbol: l.symbol, term: l.term, qty: 0, proceeds: 0, gain: 0, lots: 0 });
+    b.qty += l.qty || 0; b.proceeds += l.proceeds || 0; b.gain += l.gain || 0; b.lots++; }); by = Object.values(m); }
+  const hold = by.slice().sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
+  const netBy = {}; G.lots.forEach(l => netBy[l.account] = (netBy[l.account] || 0) + (l.gain || 0));
+  const brk = a => a.split(" ")[0].replace(/^E\*TRADE$/, "E*TRADE");
+  const picker = `<div class="pf-ctl" style="margin:4px 0 10px"><div class="pf-pick" id="txPick"><button id="txPickBtn">${txSel ? (txSel.size === 1 ? esc([...txSel][0]) : txSel.size ? txSel.size + " accounts" : "No accounts") : "All accounts"} ▾</button>
+    <div class="pf-menu" id="txMenu"${txMenuOpen ? "" : " hidden"}>
+      <label class="grp"><input type="checkbox" data-tg="all"${!txSel ? " checked" : ""}>All accounts<span class="amt">${sgn(G.net)}</span></label><hr>
+      ${[...new Set(ACCTS.map(brk))].length > 1 ? `<div class="hd">By broker</div>` + [...new Set(ACCTS.map(brk))].map(b => { const As = ACCTS.filter(a => brk(a) === b), n = txSel ? As.filter(a => txSel.has(a)).length : 0;
+        return `<label class="grp"><input type="checkbox" data-tb="${esc(b)}"${txSel && n === As.length ? " checked" : ""}${txSel && n && n < As.length ? ' data-ind="1"' : ""}>${esc(b)}<span class="amt">${sgn(sum(As, a => netBy[a]))}</span></label>`; }).join("") + "<hr>" : ""}
+      <div class="hd">Accounts</div>${ACCTS.slice().sort((a, b) => Math.abs(netBy[b]) - Math.abs(netBy[a])).map(a => `<label><input type="checkbox" data-ta="${esc(a)}"${txSel && txSel.has(a) ? " checked" : ""}>${esc(a)}<span class="amt ${cls(netBy[a])}">${sgn(netBy[a])}</span></label>`).join("")}
+      <hr><div style="display:flex;justify-content:flex-end;padding:2px 6px"><button class="link" id="txDone">Done</button></div></div></div></div>`;
   el.innerHTML = `<h2>Realized gains &amp; tax <span class="meta">${yr} so far · from your brokers' gain/loss files</span></h2>
+    ${picker}
     <div class="kpis4">
-      ${k("Net realized", `<span class="${cls(G.net)}">${sgn(G.net)}</span>`, `${G.lots.filter(l => !l.symbol.startsWith("(")).length} sales`)}
-      ${k("Short-term", `<span class="${cls(G.st)}">${sgn(G.st)}</span>`, "held a year or less")}
-      ${k("Long-term", `<span class="${cls(G.lt)}">${sgn(G.lt)}</span>`, "held over a year")}
+      ${k("Net realized", `<span class="${cls(V.net)}">${sgn(V.net)}</span>`, `${L.filter(l => !l.symbol.startsWith("(")).length} sales`)}
+      ${k("Short-term", `<span class="${cls(V.st)}">${sgn(V.st)}</span>`, "held a year or less")}
+      ${k("Long-term", `<span class="${cls(V.lt)}">${sgn(V.lt)}</span>`, "held over a year")}
       ${noInc ? k("Estimated tax", `<span class="flat">—</span>`, `<button class="link" id="taxSet" style="padding:0">add your household income</button>`)
-        : k("Estimated tax", usd(G.total_tax), `federal ${usd(G.federal)} + NIIT ${usd(G.niit)}${G.state ? ` + state ${usd(G.state)}` : ""}`)}
+        : k("Estimated tax", usd(G.total_tax), txSel ? "for all accounts together – tax is figured on the household total" : `federal ${usd(G.federal)} + NIIT ${usd(G.niit)}${G.state ? ` + state ${usd(G.state)}` : ""}`)}
     </div>
     ${G.carryforward > 0 ? `<p class="hint">Net loss: ${usd(G.loss_deduction)} offsets other income this year; ${usd(G.carryforward)} carries forward.</p>` : ""}
     ${G.missing.length || G.missing_terms.length ? `<p class="hint warnline">⚠ Not included yet: ${[...G.missing_terms, ...G.missing].map(esc).join(" · ")}. Import their gain/loss files for a complete number.</p>` : ""}
@@ -1712,7 +1731,7 @@ function renderGains() {
     <h3 class="sub">By holding</h3>
     <table class="list"><thead><tr><th style="text-align:left">Holding</th><th style="text-align:left">Term</th><th class="hide-sm">Shares sold</th><th class="hide-sm">Proceeds</th><th>Gain / loss</th></tr></thead><tbody>
       ${hold.map(b => { const key = b.symbol + "|" + b.term, open = openGain.has(key), other = b.symbol.startsWith("(");
-        const lots = G.lots.filter(l => l.symbol === b.symbol && l.term === b.term).sort((x, y) => (y.sold || "").localeCompare(x.sold || ""));
+        const lots = L.filter(l => l.symbol === b.symbol && l.term === b.term).sort((x, y) => (y.sold || "").localeCompare(x.sold || ""));
         return `<tr class="has-lots" data-gl="${esc(key)}"><td style="text-align:left"><span class="caret">${open ? "▾" : "▸"}</span> <b>${esc(b.symbol)}</b></td>
         <td style="text-align:left"><span class="tag">${b.term === "Long" ? "Long" : "Short"}</span></td>
         <td class="r hide-sm flat">${b.qty ? b.qty.toLocaleString("en-US", { maximumFractionDigits: 3 }) : ""}${b.lots > 1 && !other ? ` <span class="flat">· ${b.lots} lots</span>` : ""}</td>
@@ -1744,7 +1763,19 @@ function renderGains() {
   if ($("#taxSet")) $("#taxSet").onclick = () => { f.hidden = false; f.other_income.focus(); };
   f.onsubmit = async e => { e.preventDefault(); try { await api("/api/tax", Object.fromEntries(new FormData(f))); load(); } catch (err) { alertMsg(err); } };
   el.querySelectorAll("tr[data-gl]").forEach(tr => tr.onclick = () => { const k = tr.dataset.gl; openGain.has(k) ? openGain.delete(k) : openGain.add(k); renderGains(); });
+  el.querySelectorAll('#txMenu input[data-ind="1"]').forEach(i => i.indeterminate = true);
+  $("#txPickBtn").onclick = e => { e.stopPropagation(); txMenuOpen = !txMenuOpen; $("#txMenu").hidden = !txMenuOpen; };
+  $("#txDone").onclick = () => { txMenuOpen = false; $("#txMenu").hidden = true; };
+  $("#txMenu").onclick = e => e.stopPropagation();
+  const redo = fn => { fn(); renderGains(); };
+  el.querySelectorAll("#txMenu input[data-tg]").forEach(i => i.onchange = () => redo(() => { txSel = i.checked ? null : new Set(); }));
+  el.querySelectorAll("#txMenu input[data-tb]").forEach(i => i.onchange = () => redo(() => { const As = ACCTS.filter(a => brk(a) === i.dataset.tb);
+    if (!txSel) { txSel = new Set(As); return; } if (As.every(a => txSel.has(a))) As.forEach(a => txSel.delete(a)); else As.forEach(a => txSel.add(a)); }));
+  el.querySelectorAll("#txMenu input[data-ta]").forEach(i => i.onchange = () => redo(() => { const a = i.dataset.ta;
+    if (!txSel) { txSel = new Set([a]); return; } txSel.has(a) ? txSel.delete(a) : txSel.add(a); }));
 }
+let txSel = null, txMenuOpen = false;
+document.addEventListener("click", () => { if (txMenuOpen) { txMenuOpen = false; const m = $("#txMenu"); if (m) m.hidden = true; } });
 
 // ---- look-through exposure
 const ftip = $("#ftip");
