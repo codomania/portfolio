@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 107
+VERSION = 108
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1037,6 +1037,91 @@ def save_unique(folder, name, body, mtime=None):
         os.utime(dest, (mtime, mtime))
     return dest
 
+def archive_realized():
+    """Move realized-gain files that newer exports replace into data/realized/archive (kept, just not read)."""
+    try:
+        names = realized_mod.superseded(REALIZED_DIR, date.today().year)
+        if names:
+            arch = REALIZED_DIR / "archive"
+            arch.mkdir(exist_ok=True)
+            for n in names:
+                src, dst = REALIZED_DIR / n, arch / n
+                k = 1
+                while dst.exists():
+                    dst = arch / f"{Path(n).stem}.{k}{Path(n).suffix}"; k += 1
+                shutil.move(str(src), str(dst))
+            print("archived superseded realized files:", ", ".join(names))
+        return names
+    except Exception as e:
+        print("archive realized failed:", str(e)[:150])
+        return []
+
+def data_health(rows, gains, ex, settings):
+    """Per account: can you trust its holdings and its realized gains right now? ok / warn, with what to do."""
+    st = snaptrade_status() or {}
+    sync = {a.get("name"): a for a in st.get("accounts") or []}
+    today = date.today()
+    accts = {}
+    for r in rows:
+        if r["account"] in ex:
+            continue
+        a = accts.setdefault(r["account"], dict(value=0.0, synced=False, manual=r["broker"] == "Manual", bank=bool(r.get("bank")), date=None))
+        a["value"] += r["value"]
+        a["synced"] = a["synced"] or bool(r.get("synced"))
+        if r.get("data_date") and (not a["date"] or r["data_date"] < a["date"]):
+            a["date"] = r["data_date"]
+    still = db.unchanged_days([n for n, a in accts.items() if a["bank"] and a["synced"]])
+    G = gains if isinstance(gains, dict) and not gains.get("error") else {}
+    used = [f for f in G.get("files") or [] if f.get("used") and f["key"] and f["key"][0] in ("fid", "et")]
+    since = {s["account"]: s for s in G.get("since") or []}
+    balanced = {l["account"] for l in G.get("lots") or [] if str(l.get("symbol", "")).startswith("(other")}
+    by_hand = {m["account"] for m in settings.get("manual_realized") or []}
+    sold = {x["account"] for x in db.activities(since=f"{today.year}-01-01", types=SELL_TYPES)}
+    out = []
+    for name, a in sorted(accts.items(), key=lambda kv: -kv[1]["value"]):
+        if abs(a["value"]) < 1:
+            continue
+        notes, issues = [], []
+        if a["manual"]:
+            notes.append("entered by hand")
+        elif a["synced"]:
+            s = sync.get(name) or {}
+            notes.append("synced " + (s.get("synced", "")[:10] and fmt_day(s["synced"][:10])))
+            rep = s.get("reported")
+            if rep and abs(rep - a["value"]) > max(1000, 0.03 * abs(rep)):
+                issues.append(f"holdings add up to {money_short(a['value'])} but the broker reports {money_short(rep)} – usually clears at the next sync")
+            if a["bank"] and still.get(name, 0) >= 7:
+                issues.append(f"balance unchanged for {still[name]} days – fine if there was no activity; otherwise reconnect the bank in SnapTrade")
+        else:
+            age = (today - date.fromisoformat(a["date"])).days if a["date"] else None
+            notes.append(f"export from {fmt_day(a['date'])}" if a["date"] else "imported export")
+            if age is not None and age > 7:
+                issues.append(f"holdings are from an export {age} days old – download a fresh one")
+        if alerts_mod.is_taxable(name, rows) and not a["bank"] and not a["manual"]:
+            m = re.search(r"…(\d{4})$", name)
+            f = next((f for f in used if m and str(f["key"][1]).endswith(m.group(1))), None)
+            if f:
+                notes.append(f"gain/loss file from {fmt_day(f['stamp'])}" if f.get("stamp") else "gain/loss file imported")
+            elif name in by_hand:
+                notes.append("sales recorded by hand")
+            elif name in sold:
+                issues.append("sold this year but no gain/loss file yet – download the realized gain/loss (all terms) and import it")
+            else:
+                notes.append("no sales this year")
+            if name in since and since[name]["sales"]:
+                n = len(since[name]["sales"])
+                issues.append(f"{n} sale{'s' if n > 1 else ''} since that file – download a fresh gain/loss file")
+            if name in balanced:
+                issues.append("realized totals partly come from a Fidelity Tax Summary – import the all-terms file for detail")
+        out.append(dict(account=name, ok=not issues, notes=notes, issues=issues, value=round(a["value"], 2)))
+    return out
+
+def fmt_day(d):
+    try:
+        return date.fromisoformat(str(d)[:10]).strftime("%b %-d")
+    except Exception:
+        return str(d)
+
 def try_realized(name, body, mtime=None):
     """If this is a realized gain/loss export, store it in data/realized and return a summary."""
     import tempfile
@@ -1053,6 +1138,7 @@ def try_realized(name, body, mtime=None):
     if not d:
         return None
     dest = save_unique(REALIZED_DIR, name, body, mtime)
+    archive_realized()
     return dict(file=dest.name if dest else name, realized=True, lots=len(d[3]), duplicate=dest is None,
                 accounts=sorted({l["account"] for l in d[3]} | ({d[4]["account"]} if d[4] else set())), positions=0, summary=bool(d[4]))
 
@@ -2146,7 +2232,7 @@ def build():
     with _notify_lock:
         notify_new(alert_list, settings["alerts"].get("notify", True))
     return dict(version=VERSION, as_of=datetime.now().isoformat(timespec="seconds"), market_state=state, mock=MOCK,
-                positions=rows, market=market, history=history, mgain=db.market_gains(ex), refpx=period_refs(rows, ex), rsu_rate=rsu_tax_rate(settings['tax']), stats={k: dict(high=v.get('high'), low=v.get('low')) for k, v in (_stats.get('data') or {}).items()}, ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
+                positions=rows, market=market, history=history, mgain=db.market_gains(ex), health=data_health(rows, gains, ex, settings), refpx=period_refs(rows, ex), rsu_rate=rsu_tax_rate(settings['tax']), stats={k: dict(high=v.get('high'), low=v.get('low')) for k, v in (_stats.get('data') or {}).items()}, ledger=ledger(ex), moves=db.moves(7, ex, mg_moves), files=files, errors=errors, manual=load_manual(), settings=settings, alerts=alert_list, alerts_done=alerts_done, plan=plan, buckets=buckets, harvest=tlh, gains=gains, events=events, perf=perf, changes=db.changes(150, ex), db=db.stats(), exposure=expo, snaptrade=snaptrade_status(), income=inc,
                 location=loc, ladder=lad, fees=fee_info, conc=conc, spx=spx, account_types=account_types, today=date.today().isoformat(),
                 failed=failed)
 
@@ -2625,6 +2711,7 @@ def snaptrade_cli():
     print("Done. Restart the service so it syncs on its own every few hours:  sudo systemctl restart portfolio")
 
 def main():
+    archive_realized()
     if "--set-pin" in sys.argv or "--clear-pin" in sys.argv:   # run on the server if you forget the PIN
         import getpass
         if "--clear-pin" in sys.argv:

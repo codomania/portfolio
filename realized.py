@@ -228,7 +228,7 @@ def load(folder, year):
             continue
         kind, key, stamp, lots, sm = d
         rank = (stamp, p.stat().st_mtime)
-        files.append(dict(file=p.name, kind=kind, lots=len(lots), key=list(key)))
+        files.append(dict(file=p.name, kind=kind, lots=len(lots), key=list(key), stamp=stamp or None))
         if key not in chosen or rank > chosen[key][0]:
             chosen[key] = (rank, p.name, lots, sm)
     # a Fidelity "all terms" file already holds the short- and long-term sales: an older single-term file for the
@@ -264,6 +264,25 @@ def load(folder, year):
     for f in files:
         f["used"] = f["file"] in used
     return lots, files, errors, [f"{d['symbol']} in {d['account']} (same sale as stock-plan lots)" for d in dupes], summaries
+
+def superseded(folder, year):
+    """Files a newer export fully replaces: older copies of the same export, single-term files an all-terms file covers,
+    and tax summaries older than the account's lot detail. Moving these aside can't change any total."""
+    lots, files, _, _, summaries = load(folder, year)
+    out = [f["file"] for f in files if not f["used"] and f["kind"] != "taxsummary"]
+    newest = {}
+    for l in lots:
+        if l["source"] == "Fidelity" and l["sold"]:
+            d4 = re.sub(r"\D", "", l["account"])[-4:]
+            newest[d4] = max(newest.get(d4, l["sold"]), l["sold"])
+    for f in files:
+        if f["kind"] != "taxsummary":
+            continue
+        sm = next((s for s in summaries if s.get("file") == f["file"]), None)
+        d4 = re.sub(r"\D", "", str(f["key"][1]))[-4:]
+        if not f["used"] or (sm and sm.get("as_of") and d4 in newest and newest[d4].isoformat() > sm["as_of"]):
+            out.append(f["file"])
+    return sorted(set(out))
 
 def reconcile(lots, summaries):
     """Where a Fidelity tax summary's ST/LT totals differ from the lots we have for that account (e.g. the long-term

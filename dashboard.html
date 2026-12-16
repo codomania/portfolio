@@ -275,6 +275,11 @@ td.up .two small, td.down .two small { color: inherit; opacity: .8; }
 .aw-f { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; } .aw-f label { display: flex; flex-direction: column; font-size: 12px; color: var(--ink2); gap: 4px; }
 .aw-f input, #awText { font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
 #awText { width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; } .ev-vest { border-left-color: var(--c3); }
+.healthpill { text-decoration: none; cursor: pointer; } .healthpill.ok { color: var(--up); } .healthpill.warn { color: var(--down); }
+.hl { display: flex; gap: 10px; padding: 9px 4px; border-top: 1px solid var(--border); } .hl-i { width: 18px; font-weight: 700; }
+.hl.ok .hl-i { color: var(--up); } .hl.warn .hl-i { color: var(--down); }
+.hl-a { font-weight: 600; font-size: 14px; } .hl-n { font-size: 12.5px; color: var(--ink2); margin-top: 1px; } .hl-x { font-size: 12.5px; color: var(--down); margin-top: 2px; }
+.hl-all summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 8px 0 2px; }
 .pf-pick { position: relative; }
 .pf-pick > button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); min-width: 240px; text-align: left; cursor: pointer; }
 .pf-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 8px; min-width: 340px; max-width: calc(100vw - 24px); max-height: 440px; overflow: auto; }
@@ -487,6 +492,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <header>
     <h1>Portfolio</h1>
     <span class="pill" id="state">—</span>
+    <a class="pill healthpill" id="healthPill" href="#/alerts" hidden></a>
     <div class="market" id="market"></div>
     <div class="spacer"></div>
     <button id="manage" title="Import exports, add holdings, alert settings">Import / add</button>
@@ -568,6 +574,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
 
 
     <section class="pane" data-view="alerts" hidden><h2>Coming up <span class="meta">next 45 days</span></h2><div class="calstrip" id="calstrip" aria-label="Upcoming events" style="margin:8px 0 0"></div></section>
+    <section id="health" class="pane" data-view="alerts" hidden></section>
     <section id="todos" class="pane" data-view="alerts" hidden></section>
     <section id="alerts" class="pane" data-view="alerts" hidden></section>
     <section id="conc" class="pane" data-view="invest" hidden></section>
@@ -700,7 +707,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 107;
+const APP_VERSION = 108;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -855,6 +862,7 @@ function render() {
   renderMoves();
   renderAlerts();
   renderTodos();
+  renderHealth();
   renderTLH();
   renderGains();
   renderLocation();
@@ -1611,6 +1619,23 @@ function renderHero(P, total, day, ext, dayLbl, extLbl, EX) {
   } else { svg.innerHTML = ""; $("#sparkLbl").textContent = "Trend appears after a few days of history."; }
 }
 const EV_ICON = { earnings: "◆", dividend: "$", maturity: "◎", tax: "§", todo: "✓", vest: "▲" };
+// ---- data health: one place that says whether each account's numbers can be trusted right now
+function renderHealth() {
+  const el = $("#health"), Hh = DATA.health || [], pill = $("#healthPill");
+  const bad = Hh.filter(h => !h.ok);
+  pill.hidden = !Hh.length;
+  pill.className = "pill healthpill " + (bad.length ? "warn" : "ok");
+  pill.textContent = bad.length ? `⚠ ${bad.length} data ${bad.length === 1 ? "issue" : "issues"}` : "✓ Data OK";
+  pill.title = bad.length ? bad.map(h => h.account + ": " + h.issues[0]).join("\n") : "Every account's holdings and realized gains are current";
+  if (!Hh.length) { el.innerHTML = ""; return; }
+  const row = h => `<div class="hl ${h.ok ? "ok" : "warn"}"><span class="hl-i">${h.ok ? "✓" : "⚠"}</span>
+    <div><div class="hl-a">${esc(h.account)} <span class="flat">${usd(h.value)}</span></div>
+    <div class="hl-n">${h.notes.map(esc).join(" · ")}</div>${h.issues.map(x => `<div class="hl-x">${esc(x)}</div>`).join("")}</div></div>`;
+  el.innerHTML = `<h2>Data health <span class="meta">${bad.length ? `${bad.length} to look at – everything else is current` : "all accounts current – no need to double-check"}</span></h2>
+    ${bad.map(row).join("")}
+    <details class="hl-all"${bad.length ? "" : " open"}><summary>${Hh.length - bad.length} account${Hh.length - bad.length === 1 ? "" : "s"} OK</summary>${Hh.filter(h => h.ok).map(row).join("")}</details>
+    <p class="hint">Holdings: checked against each broker's own total and how fresh the data is. Realized gains (taxable accounts): which gain/loss file is used and whether you've sold anything since. Older copies of a file are moved to an archive automatically, so only the newest one counts.</p>`;
+}
 function renderTodos() {
   const el = $("#todos"), T = (DATA.settings?.todos || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   el.style.display = T.length ? "" : "none";

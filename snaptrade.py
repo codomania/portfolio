@@ -468,7 +468,7 @@ class Sync:
                 nv = _f((a.get("net_value") or {}).get("amount"))
                 if nv and abs(total - nv) > max(500, 0.02 * nv):
                     notes.append(f"{name}: synced holdings add up to ${total:,.0f} but SnapTrade reports ${nv:,.0f}")
-                out_accts.append(dict(name=name, matched=name in known_accounts, last4=l4, positions=len(rows), value=round(total, 2),
+                out_accts.append(dict(name=name, matched=name in known_accounts, last4=l4, positions=len(rows), value=round(total, 2), reported=nv,
                                       synced=synced.isoformat(timespec="minutes"), broker=broker,
                                       daily=daily.isoformat(timespec="minutes") if daily else None))
             written = []
