@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 108
+VERSION = 109
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -783,6 +783,10 @@ def harvest_action(body):
                                   replacement=body.get("replacement"), loss=num(body.get("loss")), date=d))
     elif act == "undo":
         s["harvests"] = [h for h in s["harvests"] if h["id"] != body.get("id")]
+    elif act == "soldall":
+        for h in s["harvests"]:
+            if h["id"] == body.get("id"):
+                h["sold_all"] = bool(body.get("value", True))
     elif act == "account":
         if body.get("mode") in ("include", "skip"):
             s["tlh_accounts"][body["account"]] = body["mode"]

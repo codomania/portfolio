@@ -707,7 +707,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 108;
+const APP_VERSION = 109;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1516,6 +1516,9 @@ function renderTLH() {
       <button class="link" data-undo="${esc(a.id)}">Remove</button></div>
       <div class="hint ${WS[w.status][0]}">${WS[w.status][1]}${w.status !== "clean" && w.disallowed ? ` · est. disallowed loss ${usd(w.disallowed)}${w.permanent ? " (part lost permanently – IRA)" : ""}` : ""}</div>
       ${w.conflicts.map(c => `<div class="hint">• ${c.qty.toLocaleString("en-US", { maximumFractionDigits: 3 })} sh (≈ ${usd(Math.abs(c.value))}) in ${esc(c.account)} ${c.from_ === c.to ? "on " + fmtDate(c.to) : `between ${fmtDate(c.from_)} and ${fmtDate(c.to)}`}${c.ira ? " · IRA" : ""}</div>`).join("")}
+      ${w.conflicts.some(c => c.same_account && c.to <= a.date) && !a.sold_all ? `<div class="hint">Bought before the sale in the same account? If that sale closed out the <b>whole</b> ${esc(a.symbol)} position, those shares were sold too and it isn't a wash sale.
+        <button class="link" data-soldall="${esc(a.id)}">I sold every share</button></div>` : ""}
+      ${a.sold_all ? `<div class="hint">Recorded as the whole position sold. <button class="link" data-soldall="${esc(a.id)}" data-v="0">Undo</button></div>` : ""}
     </div>`; }).join("");
   const found = (H.wash || []).filter(w => w.harvest.auto).sort((a, b) => b.harvest.date.localeCompare(a.harvest.date)).map(w => { const a = w.harvest; return `<div class="rb-acct">
       <div class="rb-t" style="grid-template-columns: 1fr auto auto"><span><b>${esc(a.symbol)}</b> <span class="flat">sold ${fmtDate(a.date)} in ${esc(a.account)} · est. loss <span class="down">${usd(a.loss)}</span></span></span>
@@ -1573,6 +1576,7 @@ function renderTLH() {
     try { await api("/api/harvest", { action: "done", ...f }); load(); } catch (err) { alert(err.message); }
   };
   el.querySelectorAll("[data-undo]").forEach(b => b.onclick = async () => { await api("/api/harvest", { action: "undo", id: b.dataset.undo }); load(); });
+  el.querySelectorAll("[data-soldall]").forEach(b => b.onclick = async () => { await api("/api/harvest", { action: "soldall", id: b.dataset.soldall, value: b.dataset.v !== "0" }); load(); });
   el.querySelectorAll("[data-acct]").forEach(b => b.onclick = async () => { await api("/api/harvest", { action: "account", account: b.dataset.acct, mode: b.dataset.mode }); load(); });
 }
 

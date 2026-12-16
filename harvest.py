@@ -157,12 +157,12 @@ def wash_check(harvests, changes, is_ira, held=None):
         # position (they were sold too). With exact trades we can tell: nothing left now except what was bought after.
         after_same = sum(c["qty_delta"] for c in changes if c["symbol"] == h["symbol"] and c["account"] == h["account"]
                          and c["qty_delta"] > 0 and c.get("exact") and date.fromisoformat(c["date"]) > sold)
-        sold_all = held is not None and held(h["account"], h["symbol"]) - after_same <= 0.01
+        sold_all = bool(h.get("sold_all")) or (held is not None and held(h["account"], h["symbol"]) - after_same <= 0.01)
         for c in changes:
             if c["symbol"] != h["symbol"] or c["qty_delta"] <= 0:
                 continue
             to = date.fromisoformat(c["date"])
-            if c.get("exact") and sold_all and c["account"] == h["account"] and to <= sold:
+            if (c.get("exact") or h.get("sold_all")) and sold_all and c["account"] == h["account"] and to <= sold:
                 continue
             frm = date.fromisoformat(c["since"]) + timedelta(days=1) if c.get("since") else to
             if to < lo or frm > hi:
