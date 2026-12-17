@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 112
+VERSION = 113
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1091,9 +1091,11 @@ def data_health(rows, gains, ex, settings):
         elif a["synced"]:
             s = sync.get(name) or {}
             notes.append("synced " + (s.get("synced", "")[:10] and fmt_day(s["synced"][:10])))
-            rep = s.get("reported")
-            if rep and abs(rep - a["value"]) > max(1000, 0.03 * abs(rep)):
-                issues.append(f"holdings add up to {money_short(a['value'])} but the broker reports {money_short(rep)} – usually clears at the next sync")
+            # compare like with like: SnapTrade's holdings (at its prices) vs SnapTrade's account total – live prices would
+            # flag every big market move in a one-stock account
+            rep, mine = s.get("reported"), s.get("value")
+            if rep and mine is not None and abs(rep - mine) > max(1000, 0.03 * abs(rep)):
+                issues.append(f"holdings add up to {money_short(mine)} but the broker reports {money_short(rep)} – usually clears at the next sync")
             if a["bank"] and still.get(name, 0) >= 7:
                 m = (settings.get("health_muted") or {}).get(name) or {}
                 if m.get("bank_still") is not None and abs(m["bank_still"] - a["value"]) < 0.01:
