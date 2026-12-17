@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 109
+VERSION = 110
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1251,13 +1251,30 @@ def _batch_quotes(symbols):
             ext = r.get("preMarketPrice") if state in ("PRE", "PREPRE") else (
                   r.get("postMarketPrice") if state in ("POST", "POSTPOST", "CLOSED") else None)
             qtype = r.get("quoteType", "")
+            chg = r.get("regularMarketChange")
+            prev = price - chg if isinstance(chg, (int, float)) and price else r.get("regularMarketPreviousClose")
             out[sym] = dict(symbol=sym, name=r.get("shortName") or r.get("longName") or sym, price=price,
-                            prev_close=r.get("regularMarketPreviousClose"), ext_price=ext, state=state,
+                            prev_close=prev, ext_price=ext, state=state, mtime=r.get("regularMarketTime"),
                             qtype=qtype, sector=None, category=r.get("longName"), ok=True,
                             earnings=r.get("earningsTimestampStart") or r.get("earningsTimestamp"),
                             div_rate=r.get("trailingAnnualDividendRate") or r.get("dividendRate"),
                             yld=r.get("trailingAnnualDividendYield"),
                             exdiv=r.get("exDividendDate"), paydate=r.get("dividendDate"))
+    return out
+
+INDEX_PROXY = {"^GSPC": "SPY", "^DJI": "DIA", "^IXIC": "QQQ"}
+
+def fix_index_quotes(quotes):
+    """Yahoo sometimes serves an index quote a whole session old (e.g. yesterday's close as 'today'). When the index's
+    last trade is from an earlier day than its ETF twin's, carry it forward by the ETF's move instead."""
+    out = dict(quotes)
+    for idx, etf in INDEX_PROXY.items():
+        q, e = out.get(idx), out.get(etf)
+        if not (q and e and q.get("ok") and e.get("ok") and q.get("mtime") and e.get("mtime") and e.get("prev_close")):
+            continue
+        if date.fromtimestamp(q["mtime"]) < date.fromtimestamp(e["mtime"]):
+            move = e["price"] / e["prev_close"]
+            out[idx] = dict(q, prev_close=q["price"], price=q["price"] * move, mtime=e["mtime"], estimated=True)
     return out
 
 def get_quotes(symbols):
@@ -1981,7 +1998,8 @@ def build():
             oldest = min(p["data_date"] for p in positions if id(p) in est_mix)
             _bench["need_from"] = min(oldest, _bench.get("need_from") or oldest)
             refresh_bench(oldest)
-    quotes = get_quotes(tickers + sorted({m[0] for m in MARKET_SYMBOLS + INDEX_SYMBOLS + RATE_SYMBOLS} | {"VOO"}) + (list(PROXIES) if est_mix else []))
+    quotes = get_quotes(tickers + sorted({m[0] for m in MARKET_SYMBOLS + INDEX_SYMBOLS + RATE_SYMBOLS} | {"VOO"} | set(INDEX_PROXY.values())) + (list(PROXIES) if est_mix else []))
+    quotes = fix_index_quotes(quotes)
     states = [quotes[t]["state"] for t in tickers if t in quotes and quotes[t].get("ok")]
     state = max(set(states), key=states.count) if states else "UNKNOWN"
 
