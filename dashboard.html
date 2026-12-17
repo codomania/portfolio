@@ -1634,12 +1634,19 @@ function renderHealth() {
   if (!Hh.length) { el.innerHTML = ""; return; }
   const row = h => `<div class="hl ${h.ok ? "ok" : "warn"}"><span class="hl-i">${h.ok ? "✓" : "⚠"}</span>
     <div><div class="hl-a">${esc(h.account)} <span class="flat">${usd(h.value)}</span></div>
-    <div class="hl-n">${h.notes.map(esc).join(" · ")}</div>${h.issues.map(x => `<div class="hl-x">${esc(x)}</div>`).join("")}</div></div>`;
+    <div class="hl-n">${h.notes.map(esc).join(" · ")}</div>${h.issues.map(x => `<div class="hl-x">${esc(x)}</div>`).join("")}
+    ${h.mute ? `<button class="link" style="font-size:12.5px;padding:0" data-hmute="${esc(h.account)}" data-v="${h.mute.value}">Ignore – no activity in this account</button>` : ""}
+    ${h.notes.some(n => n.includes("ignored until")) ? `<button class="link" style="font-size:12.5px;padding:0" data-hunmute="${esc(h.account)}">Check again</button>` : ""}</div></div>`;
   el.innerHTML = `<h2>Data health <span class="meta">${bad.length ? `${bad.length} to look at – everything else is current` : "all accounts current – no need to double-check"}</span></h2>
     ${bad.map(row).join("")}
     <details class="hl-all"${bad.length ? "" : " open"}><summary>${Hh.length - bad.length} account${Hh.length - bad.length === 1 ? "" : "s"} OK</summary>${Hh.filter(h => h.ok).map(row).join("")}</details>
-    <p class="hint">Holdings: checked against each broker's own total and how fresh the data is. Realized gains (taxable accounts): which gain/loss file is used and whether you've sold anything since. Older copies of a file are moved to an archive automatically, so only the newest one counts.</p>`;
+    <p class="hint" hidden></p><p class="hint">Holdings: checked against each broker's own total and how fresh the data is. Realized gains (taxable accounts): which gain/loss file is used and whether you've sold anything since. Older copies of a file are moved to an archive automatically, so only the newest one counts.</p>`;
 }
+document.addEventListener("click", async e => {
+  const m = e.target.closest("[data-hmute],[data-hunmute]"); if (!m) return;
+  try { await api("/api/health_mute", m.dataset.hmute ? { account: m.dataset.hmute, kind: "bank_still", value: +m.dataset.v } : { account: m.dataset.hunmute, undo: true }); load(); }
+  catch (err) { alert("Couldn't save: " + err.message); }
+});
 function renderTodos() {
   const el = $("#todos"), T = (DATA.settings?.todos || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   el.style.display = T.length ? "" : "none";

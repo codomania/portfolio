@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 111
+VERSION = 112
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1085,7 +1085,7 @@ def data_health(rows, gains, ex, settings):
     for name, a in sorted(accts.items(), key=lambda kv: -kv[1]["value"]):
         if abs(a["value"]) < 1:
             continue
-        notes, issues = [], []
+        notes, issues, mute = [], [], None
         if a["manual"]:
             notes.append("entered by hand")
         elif a["synced"]:
@@ -1095,7 +1095,12 @@ def data_health(rows, gains, ex, settings):
             if rep and abs(rep - a["value"]) > max(1000, 0.03 * abs(rep)):
                 issues.append(f"holdings add up to {money_short(a['value'])} but the broker reports {money_short(rep)} – usually clears at the next sync")
             if a["bank"] and still.get(name, 0) >= 7:
-                issues.append(f"balance unchanged for {still[name]} days – fine if there was no activity; otherwise reconnect the bank in SnapTrade")
+                m = (settings.get("health_muted") or {}).get(name) or {}
+                if m.get("bank_still") is not None and abs(m["bank_still"] - a["value"]) < 0.01:
+                    notes.append("unchanged-balance check ignored until the balance changes")
+                else:
+                    issues.append(f"balance unchanged for {still[name]} days – fine if there was no activity; otherwise reconnect the bank in SnapTrade")
+                    mute = dict(kind="bank_still", value=round(a["value"], 2))
         else:
             age = (today - date.fromisoformat(a["date"])).days if a["date"] else None
             notes.append(f"export from {fmt_day(a['date'])}" if a["date"] else "imported export")
@@ -1117,8 +1122,19 @@ def data_health(rows, gains, ex, settings):
                 issues.append(f"{n} sale{'s' if n > 1 else ''} since that file – download a fresh gain/loss file")
             if name in balanced:
                 issues.append("realized totals partly come from a Fidelity Tax Summary – import the all-terms file for detail")
-        out.append(dict(account=name, ok=not issues, notes=notes, issues=issues, value=round(a["value"], 2)))
+        out.append(dict(account=name, ok=not issues, notes=notes, issues=issues, value=round(a["value"], 2), mute=mute))
     return out
+
+def health_mute(b):
+    """Ignore a data-health check for one account (the unchanged-bank-balance one, until the balance moves)."""
+    s = load_settings()
+    m = s.setdefault("health_muted", {})
+    if b.get("undo"):
+        m.pop(b["account"], None)
+    elif b.get("kind") == "bank_still":
+        m.setdefault(b["account"], {})["bank_still"] = float(b["value"])
+    save_settings(s)
+    return {"ok": True}
 
 def fmt_day(d):
     try:
@@ -2680,6 +2696,8 @@ def _post(self):
             res = set_tax(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/alert":
             res = alert_action(json.loads(_json_body(self) or b"{}"))
+        elif u.path == "/api/health_mute":
+            res = health_mute(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/grants":
             res = grant_action(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/todo":
