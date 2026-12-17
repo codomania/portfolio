@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 113
+VERSION = 114
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1069,8 +1069,9 @@ def data_health(rows, gains, ex, settings):
     for r in rows:
         if r["account"] in ex:
             continue
-        a = accts.setdefault(r["account"], dict(value=0.0, synced=False, manual=r["broker"] == "Manual", bank=bool(r.get("bank")), date=None))
+        a = accts.setdefault(r["account"], dict(value=0.0, day=0.0, synced=False, manual=r["broker"] == "Manual", bank=bool(r.get("bank")), date=None))
         a["value"] += r["value"]
+        a["day"] += abs(r.get("day") or 0)
         a["synced"] = a["synced"] or bool(r.get("synced"))
         if r.get("data_date") and (not a["date"] or r["data_date"] < a["date"]):
             a["date"] = r["data_date"]
@@ -1094,7 +1095,8 @@ def data_health(rows, gains, ex, settings):
             # compare like with like: SnapTrade's holdings (at its prices) vs SnapTrade's account total – live prices would
             # flag every big market move in a one-stock account
             rep, mine = s.get("reported"), s.get("value")
-            if rep and mine is not None and abs(rep - mine) > max(1000, 0.03 * abs(rep)):
+            # the broker's total is refreshed less often than holdings: allow for today's (and last session's) price moves
+            if rep and mine is not None and abs(rep - mine) > max(1000, 0.03 * abs(rep)) + 2 * a["day"]:
                 issues.append(f"holdings add up to {money_short(mine)} but the broker reports {money_short(rep)} – usually clears at the next sync")
             if a["bank"] and still.get(name, 0) >= 7:
                 m = (settings.get("health_muted") or {}).get(name) or {}
