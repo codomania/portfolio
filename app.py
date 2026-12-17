@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 110
+VERSION = 111
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -2547,7 +2547,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send(json.dumps(dict(enabled=os.environ.get("PORTFOLIO_REMOTE") == "1" or bool(load_settings()["alerts"].get("phone_access")),
                                        forced=os.environ.get("PORTFOLIO_REMOTE") == "1", urls=tailscale_urls())), "application/json")
         elif self.path in ("/", "/index.html"):
-            self._send((ROOT / "dashboard.html").read_text(), "text/html; charset=utf-8")
+            # the page's version always matches the server's, so the "newer version" banner can't get stuck
+            html = re.sub(r"const APP_VERSION = \d+;", f"const APP_VERSION = {VERSION};", (ROOT / "dashboard.html").read_text(), count=1)
+            self._send(html, "text/html; charset=utf-8")
         else:
             self._send("not found", "text/plain", 404)
 
