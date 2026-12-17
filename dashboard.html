@@ -573,10 +573,10 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   </section>
 
 
-    <section class="pane" data-view="alerts" hidden><h2>Coming up <span class="meta">next 45 days</span></h2><div class="calstrip" id="calstrip" aria-label="Upcoming events" style="margin:8px 0 0"></div></section>
     <section id="health" class="pane" data-view="alerts" hidden></section>
-    <section id="todos" class="pane" data-view="alerts" hidden></section>
     <section id="alerts" class="pane" data-view="alerts" hidden></section>
+    <section id="todos" class="pane" data-view="alerts" hidden></section>
+    <section class="pane" data-view="alerts" hidden><h2>Coming up <span class="meta">next 45 days</span></h2><div class="calstrip" id="calstrip" aria-label="Upcoming events" style="margin:8px 0 0"></div></section>
     <section id="conc" class="pane" data-view="invest" hidden></section>
     <section id="newcash" class="pane" data-view="invest" hidden></section>
     <section id="gains" class="pane" data-view="taxyear" hidden></section>
@@ -707,7 +707,7 @@ const EXT = { PRE: "Pre-market", PREPRE: "Pre-market", POST: "After-hours", POST
 const DAYLBL = { PRE: "Last session", PREPRE: "Last session", REGULAR: "Today", POST: "Today", POSTPOST: "Today", CLOSED: "Last session" };
 const STATE = { PRE: "Pre-market", PREPRE: "Pre-market (early)", REGULAR: "Market open", POST: "After-hours", POSTPOST: "After-hours (late)", CLOSED: "Market closed", UNKNOWN: "Live quotes unavailable" };
 
-const APP_VERSION = 111;
+const APP_VERSION = 112;
 let SETUP_SEEN = false;
 const STALE_DAYS = 7;
 function banner(html) { const b = $("#banner"); b.innerHTML = html || ""; b.style.display = html ? "block" : "none"; }
@@ -1631,16 +1631,14 @@ function renderHealth() {
   pill.className = "pill healthpill " + (bad.length ? "warn" : "ok");
   pill.textContent = bad.length ? `⚠ ${bad.length} data ${bad.length === 1 ? "issue" : "issues"}` : "✓ Data OK";
   pill.title = bad.length ? bad.map(h => h.account + ": " + h.issues[0]).join("\n") : "Every account's holdings and realized gains are current";
-  if (!Hh.length) { el.innerHTML = ""; return; }
+  el.style.display = bad.length ? "" : "none";
+  if (!bad.length) { el.innerHTML = ""; return; }
   const row = h => `<div class="hl ${h.ok ? "ok" : "warn"}"><span class="hl-i">${h.ok ? "✓" : "⚠"}</span>
     <div><div class="hl-a">${esc(h.account)} <span class="flat">${usd(h.value)}</span></div>
     <div class="hl-n">${h.notes.map(esc).join(" · ")}</div>${h.issues.map(x => `<div class="hl-x">${esc(x)}</div>`).join("")}
     ${h.mute ? `<button class="link" style="font-size:12.5px;padding:0" data-hmute="${esc(h.account)}" data-v="${h.mute.value}">Ignore – no activity in this account</button>` : ""}
     ${h.notes.some(n => n.includes("ignored until")) ? `<button class="link" style="font-size:12.5px;padding:0" data-hunmute="${esc(h.account)}">Check again</button>` : ""}</div></div>`;
-  el.innerHTML = `<h2>Data health <span class="meta">${bad.length ? `${bad.length} to look at – everything else is current` : "all accounts current – no need to double-check"}</span></h2>
-    ${bad.map(row).join("")}
-    <details class="hl-all"${bad.length ? "" : " open"}><summary>${Hh.length - bad.length} account${Hh.length - bad.length === 1 ? "" : "s"} OK</summary>${Hh.filter(h => h.ok).map(row).join("")}</details>
-    <p class="hint" hidden></p><p class="hint">Holdings: checked against each broker's own total and how fresh the data is. Realized gains (taxable accounts): which gain/loss file is used and whether you've sold anything since. Older copies of a file are moved to an archive automatically, so only the newest one counts.</p>`;
+  el.innerHTML = `<h2>Data to fix <span class="meta">${bad.length} account${bad.length === 1 ? "" : "s"} · the other ${Hh.length - bad.length} are current</span></h2>${bad.map(row).join("")}`;
 }
 document.addEventListener("click", async e => {
   const m = e.target.closest("[data-hmute],[data-hunmute]"); if (!m) return;
