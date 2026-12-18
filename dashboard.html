@@ -1331,13 +1331,21 @@ function goalProject(g, start, vestByYear, ageNow) {
 }
 function renderGoal() {
   const el = $("#goalCard"); if (!el || el.contains(document.activeElement)) return;
-  const g = { monthly_spend: 15000, birth_year: 1979, return_pct: 7, inflation_pct: 2.5, contrib_monthly: 5000, swr_pct: 3.75, include_unvested: true, count: ["taxable", "deferred", "taxfree"], ...(DATA.settings.goal || {}) };
+  const g = { monthly_spend: 15000, birth_year: 1979, return_pct: 7, inflation_pct: 2.5, contrib_monthly: 5000, swr_pct: 3.75, include_unvested: true, ...(DATA.settings.goal || {}) };
   const EX = new Set(DATA.settings?.excluded || []), year = +DATA.today.slice(0, 4), ageNow = year - g.birth_year;
-  const AT = DATA.account_types || {}, CNT = new Set(g.count || []), byType = {};
-  DATA.positions.filter(p => !EX.has(p.account)).forEach(p => { const t = AT[p.account] || "taxable"; byType[t] = (byType[t] || 0) + p.value; });
-  const start = sum(Object.entries(byType).filter(([t]) => CNT.has(t)), ([, v]) => v);
-  const TYPES = [["taxable", "Brokerage, stock plans & CDs"], ["deferred", "401(k) & traditional IRA"], ["taxfree", "Roth IRA & HSA"], ["bank", "Checking & savings"], ["edu", "529 college savings"]];
-  const typeBoxes = TYPES.filter(([t]) => byType[t]).map(([t, l]) => `<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="count_${t}" style="width:auto"${CNT.has(t) ? " checked" : ""}>${l} <span class="flat">${usd(byType[t])}</span></label>`).join("");
+  // which accounts count: everything except goal.skip (default: 529s and bank accounts)
+  const A = pfAccounts(), V = Object.fromEntries(A), names = A.map(x => x[0]);
+  const skip = new Set(Array.isArray(g.skip) ? g.skip : names.filter(a => ["edu", "bank"].includes(pfGroupOf(a))));
+  const on = a => !skip.has(a), start = sum(names.filter(on), a => V[a]);
+  const groups = PF_GROUPS.map(([k, n, sub]) => [k, n, sub, names.filter(a => pfGroupOf(a) === k)]).filter(x => x[3].length);
+  const nOn = names.filter(on).length;
+  const pickLbl = nOn === names.length ? "All accounts" : !nOn ? "No accounts" : (() => { const full = groups.filter(x => x[3].every(on)), part = groups.some(x => x[3].some(on) && !x[3].every(on));
+    return !part && full.length <= 3 ? full.map(x => x[1]).join(" + ") : `${nOn} of ${names.length} accounts`; })();
+  const goalMenu = `<label class="grp"><input type="checkbox" data-gg="all"${nOn === names.length ? " checked" : ""}${nOn && nOn < names.length ? ' data-ind="1"' : ""}>All accounts<span class="amt">${usd(sum(names, a => V[a]))}</span></label><hr>
+    <div class="hd">Groups</div>` + groups.map(([k, n, sub, L]) => { const c = L.filter(on).length;
+      return `<label class="grp"><input type="checkbox" data-gg="${k}"${c === L.length ? " checked" : ""}${c && c < L.length ? ' data-ind="1"' : ""}>${esc(n)}${sub ? ` <span class="flat" style="font-weight:400">${esc(sub)}</span>` : ""}<span class="amt">${usd(sum(L, a => V[a]))}</span></label>`; }).join("") +
+    `<hr><div class="hd">Accounts</div>` + A.map(([a, v]) => `<label><input type="checkbox" data-ga="${esc(a)}"${on(a) ? " checked" : ""}>${esc(a)}<span class="amt">${usd(v)}</span></label>`).join("") +
+    `<hr><div style="display:flex;justify-content:flex-end;padding:2px 6px"><button class="link" id="goalDone">Done</button></div>`;
   // unvested stock: after the RSU tax estimate, at today's price, counted in the year it vests
   const px = {}; DATA.positions.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
   const vestByYear = {}, rate = DATA.rsu_rate || 0.35;
@@ -1360,7 +1368,8 @@ function renderGoal() {
   if (P.reach != null) c += `<line x1="${X(P.reach)}" x2="${X(P.reach)}" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--up-fill)" stroke-dasharray="3 3"/><text x="${X(P.reach) + 5}" y="${m.t + 12}" font-size="11.5" fill="var(--up)">covered at ${P.reach}</text>`;
   pts.forEach(p => { if (p.age % 5 === 0) c += `<text x="${X(p.age)}" y="${Hh - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${p.age}</text>`; });
   const k = (l, v, s) => `<div><div class="lbl">${l}</div><div class="num">${v}</div><div class="sub">${s}</div></div>`;
-  el.innerHTML = `<h2>Retirement goal <span class="meta">in today's dollars · ${TYPES.filter(([t]) => CNT.has(t) && byType[t]).map(([, l]) => l.split(" ")[0].replace(",", "")).join(", ")}${g.include_unvested ? " + unvested stock" : ""}</span></h2>
+  el.innerHTML = `<h2>Retirement goal <span class="meta">in today's dollars</span></h2>
+    <div class="pf-ctl" style="margin:4px 0 10px;display:flex;align-items:center;gap:10px"><span class="flat" style="font-size:13px">Counting</span><div class="pf-pick" id="goalPick"><button type="button" id="goalPickBtn">${esc(pickLbl)} ▾</button><div class="pf-menu" id="goalMenu"${goalMenuOpen ? "" : " hidden"}>${goalMenu}</div></div>${g.include_unvested ? `<span class="flat" style="font-size:13px">+ unvested stock</span>` : ""}</div>
     <div class="pf-big pf-big4">
       ${k("Needed", usd(P.need), `${usd(g.monthly_spend)}/month at a ${g.swr_pct}% withdrawal rate`)}
       ${k("Covered today", `${(start / P.need * 100).toFixed(0)}%`, `${usd(start)} now${unv && g.include_unvested ? ` · + ${usd(unv)} unvested after tax` : ""}`)}
@@ -1371,7 +1380,6 @@ function renderGoal() {
     <h3 class="sub" style="margin-top:10px">If you change one thing</h3><div class="pf-big" style="grid-template-columns:repeat(3,1fr)">${wi}</div>
     <h3 class="sub" style="margin-top:12px">Your assumptions</h3>
     <form id="goalForm" class="su-form">
-      <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 18px"><span class="lbl" style="flex-basis:100%">Count toward retirement</span>${typeBoxes}</div>
       <label>Monthly spending in retirement<input name="monthly_spend" inputmode="decimal" value="${g.monthly_spend}"></label>
       <label>Year you were born<input name="birth_year" inputmode="numeric" value="${g.birth_year}"></label>
       <label>Saving per month<input name="contrib_monthly" inputmode="decimal" value="${g.contrib_monthly}"></label>
@@ -1385,9 +1393,21 @@ function renderGoal() {
       Spending should include tax on withdrawals: IRA and 401(k) money is taxed as income when you take it out. A 3.5–4% withdrawal rate is the usual rule of thumb for a 30+ year retirement. Not financial advice – a planning estimate.</p>`;
   const f = $("#goalForm");
   f.onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(f)); b.include_unvested = f.include_unvested.checked;
-    b.count = TYPES.map(([t]) => t).filter(t => f["count_" + t] ? f["count_" + t].checked : CNT.has(t)); Object.keys(b).filter(k => k.startsWith("count_")).forEach(k => delete b[k]);
     try { DATA.settings.goal = await api("/api/goal", b); document.activeElement.blur(); renderGoal(); } catch (err) { alert("Couldn't save: " + err.message); } };
+  const menu = $("#goalMenu");
+  menu.querySelectorAll('input[data-ind="1"]').forEach(i => i.indeterminate = true);
+  menu.onclick = e => e.stopPropagation();
+  $("#goalPickBtn").onclick = e => { e.stopPropagation(); goalMenuOpen = !goalMenuOpen; menu.hidden = !goalMenuOpen; };
+  $("#goalDone").onclick = () => { goalMenuOpen = false; menu.hidden = true; };
+  const setSkip = fn => { fn(); const s = [...skip]; DATA.settings.goal = { ...(DATA.settings.goal || {}), skip: s }; document.activeElement.blur(); renderGoal();
+    api("/api/goal", { skip: s }).catch(err => alert("Couldn't save: " + err.message)); };
+  menu.querySelectorAll("input[data-gg]").forEach(i => i.onchange = () => setSkip(() => {
+    const L = i.dataset.gg === "all" ? names : groups.find(x => x[0] === i.dataset.gg)[3];
+    if (L.every(on)) L.forEach(a => skip.add(a)); else L.forEach(a => skip.delete(a)); }));
+  menu.querySelectorAll("input[data-ga]").forEach(i => i.onchange = () => setSkip(() => { const a = i.dataset.ga; skip.has(a) ? skip.delete(a) : skip.add(a); }));
 }
+let goalMenuOpen = false;
+document.addEventListener("click", () => { if (goalMenuOpen) { goalMenuOpen = false; const m = $("#goalMenu"); if (m) m.hidden = true; } });
 
 // ======================= returns strip (Holdings)
 function renderReturns(P) {
