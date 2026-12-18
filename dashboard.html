@@ -1331,9 +1331,13 @@ function goalProject(g, start, vestByYear, ageNow) {
 }
 function renderGoal() {
   const el = $("#goalCard"); if (!el || el.contains(document.activeElement)) return;
-  const g = { monthly_spend: 15000, birth_year: 1979, return_pct: 7, inflation_pct: 2.5, contrib_monthly: 5000, swr_pct: 3.75, include_unvested: true, ...(DATA.settings.goal || {}) };
+  const g = { monthly_spend: 15000, birth_year: 1979, return_pct: 7, inflation_pct: 2.5, contrib_monthly: 5000, swr_pct: 3.75, include_unvested: true, count: ["taxable", "deferred", "taxfree"], ...(DATA.settings.goal || {}) };
   const EX = new Set(DATA.settings?.excluded || []), year = +DATA.today.slice(0, 4), ageNow = year - g.birth_year;
-  const start = sum(DATA.positions.filter(p => !EX.has(p.account)), p => p.value);
+  const AT = DATA.account_types || {}, CNT = new Set(g.count || []), byType = {};
+  DATA.positions.filter(p => !EX.has(p.account)).forEach(p => { const t = AT[p.account] || "taxable"; byType[t] = (byType[t] || 0) + p.value; });
+  const start = sum(Object.entries(byType).filter(([t]) => CNT.has(t)), ([, v]) => v);
+  const TYPES = [["taxable", "Brokerage, stock plans & CDs"], ["deferred", "401(k) & traditional IRA"], ["taxfree", "Roth IRA & HSA"], ["bank", "Checking & savings"], ["edu", "529 college savings"]];
+  const typeBoxes = TYPES.filter(([t]) => byType[t]).map(([t, l]) => `<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="count_${t}" style="width:auto"${CNT.has(t) ? " checked" : ""}>${l} <span class="flat">${usd(byType[t])}</span></label>`).join("");
   // unvested stock: after the RSU tax estimate, at today's price, counted in the year it vests
   const px = {}; DATA.positions.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
   const vestByYear = {}, rate = DATA.rsu_rate || 0.35;
@@ -1356,7 +1360,7 @@ function renderGoal() {
   if (P.reach != null) c += `<line x1="${X(P.reach)}" x2="${X(P.reach)}" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--up-fill)" stroke-dasharray="3 3"/><text x="${X(P.reach) + 5}" y="${m.t + 12}" font-size="11.5" fill="var(--up)">covered at ${P.reach}</text>`;
   pts.forEach(p => { if (p.age % 5 === 0) c += `<text x="${X(p.age)}" y="${Hh - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${p.age}</text>`; });
   const k = (l, v, s) => `<div><div class="lbl">${l}</div><div class="num">${v}</div><div class="sub">${s}</div></div>`;
-  el.innerHTML = `<h2>Retirement goal <span class="meta">in today's dollars · your portfolio, savings${g.include_unvested ? " and unvested stock" : ""}</span></h2>
+  el.innerHTML = `<h2>Retirement goal <span class="meta">in today's dollars · ${TYPES.filter(([t]) => CNT.has(t) && byType[t]).map(([, l]) => l.split(" ")[0].replace(",", "")).join(", ")}${g.include_unvested ? " + unvested stock" : ""}</span></h2>
     <div class="pf-big pf-big4">
       ${k("Needed", usd(P.need), `${usd(g.monthly_spend)}/month at a ${g.swr_pct}% withdrawal rate`)}
       ${k("Covered today", `${(start / P.need * 100).toFixed(0)}%`, `${usd(start)} now${unv && g.include_unvested ? ` · + ${usd(unv)} unvested after tax` : ""}`)}
@@ -1367,6 +1371,7 @@ function renderGoal() {
     <h3 class="sub" style="margin-top:10px">If you change one thing</h3><div class="pf-big" style="grid-template-columns:repeat(3,1fr)">${wi}</div>
     <h3 class="sub" style="margin-top:12px">Your assumptions</h3>
     <form id="goalForm" class="su-form">
+      <div style="flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 18px"><span class="lbl" style="flex-basis:100%">Count toward retirement</span>${typeBoxes}</div>
       <label>Monthly spending in retirement<input name="monthly_spend" inputmode="decimal" value="${g.monthly_spend}"></label>
       <label>Year you were born<input name="birth_year" inputmode="numeric" value="${g.birth_year}"></label>
       <label>Saving per month<input name="contrib_monthly" inputmode="decimal" value="${g.contrib_monthly}"></label>
@@ -1380,6 +1385,7 @@ function renderGoal() {
       Spending should include tax on withdrawals: IRA and 401(k) money is taxed as income when you take it out. A 3.5–4% withdrawal rate is the usual rule of thumb for a 30+ year retirement. Not financial advice – a planning estimate.</p>`;
   const f = $("#goalForm");
   f.onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(f)); b.include_unvested = f.include_unvested.checked;
+    b.count = TYPES.map(([t]) => t).filter(t => f["count_" + t] ? f["count_" + t].checked : CNT.has(t)); Object.keys(b).filter(k => k.startsWith("count_")).forEach(k => delete b[k]);
     try { DATA.settings.goal = await api("/api/goal", b); document.activeElement.blur(); renderGoal(); } catch (err) { alert("Couldn't save: " + err.message); } };
 }
 

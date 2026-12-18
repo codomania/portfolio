@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 116
+VERSION = 117
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1953,6 +1953,8 @@ def save_goal(b):
             g[k] = int(v) if k == "birth_year" else v
     if "include_unvested" in b:
         g["include_unvested"] = bool(b["include_unvested"])
+    if isinstance(b.get("count"), list):
+        g["count"] = [t for t in b["count"] if t in ("taxable", "deferred", "taxfree", "bank", "edu")]
     save_settings(s)
     return g
 
