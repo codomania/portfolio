@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 115
+VERSION = 116
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -500,7 +500,9 @@ def load_settings():
     s["alerts"] = {**alerts_mod.DEFAULTS, **(s.get("alerts") or {})}
     s.setdefault("harvests", [])
     s.setdefault("todos", [])
-    s.setdefault("grants", [])          # [{id, symbol, name, vests: [{date, units}]}] – unvested stock, not in net worth
+    s.setdefault("grants", [])
+    s.setdefault("goal", dict(monthly_spend=15000, birth_year=1979, return_pct=7.0, inflation_pct=2.5, contrib_monthly=5000,
+                              swr_pct=3.75, include_unvested=True))          # [{id, symbol, name, vests: [{date, units}]}] – unvested stock, not in net worth
     s["tax"] = {**dict(filing="mfj", other_income=None, deduction=None, state_rate=0, year=date.today().year),
                 **(s.get("tax") or {})}
     s.setdefault("tlh_accounts", {})
@@ -1939,6 +1941,21 @@ def grant_action(b):
     save_settings(s)
     return s["grants"]
 
+def save_goal(b):
+    s = load_settings()
+    g = s["goal"]
+    lim = dict(monthly_spend=(0, 1e6), birth_year=(1930, 2010), return_pct=(-5, 20), inflation_pct=(0, 15), contrib_monthly=(0, 1e6), swr_pct=(1, 10))
+    for k, (lo, hi) in lim.items():
+        if b.get(k) not in (None, ""):
+            v = num(b[k])
+            if v is None or not lo <= v <= hi:
+                raise ValueError(f"{k.replace('_', ' ')} must be between {lo:g} and {hi:g}")
+            g[k] = int(v) if k == "birth_year" else v
+    if "include_unvested" in b:
+        g["include_unvested"] = bool(b["include_unvested"])
+    save_settings(s)
+    return g
+
 def todo_action(b):
     s = load_settings()
     for t in s["todos"]:
@@ -2702,6 +2719,8 @@ def _post(self):
             res = alert_action(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/health_mute":
             res = health_mute(json.loads(_json_body(self) or b"{}"))
+        elif u.path == "/api/goal":
+            res = save_goal(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/grants":
             res = grant_action(json.loads(_json_body(self) or b"{}"))
         elif u.path == "/api/todo":

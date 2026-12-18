@@ -280,6 +280,10 @@ td.up .two small, td.down .two small { color: inherit; opacity: .8; }
 .hl.ok .hl-i { color: var(--up); } .hl.warn .hl-i { color: var(--down); }
 .hl-a { font-weight: 600; font-size: 14px; } .hl-n { font-size: 12.5px; color: var(--ink2); margin-top: 1px; } .hl-x { font-size: 12.5px; color: var(--down); margin-top: 2px; }
 .hl-all summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 8px 0 2px; }
+.mv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; } @media (max-width: 800px) { .mv-grid { grid-template-columns: 1fr; } }
+.mv-r { display: grid; grid-template-columns: 120px 1fr 110px; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.mv-s { display: flex; align-items: center; gap: 6px; } .mv-bar { height: 8px; background: var(--mid); border-radius: 4px; overflow: hidden; } .mv-bar i { display: block; height: 100%; border-radius: 4px; }
+.mv-v { text-align: right; display: flex; flex-direction: column; line-height: 1.2; } .mv-v small { font-size: 11.5px; opacity: .85; }
 .pf-pick { position: relative; }
 .pf-pick > button { font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); min-width: 240px; text-align: left; cursor: pointer; }
 .pf-menu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 8px; min-width: 340px; max-width: calc(100vw - 24px); max-height: 440px; overflow: auto; }
@@ -471,6 +475,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <a href="#/ladder" data-nav="ladder"><i>▥</i>Bonds, CDs &amp; Cash</a>
   <a href="#/performance" data-nav="performance"><i>↗</i>Performance</a>
   <a href="#/awards" data-nav="awards"><i>▲</i>Stock awards</a>
+  <a href="#/goal" data-nav="goal"><i>◇</i>Retirement goal</a>
   <div class="grp">Plan</div>
   <a href="#/invest" data-nav="invest"><i>+</i>Invest</a>
   <div class="grp">Taxes</div>
@@ -562,6 +567,8 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
     <div class="card" id="pfSectors"></div>
   </section>
   <section class="card" id="pfFlows" data-view="performance" style="margin-bottom:12px"></section>
+  <section class="card" id="pfMovers" data-view="performance" style="margin-bottom:12px"></section>
+  <section class="card" id="goalCard" data-view="goal" style="margin-bottom:12px"></section>
 
   <section class="card" data-view="holdings">
     <div class="stress-head" style="margin-bottom:10px">
@@ -874,6 +881,7 @@ function render() {
   renderUnvested(P);
   renderAwardsChart();
   renderAwardEditor();
+  renderGoal();
   if (groupMode === "account") drawByAccount(P, total, extLbl === "Pre-market" ? extLbl : null, dayLbl); else drawTable(hs, extLbl, dayLbl);
   if (groupMode === "account" || retPeriod === "1D") $("#holdMeta").textContent = groupMode === "account" ? "grouped by account — click an account to open it" : "combined across accounts — click a holding for details";
   $("#expandAll").hidden = groupMode !== "account";
@@ -1273,6 +1281,106 @@ function renderAwardEditor() {
     if (!confirm(`Remove award ${b.dataset.del}? Its vest dates leave the chart and calendar.`)) return;
     try { DATA.settings.grants = await api("/api/grants", { action: "delete", id: b.dataset.del }); load(); } catch (e) { alert("Couldn't remove: " + e.message); }
   });
+}
+
+// ======================= best & worst holdings over the Performance page's range
+const _pfMovCache = {};
+async function renderPfMovers() {
+  const el = $("#pfMovers"); if (!el) return;
+  const key = { "30": "1M", "91": "3M", ytd: "YTD", "365": "1Y", all: "1Y" }[pfRange];
+  let ref = key ? ((DATA.refpx || {})[key] || {}) : {}, to = null;
+  let label = { "1M": "last month", "3M": "last 3 months", YTD: "this year", "1Y": "last 12 months" }[key] || "";
+  if (pfRange === "all") label = "last 12 months";
+  const head = h => `<h2>Best &amp; worst holdings <span class="meta">${h} · ${esc(pfLabel())} · price change on the shares you hold today</span></h2>`;
+  if (pfRange === "custom") {
+    const [f, t] = pfWindow(), k = f + "|" + t;
+    if (f === "0000") { el.innerHTML = head("pick a start date") ; return; }
+    if (_pfMovCache[k] === undefined) {
+      el.innerHTML = head(`${fmtDate(f)} – ${fmtDate(t)}`) + `<div class="empty">Loading prices…</div>`;
+      try { _pfMovCache[k] = await fetch(`/api/refprices?from=${f}${t < DATA.today ? "&to=" + t : ""}`).then(r => r.json()); } catch (e) { _pfMovCache[k] = {}; }
+    }
+    ref = _pfMovCache[k].from || {}; to = _pfMovCache[k].to || null; label = `${fmtDate(f)} – ${fmtDate(t)}`;
+  }
+  const H = {};
+  DATA.positions.forEach(p => { if (p.cash || !pfMine(p.account)) return;
+    const h = (H[p.symbol] ??= { symbol: p.symbol, name: p.name, qty: 0, value: 0, price: p.price }); h.qty += p.qty || 0; h.value += p.value; });
+  const R = Object.values(H).map(h => { const p0 = ref[h.symbol], p1 = (to && to[h.symbol]) || h.price;
+    return p0 && p1 ? { ...h, amt: h.qty * (p1 - p0), pct: (p1 / p0 - 1) * 100 } : null; }).filter(Boolean);
+  if (!R.length) { el.innerHTML = head(label) + `<div class="empty">No price history for this range yet.</div>`; return; }
+  const best = R.filter(r => r.amt > 0).sort((a, b) => b.amt - a.amt).slice(0, 5), worst = R.filter(r => r.amt < 0).sort((a, b) => a.amt - b.amt).slice(0, 5);
+  const mx = Math.max(1, ...best.concat(worst).map(r => Math.abs(r.amt)));
+  const list = (L, up) => L.length ? L.map(r => `<div class="mv-r" data-sym="${esc(r.symbol)}" title="${esc(r.name || r.symbol)}">
+      <span class="mv-s">${symBadge(r.symbol, 22)} <b>${esc(r.symbol)}</b></span>
+      <span class="mv-bar"><i style="width:${(Math.abs(r.amt) / mx * 100).toFixed(1)}%;background:${up ? "var(--up-fill)" : "var(--down-fill)"}"></i></span>
+      <span class="mv-v ${up ? "up" : "down"}"><b>${sgn(r.amt)}</b><small>${pct(r.pct)}</small></span></div>`).join("") : `<div class="flat" style="padding:6px 0">None in this range.</div>`;
+  el.innerHTML = head(label) + `<div class="mv-grid"><div><h3 class="sub">Gained the most</h3>${list(best, true)}</div><div><h3 class="sub">Lost the most</h3>${list(worst, false)}</div></div>
+    <p class="hint">Ranked by dollars, not percent: a big move on a small holding matters less than a small move on your largest. Click one for its details.</p>`;
+  el.querySelectorAll(".mv-r").forEach(r => r.onclick = () => openHolding(r.dataset.sym));
+}
+
+// ======================= retirement goal: what you need, what you have, when it's covered (today's dollars)
+function goalProject(g, start, vestByYear, ageNow) {
+  const r = (g.return_pct - g.inflation_pct) / 100, need = g.monthly_spend * 12 / (g.swr_pct / 100);
+  let bal = start, reach = null; const pts = [];
+  for (let y = 0; y <= 95 - ageNow; y++) {
+    pts.push({ age: ageNow + y, bal });
+    if (reach === null && bal >= need) reach = ageNow + y;
+    bal = bal * (1 + r) + g.contrib_monthly * 12 + (g.include_unvested ? (vestByYear[y] || 0) : 0);
+  }
+  return { need, reach, pts };
+}
+function renderGoal() {
+  const el = $("#goalCard"); if (!el || el.contains(document.activeElement)) return;
+  const g = { monthly_spend: 15000, birth_year: 1979, return_pct: 7, inflation_pct: 2.5, contrib_monthly: 5000, swr_pct: 3.75, include_unvested: true, ...(DATA.settings.goal || {}) };
+  const EX = new Set(DATA.settings?.excluded || []), year = +DATA.today.slice(0, 4), ageNow = year - g.birth_year;
+  const start = sum(DATA.positions.filter(p => !EX.has(p.account)), p => p.value);
+  // unvested stock: after the RSU tax estimate, at today's price, counted in the year it vests
+  const px = {}; DATA.positions.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
+  const vestByYear = {}, rate = DATA.rsu_rate || 0.35;
+  (DATA.settings.grants || []).forEach(gr => (gr.vests || []).forEach(v => { if (v.date >= DATA.today) { const y = +v.date.slice(0, 4) - year;
+    vestByYear[y] = (vestByYear[y] || 0) + v.units * (px[gr.symbol] || 0) * (1 - rate); } }));
+  const unv = sum(Object.values(vestByYear), v => v);
+  const P = goalProject(g, start, vestByYear, ageNow), at = a => (P.pts.find(p => p.age === a) || {}).bal;
+  const whatIf = d => { const q = goalProject({ ...g, ...d }, start, vestByYear, ageNow); return q.reach == null ? null : (P.reach == null ? null : P.reach - q.reach); };
+  const wi = [["Save $1,000/month more", { contrib_monthly: g.contrib_monthly + 1000 }], ["Spend 10% less", { monthly_spend: g.monthly_spend * 0.9 }], ["Earn 1% more a year", { return_pct: g.return_pct + 1 }]]
+    .map(([l, d]) => { const n = whatIf(d); return `<div><div class="lbl">${l}</div><div class="num" style="font-size:18px">${n == null ? "—" : n <= 0 ? "under a year sooner" : `${n} year${n === 1 ? "" : "s"} sooner`}</div></div>`; }).join("");
+  // chart: projected portfolio (today's dollars) with the target line
+  const W = 900, Hh = 230, m = { l: 62, r: 16, t: 16, b: 28 }, pts = P.pts.filter(p => p.age <= Math.max(70, (P.reach || 0) + 3));
+  const hi = Math.max(P.need * 1.15, ...pts.map(p => p.bal)), X = a => m.l + (a - ageNow) / (pts[pts.length - 1].age - ageNow) * (W - m.l - m.r), Y = v => m.t + (1 - v / hi) * (Hh - m.t - m.b);
+  const fm = v => mny(v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : "$" + Math.round(v / 1000) + "k");
+  let c = "";
+  for (let i = 0; i <= 4; i++) { const v = hi * i / 4; c += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${fm(v)}</text>`; }
+  const d = pts.map((p, i) => (i ? "L" : "M") + X(p.age).toFixed(1) + "," + Y(p.bal).toFixed(1)).join("");
+  c += `<path d="${d} L${X(pts[pts.length - 1].age)},${Y(0)} L${X(ageNow)},${Y(0)}Z" fill="var(--c1)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--c1)" stroke-width="2.2"/>`;
+  c += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(P.need)}" y2="${Y(P.need)}" stroke="var(--c2)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${W - m.r}" y="${Y(P.need) - 6}" text-anchor="end" font-size="11.5" fill="var(--c2)">needed ${fm(P.need)}</text>`;
+  if (P.reach != null) c += `<line x1="${X(P.reach)}" x2="${X(P.reach)}" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--up-fill)" stroke-dasharray="3 3"/><text x="${X(P.reach) + 5}" y="${m.t + 12}" font-size="11.5" fill="var(--up)">covered at ${P.reach}</text>`;
+  pts.forEach(p => { if (p.age % 5 === 0) c += `<text x="${X(p.age)}" y="${Hh - 8}" text-anchor="middle" font-size="11" fill="var(--muted)">${p.age}</text>`; });
+  const k = (l, v, s) => `<div><div class="lbl">${l}</div><div class="num">${v}</div><div class="sub">${s}</div></div>`;
+  el.innerHTML = `<h2>Retirement goal <span class="meta">in today's dollars · your portfolio, savings${g.include_unvested ? " and unvested stock" : ""}</span></h2>
+    <div class="pf-big pf-big4">
+      ${k("Needed", usd(P.need), `${usd(g.monthly_spend)}/month at a ${g.swr_pct}% withdrawal rate`)}
+      ${k("Covered today", `${(start / P.need * 100).toFixed(0)}%`, `${usd(start)} now${unv && g.include_unvested ? ` · + ${usd(unv)} unvested after tax` : ""}`)}
+      ${k("Covered at age", P.reach == null ? "not by 95" : P.reach <= ageNow ? "already" : `${P.reach}`, P.reach != null && P.reach > ageNow ? `in ${P.reach - ageNow} years (${year + P.reach - ageNow})` : "")}
+      ${k("At 62", usd(at(62) || 0), at(62) ? `supports about ${usd(at(62) * g.swr_pct / 100 / 12)}/month` : "")}
+    </div>
+    <div class="histwrap"><svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block" role="img" aria-label="Projected portfolio">${c}</svg></div>
+    <h3 class="sub" style="margin-top:10px">If you change one thing</h3><div class="pf-big" style="grid-template-columns:repeat(3,1fr)">${wi}</div>
+    <h3 class="sub" style="margin-top:12px">Your assumptions</h3>
+    <form id="goalForm" class="su-form">
+      <label>Monthly spending in retirement<input name="monthly_spend" inputmode="decimal" value="${g.monthly_spend}"></label>
+      <label>Year you were born<input name="birth_year" inputmode="numeric" value="${g.birth_year}"></label>
+      <label>Saving per month<input name="contrib_monthly" inputmode="decimal" value="${g.contrib_monthly}"></label>
+      <label>Return per year (%)<input name="return_pct" inputmode="decimal" value="${g.return_pct}"></label>
+      <label>Inflation (%)<input name="inflation_pct" inputmode="decimal" value="${g.inflation_pct}"></label>
+      <label>Withdrawal rate (%)<input name="swr_pct" inputmode="decimal" value="${g.swr_pct}"></label>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="include_unvested" style="width:auto"${g.include_unvested ? " checked" : ""}>Count unvested stock</label>
+      <button class="primary" type="submit">Update</button>
+    </form>
+    <p class="hint">Grows your current portfolio by the return minus inflation, adds what you save each month${g.include_unvested ? " and each RSU vest after the tax estimate (at today's price)" : ""}, and checks when it reaches spending × 12 ÷ withdrawal rate.
+      Spending should include tax on withdrawals: IRA and 401(k) money is taxed as income when you take it out. A 3.5–4% withdrawal rate is the usual rule of thumb for a 30+ year retirement. Not financial advice – a planning estimate.</p>`;
+  const f = $("#goalForm");
+  f.onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(f)); b.include_unvested = f.include_unvested.checked;
+    try { DATA.settings.goal = await api("/api/goal", b); document.activeElement.blur(); renderGoal(); } catch (err) { alert("Couldn't save: " + err.message); } };
 }
 
 // ======================= returns strip (Holdings)
@@ -2150,6 +2258,7 @@ function pfCombine(by) {
 }
 
 function renderPfFlows() {
+  renderPfMovers();
   const el = $("#pfFlows"), [from, to] = pfWindow(), mine = pfMine, fd = d => fmtDate(d);
   // everything that changed the balance other than market moves: value change minus investment gain
   const hp = historyPoints(pfSel).filter(p => p.date >= from && p.date <= to);
@@ -2359,11 +2468,11 @@ $("#drBg").onclick = closeHolding;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#drawer").hidden) closeHolding(); });
 
 // ---- navigation (hash routes: #overview, #holdings, #yearend …)
-const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "performance", "awards", "invest", "taxyear", "setup"];
+const VIEWS = ["overview", "alerts", "holdings", "allocation", "ladder", "performance", "awards", "goal", "invest", "taxyear", "setup"];
 const OLD = { rebal: "invest", tlh: "taxyear", harvest: "taxyear", proj: "overview", histpane: "performance", expo: "allocation",      // old links & bookmarks
   accounts: "holdings", exposure: "allocation", location: "allocation", stress: "allocation", rebalance: "invest", newcash: "invest",
   projection: "overview", income: "performance", gains: "taxyear", yearend: "taxyear" };
-const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance", "awards"] };
+const GROUPS = { Portfolio: ["holdings", "allocation", "ladder", "performance", "awards", "goal"] };
 let VIEW = "overview";
 function openDrawer(pane) { location.hash = "/" + (OLD[pane] || pane); }
 const route = () => location.hash.replace(/^#\/?/, "");      // older links inside panes
