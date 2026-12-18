@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 118
+VERSION = 119
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1944,13 +1944,13 @@ def grant_action(b):
 def save_goal(b):
     s = load_settings()
     g = s["goal"]
-    lim = dict(monthly_spend=(0, 1e6), birth_year=(1930, 2010), return_pct=(-5, 20), inflation_pct=(0, 15), contrib_monthly=(0, 1e6), swr_pct=(1, 10))
+    lim = dict(monthly_spend=(0, 1e6), birth_year=(1930, 2010), return_pct=(-5, 20), inflation_pct=(0, 15), contrib_monthly=(0, 1e6), swr_pct=(1, 10), retire_age=(30, 90))
     for k, (lo, hi) in lim.items():
         if b.get(k) not in (None, ""):
             v = num(b[k])
             if v is None or not lo <= v <= hi:
                 raise ValueError(f"{k.replace('_', ' ')} must be between {lo:g} and {hi:g}")
-            g[k] = int(v) if k == "birth_year" else v
+            g[k] = int(v) if k in ("birth_year", "retire_age") else v
     if "include_unvested" in b:
         g["include_unvested"] = bool(b["include_unvested"])
     if isinstance(b.get("skip"), list):
