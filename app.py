@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 120
+VERSION = 121
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1944,7 +1944,7 @@ def grant_action(b):
 def save_goal(b):
     s = load_settings()
     g = s["goal"]
-    lim = dict(monthly_spend=(0, 1e6), birth_year=(1930, 2010), return_pct=(-5, 20), inflation_pct=(0, 15), contrib_monthly=(0, 1e6), swr_pct=(1, 10), retire_age=(30, 90), ss_monthly=(0, 50000), ss_age=(62, 70))
+    lim = dict(monthly_spend=(0, 1e6), birth_year=(1930, 2010), return_pct=(-5, 20), return_ret_pct=(-5, 20), inflation_pct=(0, 15), contrib_monthly=(0, 1e6), swr_pct=(1, 10), retire_age=(30, 90), ss_monthly=(0, 50000), ss_age=(62, 70))
     for k, (lo, hi) in lim.items():
         if b.get(k) not in (None, ""):
             v = num(b[k])

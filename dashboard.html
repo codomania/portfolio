@@ -1322,6 +1322,7 @@ async function renderPfMovers() {
 function goalProject(g, start, vestByYear, ageNow) {
   // save until retire_age, then withdraw monthly_spend each year; all in today's dollars (return minus inflation)
   const r = (g.return_pct - g.inflation_pct) / 100, ra = g.retire_age, ss = +g.ss_monthly || 0;
+  const r2 = ((g.return_ret_pct ?? g.return_pct) - g.inflation_pct) / 100;  // usually lower: more bonds once retired
   const need = Math.max(0, g.monthly_spend - ss) * 12 / (g.swr_pct / 100), take = age => Math.max(0, g.monthly_spend - (age >= g.ss_age ? ss : 0)) * 12;
   const vest = y => g.include_unvested ? (vestByYear[y] || 0) : 0;
   let bal = start, reach = null, runout = null, atRet = null; const pts = [];
@@ -1330,7 +1331,7 @@ function goalProject(g, start, vestByYear, ageNow) {
     if (age === ra) atRet = bal;
     pts.push({ age, bal: Math.max(0, bal) });
     if (age >= ra && bal <= 0 && runout === null) runout = age;
-    bal = age < ra ? bal * (1 + r) + g.contrib_monthly * 12 + vest(y) : bal * (1 + r) - take(age);
+    bal = age < ra ? bal * (1 + r) + g.contrib_monthly * 12 + vest(y) : bal * (1 + r2) - take(age);
   }
   if (ra <= ageNow) atRet = start;
   // earliest age the balance alone could cover spending at the withdrawal rate, if you kept saving
@@ -1361,10 +1362,12 @@ function renderGoal() {
   (DATA.settings.grants || []).forEach(gr => (gr.vests || []).forEach(v => { if (v.date >= DATA.today) { const y = +v.date.slice(0, 4) - year;
     vestByYear[y] = (vestByYear[y] || 0) + v.units * (px[gr.symbol] || 0) * (1 - rate); } }));
   const unv = sum(Object.values(vestByYear), v => v);
+  const rr = g.return_ret_pct ?? g.return_pct;
+  const Bad = goalProject({ ...g, return_pct: g.return_pct - 2, return_ret_pct: rr - 2 }, start, vestByYear, ageNow);
   const P = goalProject(g, start, vestByYear, ageNow), at = a => (P.pts.find(p => p.age === a) || {}).bal;
   const lastsTxt = q => q.runout == null ? "past 100" : `age ${q.runout}`;
   const wi = [["Save $1,000/month more", { contrib_monthly: g.contrib_monthly + 1000 }], ["Spend 10% less", { monthly_spend: g.monthly_spend * 0.9 }], ["Earn 1% more a year", { return_pct: g.return_pct + 1 }], [`Retire at ${g.retire_age + 3}`, { retire_age: g.retire_age + 3 }]]
-    .map(([l, d]) => { const q = goalProject({ ...g, ...d }, start, vestByYear, ageNow);
+    .map(([l, d]) => { const q = goalProject({ ...g, return_ret_pct: rr, ...d, ...(d.return_pct ? { return_ret_pct: rr + 1 } : {}) }, start, vestByYear, ageNow);
       return `<div><div class="lbl">${l}</div><div class="num" style="font-size:18px">${q.runout == null ? "lasts past 100" : "lasts to age " + q.runout}</div><div class="sub">${usd(q.atRet || 0)} at ${d.retire_age || g.retire_age}</div></div>`; }).join("");
   // chart: projected portfolio (today's dollars) with the target line
   const W = 900, Hh = 230, m = { l: 62, r: 16, t: 16, b: 28 }, pts = P.pts.filter(p => p.age <= Math.min(100, Math.max(90, (P.runout || 0) + 3)));
@@ -1373,7 +1376,9 @@ function renderGoal() {
   let c = "";
   for (let i = 0; i <= 4; i++) { const v = hi * i / 4; c += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${fm(v)}</text>`; }
   const d = pts.map((p, i) => (i ? "L" : "M") + X(p.age).toFixed(1) + "," + Y(p.bal).toFixed(1)).join("");
-  c += `<path d="${d} L${X(pts[pts.length - 1].age)},${Y(0)} L${X(ageNow)},${Y(0)}Z" fill="var(--c1)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--c1)" stroke-width="2.2"/>`;
+  const Bp = Bad.pts.filter(p => p.age <= pts[pts.length - 1].age), dB = Bp.map((p, i) => (i ? "L" : "M") + X(p.age).toFixed(1) + "," + Y(p.bal).toFixed(1)).join("");
+  c += `<path d="${d} L${X(pts[pts.length - 1].age)},${Y(0)} L${X(ageNow)},${Y(0)}Z" fill="var(--c1)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--c1)" stroke-width="2.2"/><path d="${dB}" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  { const lp = Bp[Math.min(Bp.length - 1, Math.round(Bp.length * 0.8))]; c += `<text x="${X(lp.age)}" y="${Math.min(Y(lp.bal) + 16, Hh - m.b - 4)}" text-anchor="middle" font-size="11" fill="var(--muted)">2% lower returns</text>`; }
   c += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(P.need)}" y2="${Y(P.need)}" stroke="var(--c2)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${W - m.r}" y="${Y(P.need) - 6}" text-anchor="end" font-size="11.5" fill="var(--c2)">needed ${fm(P.need)}</text>`;
   if (g.retire_age > ageNow) c += `<line x1="${X(g.retire_age)}" x2="${X(g.retire_age)}" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--up-fill)" stroke-dasharray="3 3"/><text x="${X(g.retire_age) + 5}" y="${m.t + 12}" font-size="11.5" fill="var(--up)">retire at ${g.retire_age}</text>`;
   if (P.runout != null) c += `<line x1="${X(P.runout)}" x2="${X(P.runout)}" y1="${m.t}" y2="${Hh - m.b}" stroke="var(--down)" stroke-dasharray="3 3"/><text x="${X(P.runout) - 5}" y="${m.t + 12}" text-anchor="end" font-size="11.5" fill="var(--down)">runs out at ${P.runout}</text>`;
@@ -1384,7 +1389,7 @@ function renderGoal() {
     <div class="pf-big pf-big4">
       ${k("Today", usd(start), `${unv && g.include_unvested ? `+ ${usd(unv)} unvested after tax · ` : ""}saving ${usd(g.contrib_monthly)}/month`)}
       ${k(`At ${g.retire_age}`, usd(P.atRet || 0), `when you stop saving and start withdrawing`)}
-      ${k("Money lasts until", P.runout == null ? "past 100" : `age ${P.runout}`, `taking ${usd(g.monthly_spend)}/month from ${g.retire_age}${+g.ss_monthly ? `, ${usd(Math.max(0, g.monthly_spend - g.ss_monthly))} once Social Security starts at ${g.ss_age}` : ""}${P.runout != null ? ` · ${P.runout - Math.max(g.retire_age, ageNow)} years` : ""}`)}
+      ${k("Money lasts until", P.runout == null ? "past 100" : `age ${P.runout}`, `taking ${usd(g.monthly_spend)}/month from ${g.retire_age}${+g.ss_monthly ? `, ${usd(Math.max(0, g.monthly_spend - g.ss_monthly))} once Social Security starts at ${g.ss_age}` : ""}${P.runout != null ? ` · ${P.runout - Math.max(g.retire_age, ageNow)} years` : ""} · with 2% lower returns: ${Bad.runout == null ? "past 100" : `age ${Bad.runout}`}`)}
       ${k("Safe for life", P.reach == null ? "not by 100" : P.reach <= ageNow ? "already" : `at ${P.reach}`, `once you have ${usd(P.need)} (${g.swr_pct}% rule${+g.ss_monthly ? ", after Social Security" : ""}) · ${(start / P.need * 100).toFixed(0)}% today`)}
     </div>
     <div class="histwrap"><svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block" role="img" aria-label="Projected portfolio">${c}</svg></div>
@@ -1397,13 +1402,14 @@ function renderGoal() {
       <label>Social Security per month (both of you, today's $)<input name="ss_monthly" inputmode="decimal" value="${g.ss_monthly}"></label>
       <label>Social Security starts at (your age)<input name="ss_age" inputmode="numeric" value="${g.ss_age}"></label>
       <label>Saving per month<input name="contrib_monthly" inputmode="decimal" value="${g.contrib_monthly}"></label>
-      <label>Return per year (%)<input name="return_pct" inputmode="decimal" value="${g.return_pct}"></label>
+      <label>Return until retiring (%)<input name="return_pct" inputmode="decimal" value="${g.return_pct}"></label>
+      <label>Return once retired (%)<input name="return_ret_pct" inputmode="decimal" value="${rr}"></label>
       <label>Inflation (%)<input name="inflation_pct" inputmode="decimal" value="${g.inflation_pct}"></label>
       <label>Withdrawal rate (%)<input name="swr_pct" inputmode="decimal" value="${g.swr_pct}"></label>
       <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="include_unvested" style="width:auto"${g.include_unvested ? " checked" : ""}>Count unvested stock</label>
       <button class="primary" type="submit">Update</button>
     </form>
-    <p class="hint">Until you retire: grows the counted accounts by the return minus inflation and adds what you save each month${g.include_unvested ? " and each RSU vest after the tax estimate (at today's price)" : ""}. From then on: keeps growing it and takes out your monthly spending, and shows the age it hits zero. From the Social Security age, only spending minus Social Security comes out of the portfolio (find your estimates at ssa.gov/myaccount; they're in today's dollars). Everything is in today's dollars, so $15,000/month means today's buying power. "Safe for life" is when the balance reaches spending × 12 ÷ withdrawal rate – the point where it should last 30+ years.
+    <p class="hint">Until you retire: grows the counted accounts by the return minus inflation and adds what you save each month${g.include_unvested ? " and each RSU vest after the tax estimate (at today's price)" : ""}. From then on: keeps growing it and takes out your monthly spending, and shows the age it hits zero. From the Social Security age, only spending minus Social Security comes out of the portfolio (find your estimates at ssa.gov/myaccount; they're in today's dollars). Use a lower return once retired if you'll hold more bonds then. The dashed grey line is the same plan with both returns 2% lower – a rough bad-luck case. Everything is in today's dollars, so $15,000/month means today's buying power. "Safe for life" is when the balance reaches spending × 12 ÷ withdrawal rate – the point where it should last 30+ years.
       Spending should include tax on withdrawals: IRA and 401(k) money is taxed as income when you take it out. A 3.5–4% withdrawal rate is the usual rule of thumb for a 30+ year retirement. Not financial advice – a planning estimate.</p>`;
   const f = $("#goalForm");
   f.onsubmit = async e => { e.preventDefault(); const b = Object.fromEntries(new FormData(f)); b.include_unvested = f.include_unvested.checked;
