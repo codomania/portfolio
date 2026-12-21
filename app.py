@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 123
+VERSION = 125
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1923,8 +1923,16 @@ def grant_action(b):
         s["grants"] = [g for g in G if g["id"] != str(b.get("id"))]
     elif b.get("action") == "rename":
         lbl = re.sub(r"\s+", " ", str(b.get("label") or "")).strip()[:60]
+        ad = str(b.get("award_date") or "").strip()
+        if ad:
+            date.fromisoformat(ad)
         for g in G:
             if g["id"] == str(b.get("id")):
+                if "award_date" in b:
+                    if ad:
+                        g["award_date"] = ad
+                    else:
+                        g.pop("award_date", None)
                 if lbl:
                     g["label"] = lbl
                 else:
@@ -1946,8 +1954,9 @@ def grant_action(b):
         vests.sort(key=lambda v: v["date"])
         new = dict(id=gid, symbol=sym, name=g.get("name") or f"{sym} award {gid}", vests=vests)
         old = next((x for x in G if x["id"] == gid), None)
-        if old and old.get("label"):
-            new["label"] = old["label"]  # a re-paste keeps the name you gave it
+        for k in ("label", "award_date"):
+            if old and old.get(k):
+                new[k] = old[k]  # a re-paste keeps the name and date you gave it
         s["grants"] = [x for x in G if x["id"] != gid] + [new]
     save_settings(s)
     return s["grants"]
