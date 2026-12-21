@@ -1277,8 +1277,8 @@ function renderAwardEditor() {
   const row = ({ g, fut, un, tot, vested, val }) => { const open = awOpen.has(g.id);
     return `<tr class="aw-row" data-aw="${esc(g.id)}"><td><span class="caret">${open ? "▾" : "▸"}</span> ${g.award_date ? md(g.award_date) : "—"}</td>
       <td class="nm">${esc(awName(g))}${g.label ? `<div class="flat" style="font-size:11.5px">award ${esc(g.id)}</div>` : ""}</td><td>${esc(g.symbol)}</td>
-      <td>${tot.toLocaleString()}</td><td>${un.toLocaleString()}</td><td>${fut.length ? md(fut[0].date) : "—"}</td><td><b>${usd(val)}</b></td></tr>` +
-      (open ? `<tr class="aw-det"><td colspan="7"><div class="aw-detbox">
+      <td>${un.toLocaleString()}</td><td>${fut.length ? md(fut[0].date) : "—"}</td><td><b>${usd(val)}</b></td></tr>` +
+      (open ? `<tr class="aw-det"><td colspan="6"><div class="aw-detbox">
         <table class="dr-t"><thead><tr><td>Vest date</td><td>Shares</td><td>Value</td><td>After est. tax</td><td></td></tr></thead><tbody>${g.vests.map(v => { const done = v.date <= DATA.today, x = v.units * (px[g.symbol] || 0);
           return `<tr class="${done ? "flat" : ""}"><td>${md(v.date)}</td><td>${v.units.toLocaleString()}</td><td>${done ? "—" : usd(x)}</td><td>${done || !DATA.rsu_rate ? "—" : usd(x * (1 - DATA.rsu_rate))}</td><td>${done ? "vested" : ""}</td></tr>`; }).join("")}</tbody></table>
         <div class="aw-f" style="align-items:flex-end"><label>Name<input data-awname="${esc(g.id)}" value="${esc(g.label || "")}" placeholder="Award ${esc(g.id)}" maxlength="60"></label>
@@ -1286,8 +1286,8 @@ function renderAwardEditor() {
           <button data-awsave="${esc(g.id)}">Save</button><button class="link" data-del="${esc(g.id)}" style="margin-left:auto">Remove award</button></div></div></td></tr>` : ""); };
   const T = { tot: sum(S, x => x.tot), vested: sum(S, x => x.vested), un: sum(S, x => x.un), val: sum(S, x => x.val) };
   el.innerHTML = `<h2>Your awards <span class="meta">${G.length ? `${G.length} awards · ${awAt()}` : "none yet"}</span></h2>
-    ${G.length ? `<div style="overflow-x:auto"><table class="aw-t"><thead><tr><td>Award date</td><td>Name</td><td>Symbol</td><td>Granted</td><td>Unvested</td><td>Next vest</td><td>Unvested value</td></tr></thead>
-      <tbody>${S.map(row).join("")}</tbody><tfoot><tr><td colspan="3">Total</td><td>${T.tot.toLocaleString()}</td><td>${T.un.toLocaleString()}</td><td></td><td><b>${usd(T.val)}</b></td></tr></tfoot></table></div>` : ""}
+    ${G.length ? `<div style="overflow-x:auto"><table class="aw-t"><thead><tr><td>Award date</td><td>Name</td><td>Symbol</td><td>Unvested</td><td>Next vest</td><td>Unvested value</td></tr></thead>
+      <tbody>${S.map(row).join("")}</tbody><tfoot><tr><td colspan="3">Total</td><td>${T.un.toLocaleString()}</td><td></td><td><b>${usd(T.val)}</b></td></tr></tfoot></table></div>` : ""}
     <details class="aw-add"${G.length ? "" : " open"}><summary>Add or update an award</summary>
       <p class="hint">In Schwab's Equity Award Center, open the award's vesting schedule, select it and paste it below – one award or the whole page with several. Plain lines like <code>03/17/2027 224</code> work too. Pasting an award that's already here replaces it.</p>
       <div class="aw-f"><label>Symbol<input id="awSym" value="${esc((G[0] && G[0].symbol) || "NVDA")}" maxlength="8"></label>
