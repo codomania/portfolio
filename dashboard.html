@@ -539,6 +539,7 @@ tr.has-lots { cursor: pointer; } tr.lot-row td { font-size: 12.5px; padding-top:
   <div class="pf-ctl" data-view="awards">
     <div class="seg" id="awRange"><button data-r="91">3M</button><button data-r="182">6M</button><button data-r="365" class="on">1Y</button><button data-r="all">All</button><button data-r="custom">Custom</button></div>
     <span id="awCustom" hidden><input type="date" id="awFrom" aria-label="From"> – <input type="date" id="awTo" aria-label="To"></span>
+    <span style="margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px"><span class="flat">What if <span id="awPxSym">the stock</span> is $</span><input id="awPx" inputmode="decimal" placeholder="today's price" style="width:110px"><button class="link" id="awPxReset" hidden>Use today's</button></span>
   </div>
   <section class="card" id="awChart" data-view="awards" style="margin-bottom:12px"></section>
   <section class="card" id="unvested" data-view="awards" style="margin-bottom:12px"></section>
@@ -1141,7 +1142,7 @@ function renderUnvested(P) {
   G.forEach(g => (g.vests || []).forEach(v => { if (v.date >= DATA.today) V.push({ ...v, symbol: g.symbol, name: g.label || g.name || g.symbol }); }));
   if (!V.length) { el.innerHTML = `<h2>Unvested stock</h2><div class="empty">No upcoming vests recorded yet – add an award below. Unvested stock is never counted in net worth.</div>`; return; }
   V.sort((a, b) => a.date.localeCompare(b.date));
-  const px = {}; P.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
+  const px = awPrices();
   const rate = DATA.rsu_rate, after = v => rate ? v * (1 - rate) : null;
   const val = v => v.units * (px[v.symbol] || 0);
   const units = sum(V, v => v.units), value = sum(V, val), nw = sum(P, p => p.value);
@@ -1151,7 +1152,7 @@ function renderUnvested(P) {
   const syms = [...new Set(V.map(v => v.symbol))];
   el.innerHTML = `<h2>Unvested stock <span class="meta">${syms.join(", ")} · not counted in net worth</span></h2>
     <div class="pf-big pf-big4">
-      ${box("Unvested value", usd(value), `${units.toLocaleString()} units at today's price`)}
+      ${box("Unvested value", usd(value), `${units.toLocaleString()} units ${awAt()}`)}
       ${box("After est. tax", rate ? usd(after(value)) : "—", rate ? `at ${(rate * 100).toFixed(1)}% (your bracket + Medicare)` : "set your income on Taxes")}
       ${box("Next vest", fmtDate(next.date), `${next.units.toLocaleString()} units · ${usd(val(next))}`)}
       ${box("vs net worth", nw ? (value / nw * 100).toFixed(1) + "%" : "—", "if it all vested today")}
@@ -1165,7 +1166,12 @@ function renderUnvested(P) {
 
 // ======================= vesting schedule chart (Stock awards page)
 let awRange = "365", awFrom = "", awTo = "";
-const AW_COL = ["var(--c1)", "var(--c3)", "var(--c2)", "var(--c4)"];
+const AW_COL = ["var(--c1)", "var(--c3)", "var(--c2)", "var(--c4)", "#8a63d2", "#d1497a"];
+let awPxIf = null;  // what-if price for award stock (not saved)
+const awName = g => g.label || `Award ${g.id}`;
+function awPrices() { const px = {}; DATA.positions.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
+  if (awPxIf) (DATA.settings?.grants || []).forEach(g => px[g.symbol] = awPxIf); return px; }
+const awAt = () => awPxIf ? `at $${awPxIf.toLocaleString()} (what-if)` : "at today's price";
 function awWindow() {
   if (awRange === "custom") return [awFrom || DATA.today, awTo || "9999-12-31"];
   if (awRange === "all") return [DATA.today, "9999-12-31"];
@@ -1177,7 +1183,9 @@ function renderAwardsChart() {
   if (!G.length) { el.innerHTML = ""; el.style.display = "none"; return; }
   el.style.display = "";
   const [from, to] = awWindow(), rate = DATA.rsu_rate;
-  const px = {}; DATA.positions.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
+  const px = awPrices(), syms = [...new Set(G.map(g => g.symbol))];
+  $("#awPxSym").textContent = syms.length === 1 ? syms[0] : "the stock";
+  if (!awPxIf && document.activeElement !== $("#awPx")) $("#awPx").placeholder = syms.length === 1 && px[syms[0]] ? `today ${px[syms[0]].toFixed(2)}` : "today's price";
   const dates = {};
   G.forEach((g, gi) => g.vests.forEach(v => { if (v.date >= from && v.date <= to) { const d = (dates[v.date] ??= { date: v.date, parts: [], units: 0, value: 0 });
     d.parts.push({ gi, units: v.units }); d.units += v.units; d.value += v.units * (px[g.symbol] || 0); } }));
@@ -1203,11 +1211,11 @@ function renderAwardsChart() {
         if (D.some(o => o.date.slice(0, 4) !== D[0].date.slice(0, 4))) g += `<text x="${x.toFixed(1)}" y="${Hh - 2}" text-anchor="middle" font-size="10" fill="var(--muted)">${d.date.slice(0, 4)}</text>`; lastLbl = x; }
       g += `<rect class="awhit" data-i="${i}" x="${(x - Math.max(bw, 24) / 2).toFixed(1)}" y="${m.t}" width="${Math.max(bw, 24).toFixed(1)}" height="${Hh - m.t - m.b}" fill="transparent"/>`;
     });
-    let lx = m.l + 4; G.forEach((gr, gi) => { if (!D.some(d => d.parts.some(p => p.gi === gi))) return; const nm = `Award ${gr.id}`;
-      g += `<rect x="${lx}" y="6" width="10" height="10" rx="2" fill="${AW_COL[gi % AW_COL.length]}"/><text x="${lx + 14}" y="15" font-size="11.5" fill="var(--ink2)">${esc(nm)}</text>`; lx += 30 + nm.length * 6.4; });
+    let lx = m.l + 4; G.forEach((gr, gi) => { if (!D.some(d => d.parts.some(p => p.gi === gi))) return; const nm = awName(gr);
+      g += `<rect x="${lx}" y="6" width="10" height="10" rx="2" fill="${AW_COL[gi % AW_COL.length]}"/><text x="${lx + 14}" y="15" font-size="11.5" fill="var(--ink2)">${esc(nm)}</text>`; lx += 24 + nm.length * 6.6; });
     chart = `<div class="histwrap"><svg id="awSvg" viewBox="0 0 ${svgW} ${Hh}" style="width:100%;height:auto;display:block" role="img" aria-label="Vesting schedule">${g}</svg><div class="tip" id="awTip"></div></div>`;
   }
-  el.innerHTML = `<h2>Vesting schedule <span class="meta">${label} · at today's price</span></h2>
+  el.innerHTML = `<h2>Vesting schedule <span class="meta">${label} · ${awAt()}</span></h2>
     <div class="pf-big pf-big4">
       <div><div class="lbl">Vesting</div><div class="num">${units.toLocaleString()} units</div><div class="sub">${D.length} vest date${D.length === 1 ? "" : "s"}</div></div>
       <div><div class="lbl">Value</div><div class="num">${usd(value)}</div><div class="sub">before tax</div></div>
@@ -1218,7 +1226,7 @@ function renderAwardsChart() {
   if (svg) svg.querySelectorAll(".awhit").forEach(r => {
     r.onmouseenter = r.onclick = () => { const d = D[+r.dataset.i], b = svg.getBoundingClientRect(), x = (+r.getAttribute("x") + +r.getAttribute("width") / 2) / 900 * b.width;
       tip.innerHTML = `<b>${new Date(d.date + "T12:00:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</b><br>` +
-        d.parts.map(p => `<span style="color:${AW_COL[p.gi % AW_COL.length]}">●</span> Award ${esc(G[p.gi].id)}: ${p.units.toLocaleString()} units`).join("<br>") +
+        d.parts.map(p => `<span style="color:${AW_COL[p.gi % AW_COL.length]}">●</span> ${esc(awName(G[p.gi]))}: ${p.units.toLocaleString()} units`).join("<br>") +
         `<br><b>${d.units.toLocaleString()} units · ${usd(d.value)}</b>${rate ? `<br><span class="flat">≈ ${usd(d.value * (1 - rate))} after tax</span>` : ""}`;
       tip.style.display = "block"; tip.style.left = Math.max(0, Math.min(x + 12, b.width - tip.offsetWidth)) + "px"; tip.style.top = "10px"; };
     r.onmouseleave = () => tip.style.display = "none";
@@ -1230,6 +1238,9 @@ document.querySelectorAll("#awRange button").forEach(b => b.onclick = () => {
   if (awRange === "custom" && !awFrom) { const t = new Date(DATA.today + "T12:00:00"); t.setFullYear(t.getFullYear() + 1); awFrom = $("#awFrom").value = DATA.today; awTo = $("#awTo").value = t.toISOString().slice(0, 10); }
   renderAwardsChart();
 });
+$("#awPx").onchange = e => { const v = parseFloat(String(e.target.value).replace(/[$,]/g, "")); awPxIf = v > 0 ? v : null; if (!awPxIf) e.target.value = "";
+  $("#awPxReset").hidden = !awPxIf; renderAwardsChart(); renderUnvested(DATA.positions.filter(p => !(DATA.settings?.excluded || []).includes(p.account))); };
+$("#awPxReset").onclick = () => { $("#awPx").value = ""; $("#awPx").onchange({ target: $("#awPx") }); };
 ["awFrom", "awTo"].forEach(id => $("#" + id).onchange = e => { if (id === "awFrom") awFrom = e.target.value; else awTo = e.target.value; renderAwardsChart(); });
 
 // ======================= add / update / remove awards
