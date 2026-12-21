@@ -16,6 +16,8 @@ fund_data.json
 scorecard_cache.json
 sectors.json
 industries.json
+price_hist.json
+vest_prices.json
 *.tmp
 .venv/
 __pycache__/
