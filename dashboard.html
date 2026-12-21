@@ -1138,7 +1138,7 @@ async function drSpark(sym, liveSym, qty, price) {
 function renderUnvested(P) {
   const el = $("#unvested"), G = DATA.settings?.grants || [];
   const V = [];
-  G.forEach(g => (g.vests || []).forEach(v => { if (v.date >= DATA.today) V.push({ ...v, symbol: g.symbol, name: g.name || g.symbol }); }));
+  G.forEach(g => (g.vests || []).forEach(v => { if (v.date >= DATA.today) V.push({ ...v, symbol: g.symbol, name: g.label || g.name || g.symbol }); }));
   if (!V.length) { el.innerHTML = `<h2>Unvested stock</h2><div class="empty">No upcoming vests recorded yet – add an award below. Unvested stock is never counted in net worth.</div>`; return; }
   V.sort((a, b) => a.date.localeCompare(b.date));
   const px = {}; P.forEach(p => { if (p.price && !px[p.symbol]) px[p.symbol] = p.price; });
@@ -1254,9 +1254,9 @@ function renderAwardEditor() {
   const el = $("#awEdit"); if (!el || el.contains(document.activeElement)) return;
   const G = DATA.settings?.grants || [];
   const row = g => { const fut = g.vests.filter(v => v.date >= DATA.today), u = sum(fut, v => v.units);
-    return `<div class="todo" style="cursor:default"><div style="flex:1"><div class="todo-t">Award ${esc(g.id)} <span>${esc(g.symbol)}</span></div>
+    return `<div class="todo" style="cursor:default"><div style="flex:1"><div class="todo-t">${g.label ? `${esc(g.label)} <span class="flat" style="font-weight:400">award ${esc(g.id)}</span>` : `Award ${esc(g.id)}`} <span>${esc(g.symbol)}</span></div>
       <div class="todo-d">${g.vests.length} vest dates · ${fut.length} upcoming · ${u.toLocaleString()} units unvested${fut.length ? ` · last ${fmtDate(fut[fut.length - 1].date)} ${fut[fut.length - 1].date.slice(0, 4)}` : ""}</div></div>
-      <button class="link" data-del="${esc(g.id)}">Remove</button></div>`; };
+      <button class="link" data-ren="${esc(g.id)}">Rename</button><button class="link" data-del="${esc(g.id)}">Remove</button></div>`; };
   el.innerHTML = `<h2>Your awards <span class="meta">${G.length ? G.length + " recorded" : "none yet"}</span></h2>${G.map(row).join("")}
     <details class="aw-add"${G.length ? "" : " open"}><summary>Add or update an award</summary>
       <p class="hint">In Schwab's Equity Award Center, open the award's vesting schedule, select it and paste it below – one award or the whole page with several. Plain lines like <code>03/17/2027 224</code> work too. Pasting an award that's already here replaces it.</p>
@@ -1277,6 +1277,11 @@ function renderAwardEditor() {
       $("#awText").value = ""; document.activeElement.blur(); load(); }
     catch (e) { $("#awMsg").textContent = "Couldn't save: " + e.message; $("#awSave").disabled = false; }
   };
+  el.querySelectorAll("[data-ren]").forEach(b => b.onclick = async () => {
+    const g = G.find(x => x.id === b.dataset.ren), lbl = prompt(`Name for award ${g.id} (e.g. "2026 refresh"). Leave empty to show the award number.`, g.label || "");
+    if (lbl === null) return;
+    try { DATA.settings.grants = await api("/api/grants", { action: "rename", id: g.id, label: lbl }); load(); } catch (e) { alert("Couldn't rename: " + e.message); }
+  });
   el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
     if (!confirm(`Remove award ${b.dataset.del}? Its vest dates leave the chart and calendar.`)) return;
     try { DATA.settings.grants = await api("/api/grants", { action: "delete", id: b.dataset.del }); load(); } catch (e) { alert("Couldn't remove: " + e.message); }

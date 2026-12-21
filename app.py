@@ -56,7 +56,7 @@ def mask(acct):
     digits = re.sub(r"\D", "", acct)
     return "…" + digits[-4:] if len(digits) >= 4 else acct
 
-VERSION = 121
+VERSION = 122
 TICKER_RE = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 BOND_WORDS = ("TREAS", " CD ", " NOTE", " BOND", "%", " BILL", "MUNI", "CORP ", "DEBENTURE")
 
@@ -1899,7 +1899,7 @@ def calendar_events(rows, settings, ex, days=30):
             d = date.fromisoformat(v["date"])
             if today <= d and d.toordinal() <= end:
                 p = px.get(g["symbol"])
-                ev.append(dict(date=v["date"], kind="vest", title=f"{g['symbol']} vest: {v['units']:,.0f} units",
+                ev.append(dict(date=v["date"], kind="vest", title=f"{g['symbol']} vest: {v['units']:,.0f} units" + (f" ({g['label']})" if g.get("label") else ""),
                                detail=(f"≈ {money_short(v['units'] * p)} before tax at today's price" if p else "") + " – sell-to-cover withholds tax"))
     for t in settings.get("todos") or []:
         if not t.get("done") and t.get("date") and date.fromisoformat(t["date"]).toordinal() <= end:
@@ -1921,6 +1921,14 @@ def grant_action(b):
     G = s["grants"]
     if b.get("action") == "delete":
         s["grants"] = [g for g in G if g["id"] != str(b.get("id"))]
+    elif b.get("action") == "rename":
+        lbl = re.sub(r"\s+", " ", str(b.get("label") or "")).strip()[:60]
+        for g in G:
+            if g["id"] == str(b.get("id")):
+                if lbl:
+                    g["label"] = lbl
+                else:
+                    g.pop("label", None)
     else:
         g = b.get("grant") or {}
         gid, sym = str(g.get("id") or "").strip(), str(g.get("symbol") or "").strip().upper()
@@ -1937,6 +1945,9 @@ def grant_action(b):
             raise ValueError("No vest dates found – paste lines like 03/17/2027 224.")
         vests.sort(key=lambda v: v["date"])
         new = dict(id=gid, symbol=sym, name=g.get("name") or f"{sym} award {gid}", vests=vests)
+        old = next((x for x in G if x["id"] == gid), None)
+        if old and old.get("label"):
+            new["label"] = old["label"]  # a re-paste keeps the name you gave it
         s["grants"] = [x for x in G if x["id"] != gid] + [new]
     save_settings(s)
     return s["grants"]
